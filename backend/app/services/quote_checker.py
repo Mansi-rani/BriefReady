@@ -76,7 +76,7 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
     # A question generated during clarification is not a client answer or evidence.
     # Never promote wording from an unanswered question into a confirmed requirement.
     if statement.rstrip().endswith("?") or re.match(
-        r"\\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\\b",
+        r"\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b",
         statement, re.I,
     ):
         return False, "This is a question, not a confirmed client requirement."
