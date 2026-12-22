@@ -248,3 +248,82 @@ def test_bakery_reply_preserves_original_requirements_and_resolves_deadline():
     assert find(result, "budget")[0] == "confirmed"
     assert find(result, "content_owner")[0] == "confirmed"
     assert find(result, "page_count")[0] == "confirmed"
+
+
+def test_reply_replaces_deliverable_instead_of_creating_conflict():
+    original = "We need a website."
+    reply = "Actually, we want a mobile app instead of a website."
+    result = analyse(original, reply)
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed"
+    assert deliverable.value == "mobile app"
+    assert not deliverable.conflict
+    assert deliverable.verification == "supported"
+    assert any(entry.source == "client" and not entry.active for entry in deliverable.evidence)
+    assert any(entry.source == "reply" and entry.active for entry in deliverable.evidence)
+
+
+def test_day_first_calendar_dates_are_extracted_and_updated():
+    original = "We need a website with a launch date of 1 March 2027."
+    reply = "Actually, the launch date is 1 April 2027."
+    result = analyse(original, reply)
+    status, launch = find(result, "launch_date")
+    assert status == "confirmed"
+    assert launch.value == "1 April 2027"
+    assert any(e.source == "client" and e.value == "1 March 2027" and not e.active for e in launch.evidence)
+    assert any(e.source == "reply" and e.value == "1 April 2027" and e.active for e in launch.evidence)
+    assert not any(question.field == "launch_date" for question in result.questions)
+
+
+def test_project_specific_clarification_questions_and_labels():
+    from app.services.field_rules import rule_for
+    assert rule_for("platform", "mobile").question == "Should the app support iOS, Android, or both?"
+    assert rule_for("core_features", "branding").label == "Brand assets"
+    assert "brand personality" in rule_for("design_style", "branding").question.lower()
+    assert "brand materials" in rule_for("content_owner", "branding").question.lower()
+    assert "packaging" in rule_for("usage", "branding").question.lower()
+
+
+
+def test_unresolved_deliverable_suppresses_dependent_questions_until_resolved():
+    unresolved = analyse("We need both a website and a mobile app.")
+    assert [question.field for question in unresolved.questions] == ["deliverable"]
+
+    resolved = analyse(
+        "We need both a website and a mobile app.",
+        "Correction: we only need a website.",
+    )
+    assert find(resolved, "deliverable")[0] == "confirmed"
+    assert find(resolved, "deliverable")[1].value == "website"
+    assert any(question.field == "page_count" for question in resolved.questions)
+
+
+def test_project_type_follows_clear_deliverable_replacement():
+    assert main.infer_project_type(
+        ["We need a website.", "Actually, we want a mobile app instead of a website."], "web"
+    ) == "mobile"
+    assert main.infer_project_type(
+        ["We need a mobile app.", "Correction: we need a website instead of a mobile app."], "mobile"
+    ) == "web"
+    assert main.infer_project_type(
+        ["We need a website.", "Correction: we need a brand identity instead of a website."], "web"
+    ) == "branding"
+    assert main.infer_project_type(["We need both a website and a mobile app."], "web") == "web"
+
+
+def test_analyse_endpoint_uses_inferred_template_after_reply(monkeypatch):
+    monkeypatch.setattr(main, "create_extractor", lambda _: LocalExtractor())
+    response = TestClient(main.app).post("/analyse", json={
+        "client_text": "We need a website for our business.",
+        "project_type": "web",
+        "reply_text": "Actually, we want a mobile app instead of a website.",
+        "reviewed_fields": {"page_count": "5"},
+    })
+    assert response.status_code == 200
+    result = response.json()
+    assert result["project_type"] == "mobile"
+    assert any(item["field"] == "platform" for item in result["analysis"]["missing"])
+    assert not any(item["field"] == "page_count" for group in ("confirmed", "unclear", "missing")
+                   for item in result["analysis"][group])
+    assert any(question["field"] == "platform" for question in result["analysis"]["questions"])
+    assert not any(question["field"] == "page_count" for question in result["analysis"]["questions"])

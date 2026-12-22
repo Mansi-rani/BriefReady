@@ -3,7 +3,7 @@
 import re
 
 from ..schemas import Analysis, BriefField, Candidate, Change, Evidence, ProjectType, Question, Readiness
-from .field_rules import RULES, STYLE_REFERENCE, TEMPLATES, explicit_features, field_matches, project_fields
+from .field_rules import RULES, STYLE_REFERENCE, TEMPLATES, explicit_features, field_matches, project_fields, rule_for
 
 TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering)\b", re.I)
 NEGATIVE = re.compile(r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|don['’]t|doesn['’]t|won['’]t)\b", re.I)
@@ -90,7 +90,7 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
         suffix = statement[position.end():] if position else ""
         date_link = re.search(
             r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release)"
-            r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|will|should|later|than))*\s*$",
+            r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|of|will|should|later|than))*\s*$",
             prefix, re.I)
         alternative = re.search(r"\bor\s*$", prefix, re.I)
         direct_answer = not prefix.strip() and re.match(r"\s*(?:is (?:the|our) (?:launch|deadline)|until launch)", suffix, re.I)
@@ -158,15 +158,26 @@ def conflict_question(field: str, values: list[str]) -> str:
 
 
 def audit_source(candidates: list[Candidate], source: str, origin: str, fields: tuple,
-                 reply_index: int | None = None) -> dict:
+                 reply_index: int | None = None, project_type: ProjectType = "web") -> dict:
     results = {}
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
         if not matching:
             continue
-        rule = RULES[field]
+        rule = rule_for(field, project_type)
         evidence, values, issues = [], [], []
         for candidate in matching:
+            # In "X instead of Y", Y is explicitly rejected, not a second requested deliverable.
+            if field == "deliverable":
+                replaced = re.search(
+                    r"\b(?:instead of|rather than)\s+(?:a|an|the)?\s*([^,.;!?]+)",
+                    source, re.I,
+                )
+                if replaced:
+                    replaced_words = set(normalize(replaced.group(1)).split())
+                    candidate_words = set(normalize(candidate.value).split())
+                    if candidate_words and (candidate_words <= replaced_words or replaced_words <= candidate_words):
+                        continue
             span = quote_span(source, candidate.quote)
             if not span:
                 issues.append("The claimed quote could not be found in the source.")
@@ -207,8 +218,8 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
     return results
 
 
-def missing_field(field: str) -> BriefField:
-    rule = RULES[field]
+def missing_field(field: str, project_type: ProjectType = "web") -> BriefField:
+    rule = rule_for(field, project_type)
     return BriefField(field=field, label=rule.label, reason="Not specified in the source.",
                       question=rule.question, priority=rule.priority, verification="missing")
 
@@ -230,6 +241,23 @@ def merge_reply(field: str, previous, update):
     same = comparable(field, old.value) == comparable(field, new.value)
     explicit = any(RESOLUTION.search(e.statement) for e in new.evidence)
     additive = field in {"core_features", "content_owner", "scope", "usage"}
+    # "X instead of Y" is an explicit replacement, not two competing deliverables.
+    replaces_prior = False
+    if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
+        old_words = set(normalize(old.value).split())
+        for entry in new.evidence:
+            replacement = re.search(r"\b(?:instead of|rather than)\s+(?:a|an|the)?\s*([^,.;!?]+)", entry.statement, re.I)
+            if replacement:
+                replaced_words = set(normalize(replacement.group(1)).split())
+                if replaced_words and (replaced_words <= old_words or old_words <= replaced_words):
+                    replaces_prior = True
+                    break
+    if replaces_prior:
+        earlier = [entry.model_copy(update={"active": False}) for entry in old.evidence]
+        return "confirmed", new.model_copy(update={
+            "evidence": merge_evidence(earlier, new.evidence), "conflict": False,
+            "verification": "supported", "reason": "", "question": "",
+        })
     resolves = status == "confirmed" and (
         (not additive and (explicit or old.conflict or old_status == "unclear"))
         or (additive and old.conflict and explicit and bool(old_values & new_values))
@@ -270,14 +298,14 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
                    reviewed_at: dict[str, int] | None = None) -> Analysis:
     required = TEMPLATES[project_type]
     fields = project_fields(project_type)
-    latest = audit_source(client_candidates, client_text, "client", fields)
+    latest = audit_source(client_candidates, client_text, "client", fields, project_type=project_type)
     history, changed = [], []
     replies = list(prior_replies or [])
     if reply_text:
         replies.append((reply_text, reply_candidates))
 
     def record(field, before, after, source, index=None):
-        old_status, old = before or ("missing", missing_field(field))
+        old_status, old = before or ("missing", missing_field(field, project_type))
         status, item = after
         if (old_status, old.value, old.conflict) != (status, item.value, item.conflict):
             history.append(Change(field=field, source=source, reply_index=index, previous_status=old_status,
@@ -286,7 +314,7 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
         return False
 
     for index, (text, candidates) in enumerate(replies):
-        updates = audit_source(candidates, text, "reply", fields, index)
+        updates = audit_source(candidates, text, "reply", fields, index, project_type)
         for field, update in updates.items():
             before = latest.get(field)
             after = merge_reply(field, before, update)
@@ -313,9 +341,9 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
                 index, origin = supplied.reply_index, "reply"
                 source = sources[index + 1]
         verified = audit_source([Candidate(field=field, value=value, quote=supplied.quote)],
-                                source, origin, (field,), index).get(field) if supplied and supplied.quote.strip() else None
+                                source, origin, (field,), index, project_type).get(field) if supplied and supplied.quote.strip() else None
         valid = bool(verified and verified[0] == "confirmed" and not (before and before[1].conflict))
-        rule = RULES[field]
+        rule = rule_for(field, project_type)
         previous_evidence = before[1].evidence if before else []
         evidence = merge_evidence(previous_evidence, verified[1].evidence if verified else [])
         item = BriefField(field=field, label=rule.label, value=value, reviewed=True, evidence=evidence,
@@ -335,9 +363,13 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
             status, item = latest[field]
             groups[status].append(item.model_copy(update={"required": field in required}))
         elif field in required:
-            groups["missing"].append(missing_field(field))
+            groups["missing"].append(missing_field(field, project_type))
+    deliverable_unresolved = any(item.field == "deliverable" for item in groups["unclear"] + groups["missing"])
+    question_items = (groups["unclear"] + groups["missing"])
+    if deliverable_unresolved:
+        question_items = [item for item in question_items if item.field == "deliverable"]
     questions = [Question(field=item.field, text=item.question, priority=item.priority)
-                 for status in ("unclear", "missing") for item in groups[status] if item.question]
+                 for item in question_items if item.question]
     questions.sort(key=lambda question: (question.priority, fields.index(question.field)))
     counts = {status: sum(item.field in required for item in items) for status, items in groups.items()}
     return Analysis(readiness=Readiness(**counts, total=len(required),

@@ -375,6 +375,8 @@ async function analyse(body, isReply = false) {
       state.tab = "all";
     }
     state.response = result;
+    // Reflect backend's inferred template so the selector, brief, and next reply stay in sync.
+    $("project-type").value = result.project_type;
     state.sample = false;
     state.lastRequest = null;
     $("sample-notice").hidden = !state.savedDraft;
@@ -462,7 +464,7 @@ $("request-form").addEventListener("submit", (event) => {
   if (!state.busy && $("client-text").value.trim()) analyse({ client_text: $("client-text").value, project_type: $("project-type").value });
 });
 function looksLikeGeneratedQuestions(text) {
-  return /^\\s*Hi!\\s+To finalise the project brief, could you clarify the following\\?/i.test(text);
+  return /^\s*Hi!\s+To finalise the project brief, could you clarify the following\?/i.test(text);
 }
 
 $("reply-form").addEventListener("submit", (event) => {
