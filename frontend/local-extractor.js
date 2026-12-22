@@ -50,9 +50,19 @@
         const sentence = sentenceAt(source, start, start + quote.length);
         if (rule.context && !new RegExp(rule.context, "i").test(sentence)) issues.push("The surrounding text does not establish this field.");
         else if (/\b(?:maybe|perhaps|might|not|no|without|remove|cancel|exclude|don['’]t|undecided|either)\b/i.test(sentence)) issues.push("The surrounding statement is tentative or negated.");
+        else if (sentence.trim().endsWith("?") || /^\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b/i.test(sentence)) issues.push("This is a question, not a confirmed client requirement.");
         else if (field === "design_style" && !styleReference.test(quote)) issues.push("A style adjective needs a concrete reference or brand guidelines.");
         if (!evidence.some((entry) => entry.quote === quote)) evidence.push({ quote, source: origin });
-        if (!values.includes(quote)) values.push(quote);
+        if (!values.includes(quote)) {
+          if (field === "deliverable") {
+            const words = new Set(normalize(quote).split(" "));
+            if ([...values].some((value) => [...words].every((word) => normalize(value).split(" ").includes(word)))) continue;
+            for (let i = values.length - 1; i >= 0; i--) {
+              if (normalize(values[i]).split(" ").every((word) => words.has(word))) values.splice(i, 1);
+            }
+          }
+          values.push(quote);
+        }
       }
       if (!values.length) continue;
       const conflict = ["launch_date", "budget", "page_count"].includes(field) && new Set(values.map((value) => comparable(field, value))).size > 1;
