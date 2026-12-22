@@ -11,7 +11,7 @@ RESOLUTION = re.compile(r"\b(?:actually|final|confirmed|agreed|decided|correctio
 LIMIT = re.compile(r"\b(?:only|limited to|exclud(?:e|es|ed|ing)|without)\b", re.I)
 SEPARATOR = re.compile(r"[.!?](?=\s|$)|[;\n]|\s+but\s+", re.I)
 REQUEST_WORDS = re.compile(r"\b(?:need|needs|needed|want|wants|build|create|design|develop|deliver|make|request|"
-                           r"require|required|include|includes|including|add|scope|feature|features|"
+                           r"require|required|include|includes|including|add|manage|work|scope|feature|features|"
                            r"support|supports|should|must|would like|looking for)\b", re.I)
 
 
