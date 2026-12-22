@@ -20,7 +20,7 @@ function persistWorkspace() {
     tab: state.tab, sample: state.sample, savedDraft: state.savedDraft, lastRequest: state.lastRequest,
   };
   const saved = !!workspaceStore?.save(snapshot);
-  $("workspace-save-status").textContent = saved ? "Saved on this device" : "Autosave unavailable";
+  $("workspace-save-status").textContent = saved ? "Saved locally" : "Storage unavailable";
   $("workspace-save-status").title = saved
     ? "Your current brief is stored in this browser on this device."
     : "Browser storage is unavailable. Keep this tab open to avoid losing your work.";
@@ -63,7 +63,7 @@ function restoreWorkspace() {
   }
   if (state.response) render();
   updateControls();
-  $("workspace-save-status").textContent = "Restored from this device";
+  $("workspace-save-status").textContent = "Restored";
   return true;
 }
 
@@ -602,7 +602,7 @@ $("clear-workspace").addEventListener("click", () => {
   $("client-text").value = ""; $("project-type").value = "web"; $("reply-text").value = "";
   $("sample-notice").hidden = true; $("api-notice").hidden = true;
   render(); updateControls();
-  $("workspace-save-status").textContent = "Saved data cleared";
+  $("workspace-save-status").textContent = "Cleared";
   toast("Saved brief and client text cleared from this browser.");
 });
 window.addEventListener("beforeunload", () => {
