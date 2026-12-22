@@ -462,7 +462,7 @@ $("request-form").addEventListener("submit", (event) => {
   if (!state.busy && $("client-text").value.trim()) analyse({ client_text: $("client-text").value, project_type: $("project-type").value });
 });
 function looksLikeGeneratedQuestions(text) {
-  return /^\\s*Hi!\\s+To finalise the project brief, could you clarify the following\\?/i.test(text);
+  return /^\s*Hi!\s+To finalise the project brief, could you clarify the following\?/i.test(text);
 }
 
 $("reply-form").addEventListener("submit", (event) => {
