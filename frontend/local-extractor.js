@@ -5,6 +5,31 @@
   const { rules, templates } = globalThis.BriefReadyRules;
   const example = "I need a modern bakery website with online ordering. Launch in two weeks; we can launch after two months.";
   const normalize = (text) => text.trim().replace(/\s+/g, " ").toLowerCase();
+  const projectTerms = {
+    mobile: /\bmobile\s+app(?:lication)?\b/i,
+    branding: /\b(?:brand\s+identity|branding\s+kit)\b/i,
+    web: /\b(?:website|web\s+site|web\s+app(?:lication)?|web\s+portal|landing\s+page|online\s+store)\b/i,
+  };
+  function inferProjectType(sources, selected) {
+    let current = selected;
+    for (const source of sources) {
+      const matches = Object.keys(projectTerms).filter((kind) => projectTerms[kind].test(source));
+      if (matches.length === 1) { current = matches[0]; continue; }
+      if (matches.length < 2) continue;
+      const replacement = /\b(?:instead\s+of|rather\s+than)\b/i.exec(source);
+      if (replacement) {
+        const before = Object.keys(projectTerms).filter((kind) => projectTerms[kind].test(source.slice(0, replacement.index)));
+        const after = Object.keys(projectTerms).filter((kind) => projectTerms[kind].test(source.slice(replacement.index + replacement[0].length)));
+        if (before.length === 1 && after.length) { current = before[0]; continue; }
+      }
+      const replaceWith = /\breplace\b.*?\bwith\b/i.exec(source);
+      if (replaceWith) {
+        const after = Object.keys(projectTerms).filter((kind) => projectTerms[kind].test(source.slice(replaceWith.index + replaceWith[0].length)));
+        if (after.length === 1) current = after[0];
+      }
+    }
+    return current;
+  }
   const contentWords = /\b(?:content|copy|text|photos?|photography|images?|assets?|logo|branding|menu)\b/i;
   const styleReference = /https?:\/\/[^\s,;]+|\b(?:brand|design) guidelines\b/i;
 
@@ -110,7 +135,8 @@
   }
 
   function analyse(body) {
-    const project = body.project_type || "web", fields = templates[project];
+    const sources = [body.client_text || "", ...(body.prior_replies || []), body.reply_text || ""];
+    const project = inferProjectType(sources, body.project_type || "web"), fields = templates[project];
     if (!fields || !body.client_text?.trim()) throw new Error("Choose a project type and enter a client message.");
     const initial = audit(body.client_text, "client", fields, project);
     const latest = { ...initial };
