@@ -364,8 +364,12 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
             groups[status].append(item.model_copy(update={"required": field in required}))
         elif field in required:
             groups["missing"].append(missing_field(field, project_type))
+    deliverable_unresolved = any(item.field == "deliverable" for item in groups["unclear"] + groups["missing"])
+    question_items = (groups["unclear"] + groups["missing"])
+    if deliverable_unresolved:
+        question_items = [item for item in question_items if item.field == "deliverable"]
     questions = [Question(field=item.field, text=item.question, priority=item.priority)
-                 for status in ("unclear", "missing") for item in groups[status] if item.question]
+                 for item in question_items if item.question]
     questions.sort(key=lambda question: (question.priority, fields.index(question.field)))
     counts = {status: sum(item.field in required for item in items) for status, items in groups.items()}
     return Analysis(readiness=Readiness(**counts, total=len(required),
