@@ -77,7 +77,22 @@ const dayFirstDate = globalThis.BriefReadyLocal.analyse({
 assert.equal(dayFirstDate.confirmed.find((x) => x.field === "launch_date").value, "1 April 2027");
 assert.equal(dayFirstDate.confirmed.find((x) => x.field === "launch_date").evidence.some((x) => x.source === "client"), true);
 assert.equal(dayFirstDate.confirmed.find((x) => x.field === "launch_date").evidence.some((x) => x.source === "reply"), true);
+assert.equal(dayFirstDate.confirmed.find((x) => x.field === "launch_date").evidence.find((x) => x.source === "client").active, false);
+assert.equal(dayFirstDate.confirmed.find((x) => x.field === "launch_date").evidence.find((x) => x.source === "reply").active, true);
+const unresolvedQuestions = globalThis.BriefReadyLocal.analyse({
+  client_text: "We need both a website and a mobile app.",
+  project_type: "web",
+}).analysis;
+assert.deepEqual(unresolvedQuestions.questions.map((x) => x.field), ["deliverable"]);
 const brandingQuestions = globalThis.BriefReadyLocal.analyse({ client_text: "We need a new brand identity.", project_type: "branding" }).analysis;
 assert.equal(brandingQuestions.missing.find((x) => x.field === "core_features").label, "Brand assets");
 assert.match(brandingQuestions.questions.map((x) => x.text).join(" "), /brand personality/i);
 assert.doesNotMatch(brandingQuestions.questions.map((x) => x.text).join(" "), /website pages/i);
+const resolvedQuestions = globalThis.BriefReadyLocal.analyse({
+  client_text: "We need both a website and a mobile app.",
+  project_type: "web",
+  reply_text: "Correction: we only need a website.",
+}).analysis;
+assert.equal(resolvedQuestions.unclear.some((x) => x.field === "deliverable"), false);
+assert.equal(resolvedQuestions.confirmed.find((x) => x.field === "deliverable").value, "website");
+assert.ok(resolvedQuestions.questions.every((x) => x.field !== "deliverable"));
