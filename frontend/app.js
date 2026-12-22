@@ -471,6 +471,7 @@ function loadExample() {
   $("restore-draft").hidden = !state.savedDraft;
   $("api-notice").hidden = true;
   render();
+  persistWorkspace();
 }
 
 function restoreDraft() {
