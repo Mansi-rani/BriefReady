@@ -296,3 +296,34 @@ def test_unresolved_deliverable_suppresses_dependent_questions_until_resolved():
     assert find(resolved, "deliverable")[0] == "confirmed"
     assert find(resolved, "deliverable")[1].value == "website"
     assert any(question.field == "page_count" for question in resolved.questions)
+
+
+def test_project_type_follows_clear_deliverable_replacement():
+    assert main.infer_project_type(
+        ["We need a website.", "Actually, we want a mobile app instead of a website."], "web"
+    ) == "mobile"
+    assert main.infer_project_type(
+        ["We need a mobile app.", "Correction: we need a website instead of a mobile app."], "mobile"
+    ) == "web"
+    assert main.infer_project_type(
+        ["We need a website.", "Correction: we need a brand identity instead of a website."], "web"
+    ) == "branding"
+    assert main.infer_project_type(["We need both a website and a mobile app."], "web") == "web"
+
+
+def test_analyse_endpoint_uses_inferred_template_after_reply(monkeypatch):
+    monkeypatch.setattr(main, "create_extractor", lambda _: LocalExtractor())
+    response = TestClient(main.app).post("/analyse", json={
+        "client_text": "We need a website for our business.",
+        "project_type": "web",
+        "reply_text": "Actually, we want a mobile app instead of a website.",
+        "reviewed_fields": {"page_count": "5"},
+    })
+    assert response.status_code == 200
+    result = response.json()
+    assert result["project_type"] == "mobile"
+    assert any(item["field"] == "platform" for item in result["analysis"]["missing"])
+    assert not any(item["field"] == "page_count" for group in ("confirmed", "unclear", "missing")
+                   for item in result["analysis"][group])
+    assert any(question["field"] == "platform" for question in result["analysis"]["questions"])
+    assert not any(question["field"] == "page_count" for question in result["analysis"]["questions"])
