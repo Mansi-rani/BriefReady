@@ -136,9 +136,9 @@ def contradictory(field: str, evidence: list[Evidence]) -> bool:
         # explicit alternatives unresolved; "or" is a choice, not an additive scope.
         statements = " ".join(item.statement for item in evidence).casefold()
         additive_bundle = bool(re.search(
-            r"\\b(?:both|separate|also|alongside|as well as|in addition to)\\b", statements
+            r"\b(?:both|separate|also|alongside|as well as|in addition to)\b", statements
         ))
-        explicit_choice = bool(re.search(r"\\bor\\b", statements))
+        explicit_choice = bool(re.search(r"\bor\b", statements))
         if additive_bundle and not explicit_choice:
             return False
         tokens = [set(value.split()) for value in values]
