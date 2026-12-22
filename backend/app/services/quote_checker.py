@@ -177,6 +177,14 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             if entry not in evidence:
                 evidence.append(entry)
             if value_span and candidate.value not in values:
+                if field == "deliverable":
+                    candidate_words = set(normalize(candidate.value).split())
+                    # Keep the most informative wording when an extractor also returns
+                    # a generic substring such as "website".
+                    if any(candidate_words <= set(normalize(value).split()) for value in values):
+                        continue
+                    values = [value for value in values
+                              if not set(normalize(value).split()) < candidate_words]
                 values.append(candidate.value)
             if not valid:
                 issues.append(reason)
