@@ -24,8 +24,10 @@ const { chromium } = require("playwright");
       nodes.filter((node) => !node.innerText.trim() && !node.getAttribute("aria-label") && !node.getAttribute("title")).length);
     assert.equal(unnamedButtons, 0, "buttons should have accessible names");
 
-    page.once("dialog", (dialog) => dialog.accept());
-    await page.locator("#clear-workspace").click();
+    assert.equal(await page.evaluate(() => localStorage.getItem("briefready.workspace.optin.v1")), null,
+      "client data must not be stored before the user opts in");
+    await page.locator("#local-save-toggle").click();
+    assert.equal(await page.locator("#local-save-toggle").getAttribute("aria-pressed"), "true");
     await page.locator("#client-text").fill("We need a website for our business.");
     await page.locator("#project-type").selectOption("web");
     await page.locator("#analyse-button").click();
@@ -49,12 +51,13 @@ const { chromium } = require("playwright");
     assert.match(await page.locator("#history-content").innerText(), /Actually, we want a mobile app/i);
 
     page.once("dialog", (dialog) => dialog.accept());
-    await page.locator("#clear-workspace").click();
-    assert.equal(await page.locator("#client-text").inputValue(), "");
-    assert.match(await page.locator("#review-content").innerText(), /Analyse a request/i);
-    assert.equal(await page.evaluate(() => localStorage.getItem("briefready.workspace.v1")), null,
-      "clear action should remove the saved client workspace");
-    console.log("Playwright mobile E2E passed: capture, analyse, deliverable switch, questions, reload persistence, history, accessibility labels, and clear.");
+    await page.locator("#local-save-toggle").click();
+    assert.equal(await page.locator("#local-save-toggle").getAttribute("aria-pressed"), "false");
+    assert.equal(await page.locator("#client-text").inputValue(), "We need a website for our business.",
+      "stopping local saving should not erase the active tab");
+    assert.equal(await page.evaluate(() => localStorage.getItem("briefready.workspace.optin.v1")), null,
+      "opt-out should remove the saved client workspace");
+    console.log("Playwright mobile E2E passed: privacy default, opt-in saving, capture, analysis, deliverable switch, reload restore, history, accessibility labels, and opt-out clear.");
   } finally {
     await browser.close();
   }
