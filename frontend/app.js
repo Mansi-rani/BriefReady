@@ -262,7 +262,10 @@ function renderReview() {
   const container = $("review-content");
   container.replaceChildren();
   $("review-source").hidden = !state.response;
-  if (!state.response) return;
+  if (!state.response) {
+    container.append(element("div", "empty-state", "Analyse a request to see its brief."));
+    return;
+  }
   $("source-preview").textContent = state.response.client_text;
   $("source-full").textContent = state.response.client_text;
   const analysis = state.response.analysis;
@@ -315,7 +318,8 @@ function renderQuestions() {
   const list = $("questions");
   list.replaceChildren();
   const questions = state.response?.analysis.questions || [];
-  if (!questions.length) list.append(element("p", "muted", "No outstanding questions. Review the brief before sharing."));
+  if (!state.response) list.append(element("p", "muted", "Questions appear after analysis."));
+  else if (!questions.length) list.append(element("p", "muted", "No outstanding questions. Review the brief before sharing."));
   questions.forEach((question, index) => {
     const row = element("div", "question");
     row.append(element("span", "question-number", String(index + 1).padStart(2, "0")), element("span", "", question.text));
