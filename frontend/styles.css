@@ -37,7 +37,7 @@ svg { display: block; }
 .ui-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 .save-note { color: var(--muted); font-size: 11px; font-weight: 650; white-space: nowrap; }
-#clear-workspace { font-size: 12px; padding: 8px 10px; }
+#local-save-toggle { font-size: 12px; padding: 8px 10px; }
 button, select, textarea { touch-action: manipulation; }
 @media (hover: none) {
   .help-button, .outline-button, .primary-button, .secondary-button { min-height: 42px; }
@@ -47,7 +47,7 @@ button, select, textarea { touch-action: manipulation; }
   .mode-note { font-size: 0; gap: 0; padding: 4px 7px; }
   .mode-note::after { content: "API"; margin-left: 5px; font-size: 10px; }
   body[data-connection="offline"] .mode-note::after { content: "Offline"; }
-  #clear-workspace { padding: 6px 7px; font-size: 10px; }
+  #local-save-toggle { padding: 6px 7px; font-size: 10px; }
   .top-actions { min-width: 0; }
   .topbar-inner { flex-wrap: nowrap; }
 }
