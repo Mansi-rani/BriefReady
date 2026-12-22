@@ -14,7 +14,7 @@ class FieldRule:
 
 
 NUMBER = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)"
-MONEY_AMOUNT = r"(?:[$£€₹]\s*\d[\d,]*(?:\.\d+)?\s*[kK]?|\b(?:USD|GBP|EUR|INR|Rs\.?)\s*\d[\d,]*(?:\.\d+)?\s*[kK]?)"
+MONEY_AMOUNT = r"(?:[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?)"
 RANGE_END = r"(?:(?:[$£€₹]|USD|GBP|EUR|INR)\s*)?\d[\d,]*(?:\.\d+)?\s*[kK]?"
 RULES = {
     "deliverable": FieldRule("Deliverable", "What exactly should we deliver?", 1,
