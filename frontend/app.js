@@ -281,7 +281,7 @@ function renderReview() {
     tab.type = "button";
     tab.setAttribute("aria-pressed", String(state.tab === group));
     tab.append(element("span", "tab-count", String(group === "all" ? groups.reduce((n, key) => n + analysis[key].length, 0) : analysis[group].length)));
-    tab.addEventListener("click", () => { state.tab = group; renderReview(); });
+    tab.addEventListener("click", () => { state.tab = group; renderReview(); persistWorkspace(); });
     tabs.append(tab);
   });
   container.append(tabs);
