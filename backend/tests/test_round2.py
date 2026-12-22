@@ -462,7 +462,7 @@ def test_grocery_multi_reply_preserves_requirements_and_additive_deliverables():
     assert "web application" in deliverable.value.casefold() or "admin dashboard" in deliverable.value.casefold()
 
     status, features = find(result, "core_features")
-    assert status == "confirmed"
+    assert status == "confirmed", features.reason
     for expected in ("browse products", "add items to their cart", "place orders",
                      "track deliveries", "upi", "cash on delivery", "card payments",
                      "order status notifications", "manage products", "inventory"):
