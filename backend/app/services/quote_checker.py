@@ -170,7 +170,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             # In "X instead of Y", Y is explicitly rejected, not a second requested deliverable.
             if field == "deliverable":
                 replaced = re.search(
-                    r"\\b(?:instead of|rather than)\\s+(?:a|an|the)?\\s*([^,.;!?]+)",
+                    r"\b(?:instead of|rather than)\s+(?:a|an|the)?\\s*([^,.;!?]+)",
                     source, re.I,
                 )
                 if replaced:
