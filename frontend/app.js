@@ -3,17 +3,26 @@
 const $ = (id) => document.getElementById(id);
 const apiBase = (window.BRIEFREADY_API_BASE || "").replace(/\/$/, "");
 const workspaceStore = (() => {
-  try { return globalThis.BriefReadyStore?.create(window.localStorage) || null; }
-  catch (_) { return null; }
+  try {
+    // Remove the earlier automatic-save preview key: saving is opt-in in this version.
+    window.localStorage.removeItem("briefready.workspace.v1");
+    return globalThis.BriefReadyStore?.create(window.localStorage, "briefready.workspace.optin.v1") || null;
+  } catch (_) { return null; }
 })();
-const state = { response: null, reviewed: {}, evidence: {}, reviewedAt: {}, tab: "all", busy: false,
+const state = { response: null, reviewed: {}, evidence: {}, reviewedAt: {}, tab: "all", busy: false, localSaveEnabled: false,
   editing: null, sample: false, savedDraft: null, lastRequest: null };
 const groups = ["confirmed", "unclear", "missing"];
 const groupNames = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
 let toastTimer;
 let persistTimer;
 function persistWorkspace() {
+  if (!state.localSaveEnabled) {
+    $("workspace-save-status").textContent = "Not saved";
+    $("workspace-save-status").title = "BriefReady does not store client text unless you choose Save on this device.";
+    return false;
+  }
   const snapshot = {
+    localSaveEnabled: true,
     clientText: $("client-text").value, projectType: $("project-type").value,
     replyText: $("reply-text").value, response: state.response,
     reviewed: state.reviewed, evidence: state.evidence, reviewedAt: state.reviewedAt,
@@ -32,7 +41,10 @@ function schedulePersist() {
 }
 function restoreWorkspace() {
   const saved = workspaceStore?.load();
-  if (!saved || typeof saved !== "object") return false;
+  if (!saved || typeof saved !== "object" || saved.localSaveEnabled !== true) return false;
+  state.localSaveEnabled = true;
+  $("local-save-toggle").textContent = "Stop saving";
+  $("local-save-toggle").setAttribute("aria-pressed", "true");
   $("client-text").value = typeof saved.clientText === "string" ? saved.clientText : "";
   $("project-type").value = ["web", "mobile", "branding"].includes(saved.projectType) ? saved.projectType : "web";
   $("reply-text").value = typeof saved.replyText === "string" ? saved.replyText : "";
@@ -594,16 +606,23 @@ document.querySelectorAll("[data-close]").forEach((button) => button.addEventLis
 $("client-text").addEventListener("input", () => { updateControls(); schedulePersist(); });
 $("project-type").addEventListener("change", () => { updateControls(); schedulePersist(); });
 $("reply-text").addEventListener("input", () => { updateControls(); schedulePersist(); });
-$("clear-workspace").addEventListener("click", () => {
-  if (!window.confirm("Clear the saved brief and all client text from this browser? This cannot be undone.")) return;
+$("local-save-toggle").addEventListener("click", () => {
+  if (!state.localSaveEnabled) {
+    state.localSaveEnabled = true;
+    $("local-save-toggle").textContent = "Stop saving";
+    $("local-save-toggle").setAttribute("aria-pressed", "true");
+    persistWorkspace();
+    toast("Local saving enabled for this browser only.");
+    return;
+  }
+  if (!window.confirm("Stop saving and clear the locally saved brief? Your current tab will stay open, but this data will not be restored after you leave.")) return;
   workspaceStore?.clear();
-  state.response = null; state.reviewed = {}; state.evidence = {}; state.reviewedAt = {};
-  state.tab = "all"; state.sample = false; state.savedDraft = null; state.lastRequest = null;
-  $("client-text").value = ""; $("project-type").value = "web"; $("reply-text").value = "";
-  $("sample-notice").hidden = true; $("api-notice").hidden = true;
-  render(); updateControls();
-  $("workspace-save-status").textContent = "Cleared";
-  toast("Saved brief and client text cleared from this browser.");
+  state.localSaveEnabled = false;
+  $("local-save-toggle").textContent = "Save on this device";
+  $("local-save-toggle").setAttribute("aria-pressed", "false");
+  $("workspace-save-status").textContent = "Not saved";
+  $("workspace-save-status").title = "No client text is stored by BriefReady.";
+  toast("Local saving stopped and saved data cleared. Your current tab is unchanged.");
 });
 window.addEventListener("beforeunload", () => {
   clearTimeout(persistTimer);
