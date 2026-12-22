@@ -21,7 +21,7 @@ The browser uses static HTML, CSS, and JavaScript. FastAPI handles the analysis 
 
 The evidence pipeline checks that a cited quote occurs in the source, allowing minor punctuation and whitespace differences, checks field-specific support, and applies project templates. The audit flags competing values and missing fields. Optional scope does not affect readiness. The field checks are limited heuristics, so the project manager remains responsible for reviewing the brief.
 
-The service is stateless and has no database. The browser keeps the current workspace in memory. Claude mode transmits the supplied message to the configured provider. Hosting and provider retention depend on their settings and policies.
+The service is stateless and has no database. The browser automatically saves the active workspace (source text, selected template, analysis, reviewed evidence, replies, and change history) in local storage and restores it after reload on the same browser profile and device. This is device-local persistence, not account sync or server-side storage; users can clear it from the workspace. Browser storage is not encrypted by this application. Claude mode transmits the supplied message to the configured provider. Hosting and provider retention depend on their settings and policies.
 
 | Component | Selection | Role |
 | --- | --- | --- |
