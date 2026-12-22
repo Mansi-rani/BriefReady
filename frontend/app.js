@@ -2,11 +2,60 @@
 
 const $ = (id) => document.getElementById(id);
 const apiBase = (window.BRIEFREADY_API_BASE || "").replace(/\/$/, "");
+const workspaceStore = (() => {
+  try { return globalThis.BriefReadyStore?.create(window.localStorage) || null; }
+  catch (_) { return null; }
+})();
 const state = { response: null, reviewed: {}, evidence: {}, reviewedAt: {}, tab: "all", busy: false,
   editing: null, sample: false, savedDraft: null, lastRequest: null };
 const groups = ["confirmed", "unclear", "missing"];
 const groupNames = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
 let toastTimer;
+let persistTimer;
+function persistWorkspace() {
+  const snapshot = {
+    clientText: $("client-text").value, projectType: $("project-type").value,
+    replyText: $("reply-text").value, response: state.response,
+    reviewed: state.reviewed, evidence: state.evidence, reviewedAt: state.reviewedAt,
+    tab: state.tab, sample: state.sample, savedDraft: state.savedDraft, lastRequest: state.lastRequest,
+  };
+  const saved = !!workspaceStore?.save(snapshot);
+  $("workspace-save-status").textContent = saved ? "Saved on this device" : "Autosave unavailable";
+  $("workspace-save-status").title = saved
+    ? "Your current brief is stored in this browser on this device."
+    : "Browser storage is unavailable. Keep this tab open to avoid losing your work.";
+  return saved;
+}
+function schedulePersist() {
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(persistWorkspace, 250);
+}
+function restoreWorkspace() {
+  const saved = workspaceStore?.load();
+  if (!saved || typeof saved !== "object") return false;
+  $("client-text").value = typeof saved.clientText === "string" ? saved.clientText : "";
+  $("project-type").value = ["web", "mobile", "branding"].includes(saved.projectType) ? saved.projectType : "web";
+  $("reply-text").value = typeof saved.replyText === "string" ? saved.replyText : "";
+  try { state.response = saved.response ? validateAnalysisResponse(saved.response) : null; }
+  catch (_) { state.response = null; }
+  state.reviewed = saved.reviewed && typeof saved.reviewed === "object" ? saved.reviewed : {};
+  state.evidence = saved.evidence && typeof saved.evidence === "object" ? saved.evidence : {};
+  state.reviewedAt = saved.reviewedAt && typeof saved.reviewedAt === "object" ? saved.reviewedAt : {};
+  state.tab = ["all", ...groups].includes(saved.tab) ? saved.tab : "all";
+  state.sample = saved.sample === true;
+  state.savedDraft = saved.savedDraft && typeof saved.savedDraft === "object" ? saved.savedDraft : null;
+  state.lastRequest = saved.lastRequest && typeof saved.lastRequest === "object" ? saved.lastRequest : null;
+  $("sample-notice").hidden = !(state.sample || state.savedDraft);
+  $("sample-label").textContent = state.sample
+    ? "Cached sample · Example data for demonstration."
+    : "A previous draft is saved in this browser.";
+  $("restore-draft").hidden = !state.savedDraft;
+  $("api-notice").hidden = !state.lastRequest;
+  if (state.response) render();
+  updateControls();
+  $("workspace-save-status").textContent = "Restored from this device";
+  return true;
+}
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -359,11 +408,13 @@ async function saveEdit(event) {
     status: result.status, previous_value: item.value, value });
   $("edit-dialog").close();
   render();
+  persistWorkspace();
   toast(result.status === "confirmed" ? "Reviewed value confirmed." : "Draft saved as unclear.");
 }
 
 async function analyse(body, isReply = false) {
   state.lastRequest = { body, isReply };
+  persistWorkspace();
   $("api-notice").hidden = true;
   setBusy(true);
   try {
@@ -387,12 +438,14 @@ async function analyse(body, isReply = false) {
     if (isReply) $("reply-text").value = "";
     showApiMode(result.engine);
     render();
+    persistWorkspace();
     toast(isReply ? "Brief updated from the client reply." : "Request analysed.");
   } catch (error) {
     $("api-error").textContent = error.message || "Could not reach the API. Please retry.";
     $("api-notice").hidden = false;
     if (error instanceof TypeError || /reach the analysis service|too long/.test(error.message)) showDisconnected();
     $("api-notice").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    persistWorkspace();
   } finally { setBusy(false); }
 }
 
@@ -439,6 +492,7 @@ function restoreDraft() {
   }
   $("api-notice").hidden = !state.lastRequest;
   render();
+  persistWorkspace();
 }
 
 async function copyText(text, success) {
@@ -522,9 +576,24 @@ $("view-sample").addEventListener("click", loadExample);
 $("restore-draft").addEventListener("click", restoreDraft);
 $("help-open").addEventListener("click", () => $("help-dialog").showModal());
 document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => $(button.dataset.close).close()));
-$("client-text").addEventListener("input", updateControls);
-$("project-type").addEventListener("change", updateControls);
-$("reply-text").addEventListener("input", updateControls);
+$("client-text").addEventListener("input", () => { updateControls(); schedulePersist(); });
+$("project-type").addEventListener("change", () => { updateControls(); schedulePersist(); });
+$("reply-text").addEventListener("input", schedulePersist);
+$("clear-workspace").addEventListener("click", () => {
+  if (!window.confirm("Clear the saved brief and all client text from this browser? This cannot be undone.")) return;
+  workspaceStore?.clear();
+  state.response = null; state.reviewed = {}; state.evidence = {}; state.reviewedAt = {};
+  state.tab = "all"; state.sample = false; state.savedDraft = null; state.lastRequest = null;
+  $("client-text").value = ""; $("project-type").value = "web"; $("reply-text").value = "";
+  $("sample-notice").hidden = true; $("api-notice").hidden = true;
+  render(); updateControls();
+  $("workspace-save-status").textContent = "Saved data cleared";
+  toast("Saved brief and client text cleared from this browser.");
+});
+window.addEventListener("beforeunload", () => {
+  clearTimeout(persistTimer);
+  persistWorkspace();
+});
 
 const workflowLinks = [...document.querySelectorAll(".workflow-links a")];
 let lastWorkspaceSection = "#capture";
@@ -549,7 +618,7 @@ if ("IntersectionObserver" in window) {
 
 async function start() {
   updateControls();
-  loadExample();
+  if (!restoreWorkspace()) loadExample();
   await probeApi();
 }
 start();
