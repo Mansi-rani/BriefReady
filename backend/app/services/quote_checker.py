@@ -94,7 +94,10 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
             prefix, re.I)
         alternative = re.search(r"\bor\s*$", prefix, re.I)
         direct_answer = not prefix.strip() and re.match(r"\s*(?:is (?:the|our) (?:launch|deadline)|until launch)", suffix, re.I)
-        if not (date_link or alternative or direct_answer):
+        preferred_deadline = bool(re.search(r"\b(?:prefer|choose|select|want|use)\b", prefix, re.I)
+                                  and re.search(r"\b(?:launch|deadline|go live|release)\b",
+                                                candidate.value + " " + suffix, re.I))
+        if not (date_link or alternative or direct_answer or preferred_deadline):
             return False, "The duration or date is not clearly linked to the launch deadline."
     if field != "scope" and value_is_negated(statement, candidate.value):
         return False, "The surrounding statement is negated or excludes this value."
@@ -239,6 +242,13 @@ def merge_reply(field: str, previous, update):
         if not conflict and old_status == "confirmed" and status == "confirmed":
             values = list(dict.fromkeys((old.value + "; " + new.value).split("; ")))
             return "confirmed", old.model_copy(update={"value": "; ".join(values), "evidence": evidence})
+    elif field == "deliverable":
+        # Generic wording in a later reply must not erase a more informative original deliverable.
+        active_evidence = [entry for entry in evidence if entry.active]
+        conflict = old.conflict or new.conflict or contradictory(field, active_evidence)
+        if not conflict and old_status == "confirmed" and status == "confirmed":
+            specific = old if len(normalize(old.value).split()) >= len(normalize(new.value).split()) else new
+            return "confirmed", specific.model_copy(update={"evidence": evidence})
     else:
         conflict = old.conflict or new.conflict or (not same and bool(old_values and new_values))
     if conflict:
