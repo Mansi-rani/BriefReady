@@ -43,7 +43,14 @@ function restoreWorkspace() {
   state.reviewedAt = saved.reviewedAt && typeof saved.reviewedAt === "object" ? saved.reviewedAt : {};
   state.tab = ["all", ...groups].includes(saved.tab) ? saved.tab : "all";
   state.sample = saved.sample === true;
-  state.savedDraft = saved.savedDraft && typeof saved.savedDraft === "object" ? saved.savedDraft : null;
+  const draft = saved.savedDraft && typeof saved.savedDraft === "object" ? saved.savedDraft : null;
+  state.savedDraft = null;
+  if (draft && typeof draft.client === "string" &&
+      ["web", "mobile", "branding"].includes(draft.project) && typeof draft.reply === "string") {
+    try {
+      state.savedDraft = { ...draft, response: draft.response ? validateAnalysisResponse(draft.response) : null };
+    } catch (_) { state.savedDraft = null; }
+  }
   state.lastRequest = saved.lastRequest && typeof saved.lastRequest === "object" ? saved.lastRequest : null;
   $("sample-notice").hidden = !(state.sample || state.savedDraft);
   $("sample-label").textContent = state.sample
@@ -51,6 +58,9 @@ function restoreWorkspace() {
     : "A previous draft is saved in this browser.";
   $("restore-draft").hidden = !state.savedDraft;
   $("api-notice").hidden = !state.lastRequest;
+  if (state.lastRequest) {
+    $("api-error").textContent = "A previous analysis did not finish before this page was closed. Retry to complete it.";
+  }
   if (state.response) render();
   updateControls();
   $("workspace-save-status").textContent = "Restored from this device";
