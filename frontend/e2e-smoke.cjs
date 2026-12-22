@@ -71,7 +71,7 @@ const { chromium } = require("playwright");
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#local-save-toggle").click();
     assert.equal(await page.locator("#local-save-toggle").getAttribute("aria-pressed"), "false");
-    assert.equal(await page.locator("#client-text").inputValue(), "We need a website for our business.",
+    assert.equal(await page.locator("#client-text").inputValue(), "We need a website for our business. Budget $5,000.",
       "stopping local saving should not erase the active tab");
     assert.equal(await page.evaluate(() => localStorage.getItem("briefready.workspace.optin.v1")), null,
       "opt-out should remove the saved client workspace");
