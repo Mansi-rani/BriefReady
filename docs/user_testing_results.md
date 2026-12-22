@@ -32,7 +32,7 @@ The local run on Python 3.14.5 produced the following results.
 | False-positive conflicts | 0 |
 | Mean local processing time | Approximately 1.35 ms per case in the latest run |
 
-The earlier expanded suite passed 38 tests on Python 3.14.5. The Round 2 improvement branch adds automated coverage for all three project templates, reverse and branding template switches, empty Claude responses, Claude evidence-to-source mapping, and browser workspace storage. The browser storage module has a Node regression test for save, restore, clear, corrupted data, version mismatch, and unavailable storage. CI results for the latest branch commit must be checked before claiming these additions pass. Timing varies between runs.
+The Round 2 improvement branch passed **54 backend tests on both Python 3.12 and 3.13** in GitHub Actions. The 20-case benchmark reported 0 false-confirmed cases, 58/58 missing-field recall (100%), 10/10 conflict recall (100%), and zero false-positive conflicts. Mean local processing time was approximately 1.40 ms on Python 3.12 and 1.12 ms on Python 3.13 in that run. The browser extractor and workspace-storage regression tests also passed. The storage tests cover save, restore, clear, corrupted data, version mismatch, and unavailable storage. CI additionally checks frontend JavaScript syntax. These results validate the deterministic local path and the simulated Claude adapter; they do not establish live Claude-provider accuracy or production-scale performance. Timing varies between runs.
 
 ## Production verification
 
