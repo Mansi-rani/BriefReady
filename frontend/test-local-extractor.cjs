@@ -46,7 +46,7 @@ const replacementReply = globalThis.BriefReadyLocal.analyse({
   project_type: "web",
   reply_text: "Actually, we want a mobile app instead of a website.",
 }).analysis;
-assert.equal(replacementReply.unclear.find((x) => x.field === "deliverable").value, "mobile app");
+assert.equal(replacementReply.unclear.find((x) => x.field === "deliverable").value, "website; mobile app");
 assert.equal(replacementReply.unclear.find((x) => x.field === "deliverable").conflict, true);
 
 const changedDeliverable = globalThis.BriefReadyLocal.analyse({
