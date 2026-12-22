@@ -9,6 +9,10 @@ class FieldRule:
     label: str
     question: str
     priority: int
+    pattern: str
+    context: str = ""
+
+
 NUMBER = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)"
 MONEY_AMOUNT = r"(?:[$£€₹]\s*\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?|\b(?:USD|GBP|EUR|INR|Rs\.?)\s*\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?)"
 RANGE_END = r"(?:(?:[$£€₹]|USD|GBP|EUR|INR)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?"
