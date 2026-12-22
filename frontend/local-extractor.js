@@ -167,6 +167,59 @@
             }
           }
         }
+        } else if (previous) {
+          const additive = ["core_features", "content_owner"].includes(field);
+          const oldValue = comparable(field, previous.item.value);
+          const newValue = comparable(field, entry.item.value);
+          const same = oldValue === newValue;
+          const explicit = /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
+          const oldEvidence = previous.item.evidence || [];
+          const newEvidence = entry.item.evidence || [];
+          const mergeEvidence = (first, second) => {
+            const all = [...first, ...second];
+            return all.filter((item, index) => all.findIndex((other) =>
+              other.quote === item.quote && other.source === item.source) === index);
+          };
+          const resolves = entry.state === "confirmed" &&
+            ((!additive && (explicit || previous.item.conflict || previous.state === "unclear")) ||
+             (additive && previous.item.conflict && explicit));
+          if (resolves) {
+            entry.item.evidence = mergeEvidence(
+              oldEvidence.map((item) => ({ ...item, active: false })),
+              newEvidence.map((item) => ({ ...item, active: true })),
+            );
+            entry.item.conflict = false;
+            entry.item.verification = "supported";
+            entry.item.reason = "";
+            entry.item.question = "";
+          } else if (additive && previous.state === "confirmed" && entry.state === "confirmed") {
+            entry.item.value = [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
+            entry.item.evidence = mergeEvidence(
+              oldEvidence.map((item) => ({ ...item, active: true })),
+              newEvidence.map((item) => ({ ...item, active: true })),
+            );
+          } else {
+            const conflict = previous.item.conflict || entry.item.conflict ||
+              (previous.state === "confirmed" && entry.state === "confirmed" && !same);
+            const evidence = mergeEvidence(
+              oldEvidence.map((item) => ({ ...item, active: true })),
+              newEvidence.map((item) => ({ ...item, active: true })),
+            );
+            if (conflict) {
+              entry.state = "unclear";
+              entry.item.value = [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
+              entry.item.evidence = evidence;
+              entry.item.conflict = true;
+              entry.item.verification = "unsupported";
+              entry.item.reason = "The source contains conflicting statements. Ask the client which applies.";
+              entry.item.question = field === "launch_date"
+                ? `Which launch window should we use: ${entry.item.value}?`
+                : entry.item.question || "Which value should we use?";
+            } else {
+              entry.item.evidence = evidence;
+            }
+          }
+        }
         latest[field] = entry;
       }
     }
@@ -187,7 +240,12 @@
       if ((reply || prior.length || Object.keys(body.reviewed_fields || {}).length) && entry.state === "confirmed" &&
           (!initial[field] || initial[field].state !== "confirmed" || initial[field].item.value !== entry.item.value)) changed.push(field);
     }
-    const questions = [...groups.unclear, ...groups.missing].map((item) => ({ field: item.field, text: item.question, priority: item.priority }));
+    const deliverableUnresolved = groups.unclear.some((item) => item.field === "deliverable") ||
+      groups.missing.some((item) => item.field === "deliverable");
+    const questionItems = deliverableUnresolved
+      ? [...groups.unclear, ...groups.missing].filter((item) => item.field === "deliverable")
+      : [...groups.unclear, ...groups.missing];
+    const questions = questionItems.map((item) => ({ field: item.field, text: item.question, priority: item.priority }));
     questions.sort((a, b) => a.priority - b.priority || fields.indexOf(a.field) - fields.indexOf(b.field));
     return { request_id: globalThis.crypto?.randomUUID?.() || `local-${Date.now()}`, project_type: project,
       client_text: body.client_text, reply_text: reply, prior_replies: prior, engine: "local",
