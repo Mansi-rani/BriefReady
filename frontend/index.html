@@ -22,7 +22,7 @@
       <div class="top-actions">
         <p class="save-note" id="workspace-save-status" role="status" aria-live="polite">Not saved yet</p>
         <p class="mode-note" id="mode-note" role="status"><span class="status-dot"></span> Checking workspace…</p>
-        <button class="help-button" id="clear-workspace" type="button" aria-label="Clear saved workspace data">Clear</button>
+        <button class="help-button" id="local-save-toggle" type="button" aria-pressed="false">Save on this device</button>
         <button class="help-button" id="help-open" type="button" aria-label="How it works"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 0 1 5.1.8c0 1.8-2.6 2.2-2.6 4M12 17h.01"/></svg><span>How it works</span></button>
       </div>
     </div>
@@ -140,7 +140,7 @@
     <div class="dialog-content">
       <div class="dialog-heading"><h2>How BriefReady works</h2><button type="button" class="close-button" data-close="help-dialog" aria-label="Close">×</button></div>
       <ol class="help-list"><li>Paste the client’s original message and choose a project type.</li><li>Review confirmed, unclear, and missing fields alongside their source quotes.</li><li>Edit a field when you have reviewed it, or copy the questions for the client.</li><li>Paste each reply to update the brief. Newly confirmed fields are highlighted.</li></ol>
-      <p class="muted">Your workspace is automatically saved in this browser on this device. It is not uploaded as a saved project to our server. Anyone with access to this browser profile may be able to view it, so clear saved data on shared devices. In Claude mode, messages are sent to the configured provider for analysis.</p>
+      <p class="muted">Nothing is saved unless you choose “Save on this device”. If enabled, the brief is stored only in this browser profile, not uploaded to our server. Browser storage is not encrypted; choose “Stop saving” to clear it. In Claude mode, messages are sent to the configured provider for analysis.</p>
     </div>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
