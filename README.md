@@ -54,7 +54,7 @@ From `backend` with the virtual environment’s Python, run
 ..\.venv\Scripts\python.exe -m tests.benchmark
 ```
 
-The retained standalone browser extractor has a separate regression test, `node frontend/test-local-extractor.cjs`. The workspace uses the API and a fixed cached example. Regenerate the example after changing extraction rules with `python -m deploy.generate_cached_example` from the repository root.
+The retained standalone browser extractor has a separate regression test, `node frontend/test-local-extractor.cjs`. Browser workspace persistence is checked with `node frontend/test-workspace-store.cjs`. The workspace uses the API and a fixed cached example. Regenerate the example after changing extraction rules with `python -m deploy.generate_cached_example` from the repository root.
 
 The benchmark evaluates 20 labelled web requests using the local extractor. It reports case-level false confirmations, missing-field recall, conflict recall, and local processing time. See [validation notes](docs/user_testing_results.md) for definitions and limitations.
 
