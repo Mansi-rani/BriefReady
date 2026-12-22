@@ -11,8 +11,10 @@ const { chromium } = require("playwright");
       isMobile: true,
       hasTouch: true,
     });
+    page.setDefaultTimeout(15000);
+    page.setDefaultNavigationTimeout(15000);
     await page.goto("http://127.0.0.1:8000", { waitUntil: "networkidle" });
-    assert.equal(await page.locator("#mode-note").innerText().then((s) => s.includes("API")), true);
+    await page.waitForFunction(() => document.querySelector("#mode-note")?.innerText.includes("API"));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true,
       "mobile layout should not overflow horizontally");
 
