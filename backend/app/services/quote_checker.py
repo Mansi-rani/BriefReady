@@ -136,7 +136,7 @@ def contradictory(field: str, evidence: list[Evidence]) -> bool:
         # explicit alternatives unresolved; "or" is a choice, not an additive scope.
         statements = " ".join(item.statement for item in evidence).casefold()
         additive_bundle = bool(re.search(
-            r"\b(?:both|separate|also|alongside|as well as|in addition to)\b", statements
+            r"\b(?:separate|also|alongside|as well as|in addition to)\b", statements
         ))
         explicit_choice = bool(re.search(r"\bor\b", statements))
         if additive_bundle and not explicit_choice:
@@ -248,7 +248,7 @@ def merge_reply(field: str, previous, update):
     new_values = {comparable(field, e.value) for e in new.evidence if e.value}
     same = comparable(field, old.value) == comparable(field, new.value)
     explicit = any(RESOLUTION.search(e.statement) for e in new.evidence)
-    additive = field in {"core_features", "content_owner", "scope", "usage", "deliverable"}
+    additive = field in {"core_features", "content_owner", "scope", "usage"}
     # "X instead of Y" is an explicit replacement, not two competing deliverables.
     replaces_prior = False
     if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
@@ -266,9 +266,16 @@ def merge_reply(field: str, previous, update):
             "evidence": merge_evidence(earlier, new.evidence), "conflict": False,
             "verification": "supported", "reason": "", "question": "",
         })
+    reverses_negation = any(
+        comparable(field, prior.value) == comparable(field, current.value)
+        and value_is_negated(prior.statement, prior.value)
+        and not value_is_negated(current.statement, current.value)
+        for prior in old.evidence for current in new.evidence
+        if prior.active and prior.value and current.value
+    )
     resolves = status == "confirmed" and (
         (not additive and (explicit or old.conflict or old_status == "unclear"))
-        or (additive and old.conflict and explicit and bool(old_values & new_values))
+        or (additive and old.conflict and bool(old_values & new_values) and (explicit or reverses_negation))
     )
     if resolves:
         earlier = [entry.model_copy(update={"active": False}) for entry in old.evidence]
@@ -283,6 +290,13 @@ def merge_reply(field: str, previous, update):
         active_evidence = [entry for entry in evidence if entry.active]
         conflict = old.conflict or new.conflict or contradictory(field, active_evidence)
         if not conflict and old_status == "confirmed" and status == "confirmed":
+            statements = " ".join(entry.statement for entry in active_evidence).casefold()
+            additive_bundle = bool(re.search(
+                r"\b(?:separate|also|alongside|as well as|in addition to)\b", statements
+            ))
+            if additive_bundle:
+                values = list(dict.fromkeys((old.value + "; " + new.value).split("; ")))
+                return "confirmed", old.model_copy(update={"value": "; ".join(values), "evidence": evidence})
             specific = old if len(normalize(old.value).split()) >= len(normalize(new.value).split()) else new
             return "confirmed", specific.model_copy(update={"evidence": evidence})
     else:
