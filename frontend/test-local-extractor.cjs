@@ -33,4 +33,19 @@ const overlapping = globalThis.BriefReadyLocal.analyse({
   project_type: "web",
 }).analysis;
 assert.equal(overlapping.unclear.some((x) => x.field === "deliverable" && x.conflict), false);
+const bakeryReply = globalThis.BriefReadyLocal.analyse({
+  client_text: "I need a modern bakery website with online ordering.",
+  project_type: "web",
+  reply_text: "The website should have five pages. We will provide images and written content.",
+}).analysis;
+assert.equal(bakeryReply.confirmed.find((x) => x.field === "deliverable").value, "modern bakery website");
+assert.match(bakeryReply.confirmed.find((x) => x.field === "core_features").value, /online ordering/);
+
+const changedDeliverable = globalThis.BriefReadyLocal.analyse({
+  client_text: "We need a website.",
+  project_type: "web",
+  reply_text: "Actually, we need a mobile app.",
+}).analysis;
+assert.equal(changedDeliverable.unclear.find((x) => x.field === "deliverable").conflict, true);
+
 console.log(`Browser-only extractor passed ${cases.length} labelled cases and reply checks.`);
