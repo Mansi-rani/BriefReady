@@ -89,21 +89,30 @@
           entry.item.value = [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
           const quotes = [...previous.item.evidence, ...entry.item.evidence];
           entry.item.evidence = quotes.filter((quote, index) => quotes.findIndex((q) => q.quote === quote.quote && q.source === quote.source) === index);
-        } else if (field === "deliverable" && entry.state === "confirmed" && previous?.state === "confirmed") {
+        } else if (field === "deliverable" && entry.state === "confirmed" && previous) {
           const oldWords = normalize(previous.item.value).split(" ");
           const newWords = normalize(entry.item.value).split(" ");
           const oldIsMoreSpecific = oldWords.length >= newWords.length && newWords.every((word) => oldWords.includes(word));
           const newIsMoreSpecific = newWords.length > oldWords.length && oldWords.every((word) => newWords.includes(word));
-          entry.item.evidence = [...previous.item.evidence, ...entry.item.evidence];
-          if (oldIsMoreSpecific) {
-            entry.item.value = previous.item.value;
-          } else if (!newIsMoreSpecific) {
-            entry.state = "unclear";
-            entry.item.value = previous.item.value + "; " + entry.item.value;
-            entry.item.conflict = true;
-            entry.item.verification = "unsupported";
-            entry.item.reason = "The source contains conflicting deliverable statements. Ask the client which applies.";
-            entry.item.question = "Which deliverable should we use?";
+          const explicitlyResolves = previous.item.conflict && /\\b(?:actually|final(?:ly)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)\\b/i.test(text);
+          if (explicitlyResolves) {
+            entry.item.evidence = [
+              ...previous.item.evidence.map((item) => ({ ...item, active: false })),
+              ...entry.item.evidence,
+            ];
+            entry.item.conflict = false;
+          } else {
+            entry.item.evidence = [...previous.item.evidence, ...entry.item.evidence];
+            if (previous.state === "confirmed" && oldIsMoreSpecific) {
+              entry.item.value = previous.item.value;
+            } else if (!newIsMoreSpecific) {
+              entry.state = "unclear";
+              entry.item.value = previous.item.value + "; " + entry.item.value;
+              entry.item.conflict = true;
+              entry.item.verification = "unsupported";
+              entry.item.reason = "The source contains conflicting deliverable statements. Ask the client which applies.";
+              entry.item.question = "Which deliverable should we use?";
+            }
           }
         }
         latest[field] = entry;
