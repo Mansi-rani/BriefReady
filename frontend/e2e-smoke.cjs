@@ -6,11 +6,13 @@ const { chromium } = require("playwright");
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    const page = await browser.newPage({
+    const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
       isMobile: true,
       hasTouch: true,
     });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://127.0.0.1:8000" });
+    const page = await context.newPage();
     page.setDefaultTimeout(15000);
     page.setDefaultNavigationTimeout(15000);
     await page.goto("http://127.0.0.1:8000", { waitUntil: "networkidle" });
@@ -28,11 +30,20 @@ const { chromium } = require("playwright");
       "client data must not be stored before the user opts in");
     await page.locator("#local-save-toggle").click();
     assert.equal(await page.locator("#local-save-toggle").getAttribute("aria-pressed"), "true");
-    await page.locator("#client-text").fill("We need a website for our business.");
+    await page.locator("#client-text").fill("We need a website for our business. Budget $5,000.");
     await page.locator("#project-type").selectOption("web");
     await page.locator("#analyse-button").click();
     await page.waitForFunction(() => document.querySelector("#review-content .readiness"));
     assert.match(await page.locator("#questions").innerText(), /website include/i);
+
+    await page.getByRole("button", { name: "Edit Budget" }).click();
+    await page.locator("#edit-value").fill("$5,000");
+    await page.locator("#edit-source").selectOption("client");
+    await page.locator("#edit-quote").fill("Budget $5,000.");
+    await page.locator("#edit-form button[type=submit]").click();
+    await page.waitForFunction(() => document.querySelector("#review-content").innerText.includes("Reviewed"));
+    await page.locator("#copy-brief").click();
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Budget: \$5,000/);
 
     await page.locator("#reply-text").fill("Actually, we want a mobile app instead of a website.");
     await page.locator("#reply-button").click();
@@ -41,6 +52,10 @@ const { chromium } = require("playwright");
     assert.match(questions, /iOS, Android/i);
     assert.doesNotMatch(questions, /website include/i);
     assert.match(await page.locator("#review-content").innerText(), /Target platforms/i);
+    await page.locator("#copy-questions").click();
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /iOS, Android/i);
+    await page.locator("#copy-brief").click();
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /mobile project/i);
 
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await page.locator("#project-type").inputValue(), "mobile");
