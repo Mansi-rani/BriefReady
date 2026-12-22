@@ -175,7 +175,6 @@
               entry.item.question = "Which deliverable should we use?";
             }
           }
-        }
         } else if (previous) {
           const additive = ["core_features", "content_owner"].includes(field);
           const oldValue = comparable(field, previous.item.value);
