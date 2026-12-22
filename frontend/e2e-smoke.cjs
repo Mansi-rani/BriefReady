@@ -43,6 +43,7 @@ const { chromium } = require("playwright");
     await page.locator("#edit-form button[type=submit]").click();
     await page.waitForFunction(() => document.querySelector("#review-content").innerText.includes("Reviewed"));
     await page.locator("#copy-brief").click();
+    await page.waitForFunction(() => document.querySelector("#toast").textContent === "Brief copied.");
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Budget: \$5,000/);
 
     await page.locator("#reply-text").fill("Actually, we want a mobile app instead of a website.");
