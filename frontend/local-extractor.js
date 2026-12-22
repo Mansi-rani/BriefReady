@@ -115,7 +115,19 @@
           const newDeliverableWords = normalize(entry.item.value).split(" ");
           const resolvesPrior = previous.item.conflict && /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
           const explicitlyResolves = resolvesPrior;
-          if (explicitlyResolves) {
+          if (replacesPrior) {
+            // An explicit "X instead of Y" is a replacement, not an unresolved conflict.
+            // Keep the client's new choice active and mark the superseded evidence inactive.
+            entry.state = "confirmed";
+            entry.item.evidence = [
+              ...previous.item.evidence.map((item) => ({ ...item, active: false })),
+              ...entry.item.evidence,
+            ];
+            entry.item.conflict = false;
+            entry.item.verification = "supported";
+            entry.item.reason = "";
+            entry.item.question = "";
+          } else if (explicitlyResolves) {
             entry.item.evidence = [
               ...previous.item.evidence.map((item) => ({ ...item, active: false })),
               ...entry.item.evidence,
@@ -125,7 +137,7 @@
             entry.item.evidence = [...previous.item.evidence, ...entry.item.evidence];
             if (previous.state === "confirmed" && oldIsMoreSpecific) {
               entry.item.value = previous.item.value;
-            } else if (replacesPrior || !newIsMoreSpecific) {
+            } else if (!newIsMoreSpecific || (previous.item.conflict && !explicitlyResolves)) {
               entry.state = "unclear";
               entry.item.value = previous.item.value + "; " + entry.item.value;
               entry.item.conflict = true;
