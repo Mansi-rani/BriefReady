@@ -240,7 +240,7 @@ def merge_reply(field: str, previous, update):
     new_values = {comparable(field, e.value) for e in new.evidence if e.value}
     same = comparable(field, old.value) == comparable(field, new.value)
     explicit = any(RESOLUTION.search(e.statement) for e in new.evidence)
-    additive = field in {"core_features", "content_owner", "scope", "usage"}
+    additive = field in {"core_features", "content_owner", "scope", "usage", "deliverable"}
     # "X instead of Y" is an explicit replacement, not two competing deliverables.
     replaces_prior = False
     if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
