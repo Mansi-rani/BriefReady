@@ -50,7 +50,9 @@ const { chromium } = require("playwright");
     await page.locator("#clear-workspace").click();
     assert.equal(await page.locator("#client-text").inputValue(), "");
     assert.match(await page.locator("#review-content").innerText(), /Analyse a request/i);
-    console.log("Playwright mobile E2E passed: capture, analyse, deliverable switch, questions, reload persistence, history, and clear.");
+    assert.equal(await page.evaluate(() => localStorage.getItem("briefready.workspace.v1")), null,
+      "clear action should remove the saved client workspace");
+    console.log("Playwright mobile E2E passed: capture, analyse, deliverable switch, questions, reload persistence, history, accessibility labels, and clear.");
   } finally {
     await browser.close();
   }
