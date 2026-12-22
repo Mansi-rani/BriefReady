@@ -8,6 +8,25 @@
   const contentWords = /\b(?:content|copy|text|photos?|photography|images?|assets?|logo|branding|menu)\b/i;
   const styleReference = /https?:\/\/[^\s,;]+|\b(?:brand|design) guidelines\b/i;
 
+  const projectCopy = {
+    mobile: {
+      core_features: ["App features", "Which features are essential for the first app release?"],
+      design_style: ["App design direction", "What visual style or design reference should the app follow?"],
+      content_owner: ["Content and assets", "Who will provide the app copy, images, and other assets?"],
+    },
+    branding: {
+      core_features: ["Brand assets", "Which brand assets are needed: logo, colours, typography, guidelines, or templates?"],
+      design_style: ["Brand personality and style", "What brand personality and visual direction should the identity convey?"],
+      content_owner: ["Existing brand materials", "Who will provide existing brand materials, copy, and reference assets?"],
+      usage: ["Brand usage", "Where will the identity be used: digital, print, packaging, signage, or social media?"],
+    },
+  };
+  const ruleFor = (field, project) => {
+    const rule = rules[field];
+    const [label, question] = projectCopy[project]?.[field] || [rule.label, rule.question];
+    return { ...rule, label, question };
+  };
+
   function matches(field, text) {
     const pattern = new RegExp(rules[field].pattern, "gi");
     return [...text.matchAll(pattern)].filter((match) => {
@@ -41,10 +60,10 @@
     return value;
   }
 
-  function audit(source, origin, fields) {
+  function audit(source, origin, fields, project) {
     const results = {};
     for (const field of fields) {
-      const rule = rules[field];
+      const rule = ruleFor(field, project);
       const found = matches(field, source).slice(0, 100);
       if (!found.length) continue;
       const evidence = [], values = [], issues = [];
@@ -84,10 +103,10 @@
   function analyse(body) {
     const project = body.project_type || "web", fields = templates[project];
     if (!fields || !body.client_text?.trim()) throw new Error("Choose a project type and enter a client message.");
-    const initial = audit(body.client_text, "client", fields);
+    const initial = audit(body.client_text, "client", fields, project);
     const latest = { ...initial };
     function applyReply(text) {
-      const updates = audit(text, "reply", fields);
+      const updates = audit(text, "reply", fields, project);
       for (const [field, entry] of Object.entries(updates)) {
         const previous = latest[field];
         if (["core_features", "content_owner"].includes(field) && entry.state === "confirmed" && previous?.state === "confirmed") {
@@ -156,12 +175,12 @@
     if (reply) applyReply(reply);
     for (const [field, value] of Object.entries(body.reviewed_fields || {})) {
       if (fields.includes(field) && value.trim()) latest[field] = { state: "confirmed", item: {
-        field, label: rules[field].label, value: value.trim(), evidence: [], reason: "", question: "", priority: rules[field].priority, reviewed: true, conflict: false,
+        field, label: ruleFor(field, project).label, value: value.trim(), evidence: [], reason: "", question: "", priority: ruleFor(field, project).priority, reviewed: true, conflict: false,
       } };
     }
     const groups = { confirmed: [], unclear: [], missing: [] }, changed = [];
     for (const field of fields) {
-      const rule = rules[field];
+      const rule = ruleFor(field, project);
       const entry = latest[field] || { state: "missing", item: { field, label: rule.label, value: "", evidence: [],
         reason: "Not specified in the source.", question: rule.question, priority: rule.priority, reviewed: false, conflict: false, verification: "missing" } };
       groups[entry.state].push(entry.item);
