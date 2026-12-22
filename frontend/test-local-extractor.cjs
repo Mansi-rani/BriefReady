@@ -48,4 +48,15 @@ const changedDeliverable = globalThis.BriefReadyLocal.analyse({
 }).analysis;
 assert.equal(changedDeliverable.unclear.find((x) => x.field === "deliverable").conflict, true);
 
+
+const resolvedDeliverable = globalThis.BriefReadyLocal.analyse({
+  client_text: "We need a website.",
+  project_type: "web",
+  prior_replies: ["Actually, we want a mobile app instead of a website."],
+  reply_text: "Correction: we will use a website after all.",
+}).analysis;
+assert.equal(resolvedDeliverable.unclear.some((x) => x.field === "deliverable"), false);
+assert.equal(resolvedDeliverable.confirmed.find((x) => x.field === "deliverable").value, "website");
+assert.equal(resolvedDeliverable.confirmed.find((x) => x.field === "deliverable").evidence.some((x) => x.active === false), true);
+
 console.log(`Browser-only extractor passed ${cases.length} labelled cases and reply checks.`);
