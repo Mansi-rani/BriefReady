@@ -106,16 +106,7 @@
             entry.item.value = entry.item.value.split("; ").filter((value) => normalize(value) !== priorValue).join("; ");
             entry.item.evidence = entry.item.evidence.filter((item) => normalize(item.quote) !== priorValue);
           }
-          const explicitlyResolves = previous.item.conflict && /\\b(?:actually|final(?:ly)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)\\b/i.test(text);
-          if (explicitlyResolves) {")}\\b\`,
-            "i"
-          ).test(text);
-          if (replacesPrior) {
-            const priorValue = normalize(previous.item.value);
-            entry.item.value = entry.item.value.split("; ").filter((value) => normalize(value) !== priorValue).join("; ");
-            entry.item.evidence = entry.item.evidence.filter((item) => normalize(item.quote) !== priorValue);
-          }
-          const explicitlyResolves = previous.item.conflict && /\\b(?:actually|final(?:ly)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)\\b/i.test(text);
+          const explicitlyResolves = previous.item.conflict && /\b(?:actually|final(?:ly)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)\b/i.test(text);
           if (explicitlyResolves) {
             entry.item.evidence = [
               ...previous.item.evidence.map((item) => ({ ...item, active: false })),
