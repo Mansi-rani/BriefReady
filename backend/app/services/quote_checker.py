@@ -230,6 +230,23 @@ def merge_reply(field: str, previous, update):
     same = comparable(field, old.value) == comparable(field, new.value)
     explicit = any(RESOLUTION.search(e.statement) for e in new.evidence)
     additive = field in {"core_features", "content_owner", "scope", "usage"}
+    # "X instead of Y" is an explicit replacement, not two competing deliverables.
+    replaces_prior = False
+    if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
+        old_words = set(normalize(old.value).split())
+        for entry in new.evidence:
+            replacement = re.search(r"\\b(?:instead of|rather than)\\s+(?:a|an|the)?\\s*([^,.;!?]+)", entry.statement, re.I)
+            if replacement:
+                replaced_words = set(normalize(replacement.group(1)).split())
+                if replaced_words and (replaced_words <= old_words or old_words <= replaced_words):
+                    replaces_prior = True
+                    break
+    if replaces_prior:
+        earlier = [entry.model_copy(update={"active": False}) for entry in old.evidence]
+        return "confirmed", new.model_copy(update={
+            "evidence": merge_evidence(earlier, new.evidence), "conflict": False,
+            "verification": "supported", "reason": "", "question": "",
+        })
     resolves = status == "confirmed" and (
         (not additive and (explicit or old.conflict or old_status == "unclear"))
         or (additive and old.conflict and explicit and bool(old_values & new_values))
