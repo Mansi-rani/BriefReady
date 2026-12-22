@@ -20,4 +20,17 @@ const updated = globalThis.BriefReadyLocal.analyse({
 assert.equal(updated.confirmed.find((x) => x.field === "launch_date").value, "two months");
 assert.match(updated.confirmed.find((x) => x.field === "budget").value, /between/);
 assert.match(updated.confirmed.find((x) => x.field === "core_features").value, /online ordering/);
+
+const question = globalThis.BriefReadyLocal.analyse({
+  client_text: "Can you share brand guidelines or a design reference?",
+  project_type: "web",
+}).analysis;
+assert.equal(question.confirmed.some((x) => x.field === "design_style"), false);
+assert.equal(question.unclear.find((x) => x.field === "design_style").verification, "unsupported");
+
+const overlapping = globalThis.BriefReadyLocal.analyse({
+  client_text: "I need a modern bakery website.",
+  project_type: "web",
+}).analysis;
+assert.equal(overlapping.unclear.some((x) => x.field === "deliverable" && x.conflict), false);
 console.log(`Browser-only extractor passed ${cases.length} labelled cases and reply checks.`);
