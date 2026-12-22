@@ -20,7 +20,7 @@ RULES = {
     "deliverable": FieldRule("Deliverable", "What exactly should we deliver?", 1,
         r"\b(?:(?:modern|responsive|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\s+){0,3}(?:website|web site|web app(?:lication)?|web portal|landing page|online store|mobile app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit)\b"),
     "core_features": FieldRule("Core features", "Which features or assets are required for the first release?", 1,
-        r"\b(?:online ordering|online payments?|payment processing|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|inventory management|customer accounts?|file uploads?)\b"),
+        r"\b(?:online ordering|online payments?|payment processing|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|inventory management|customer accounts?|file uploads?|browse products?|product browsing|add (?:items? )?to (?:the )?cart|place orders?|order placement|track deliveries|delivery tracking|order status notifications?|upi|cash on delivery|card payments?|debit cards?|credit cards?)\b"),
     "design_style": FieldRule("Design style", "Can you share brand guidelines or a design reference?", 3,
         r"\b(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|(?:brand|design) guidelines|https?://[^\s,;]+)\b"),
     "launch_date": FieldRule("Launch date", "What launch date or deadline should we plan for?", 1,
@@ -34,7 +34,7 @@ RULES = {
     "page_count": FieldRule("Page count", "How many pages should the website include?", 2,
         rf"\b{NUMBER}\s+(?:web\s+)?pages?\b"),
     "platform": FieldRule("Target platforms", "Should the app support iOS, Android, or both?", 2,
-        r"\b(?:iOS and Android|Android and iOS|iOS|Android|cross[- ]platform)\b"),
+        r"\b(?:both (?:iOS and Android|Android and iOS)|iOS and Android|Android and iOS|both platforms|iOS|Android|cross[- ]platform)\b"),
     "usage": FieldRule("Brand usage", "Where will the brand assets be used?", 2,
         r"\b(?:packaging|print materials|digital marketing|social media|website and print|retail signage|signage|product labels)\b",
         r"\b(?:for|used|usage|across|on|in)\b"),
@@ -76,7 +76,7 @@ def project_fields(project_type):
     return TEMPLATES[project_type] + OPTIONAL_FIELDS
 
 STYLE_REFERENCE = re.compile(r"https?://[^\s,;]+|\b(?:brand|design) guidelines\b", re.I)
-CONTENT_WORDS = re.compile(r"\b(?:content|copy|text|photos?|photography|images?|assets?|logo|branding|menu)\b", re.I)
+CONTENT_WORDS = re.compile(r"\b(?:content|copy|text|photos?|photography|images?|assets?|logo|branding|menu|descriptions?)\b", re.I)
 FEATURE_LIST = re.compile(r"\b(?:features?|functionality)\s*(?:will include|includes?|are|:)\s*([^.;!?\n]+)", re.I)
 
 
