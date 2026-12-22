@@ -36,6 +36,18 @@ h1, h2, h3, p { margin: 0; }
 svg { display: block; }
 .ui-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
+.save-note { color: var(--muted); font-size: 11px; font-weight: 650; white-space: nowrap; }
+#clear-workspace { font-size: 12px; padding: 8px 10px; }
+button, select, textarea { touch-action: manipulation; }
+@media (hover: none) {
+  .help-button, .outline-button, .primary-button, .secondary-button { min-height: 42px; }
+}
+@media (max-width: 540px) {
+  .save-note { max-width: 88px; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
+  #clear-workspace { padding: 7px 8px; font-size: 10px; }
+  .top-actions { min-width: 0; }
+  .topbar-inner { flex-wrap: nowrap; }
+}
 /* Application header */
 .topbar { position: sticky; top: 0; z-index: 4; background: #fff; border-bottom: 1px solid var(--line); }
 .topbar-inner { max-width: 1480px; min-height: 68px; margin: auto; padding: 0 clamp(22px, 4.5vw, 68px); display: flex; align-items: center; gap: 19px; }
