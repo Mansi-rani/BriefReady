@@ -261,3 +261,24 @@ def test_reply_replaces_deliverable_instead_of_creating_conflict():
     assert deliverable.verification == "supported"
     assert any(entry.source == "client" and not entry.active for entry in deliverable.evidence)
     assert any(entry.source == "reply" and entry.active for entry in deliverable.evidence)
+
+
+def test_day_first_calendar_dates_are_extracted_and_updated():
+    original = "We need a website with a launch date of 1 March 2027."
+    reply = "Actually, the launch date is 1 April 2027."
+    result = analyse(original, reply)
+    status, launch = find(result, "launch_date")
+    assert status == "confirmed"
+    assert launch.value == "1 April 2027"
+    assert any(e.source == "client" and e.value == "1 March 2027" and not e.active for e in launch.evidence)
+    assert any(e.source == "reply" and e.value == "1 April 2027" and e.active for e in launch.evidence)
+    assert not any(question.field == "launch_date" for question in result.questions)
+
+
+def test_project_specific_clarification_questions_and_labels():
+    from app.services.field_rules import rule_for
+    assert rule_for("platform", "mobile").question == "Should the app support iOS, Android, or both?"
+    assert rule_for("core_features", "branding").label == "Brand assets"
+    assert "brand personality" in rule_for("design_style", "branding").question.lower()
+    assert "brand materials" in rule_for("content_owner", "branding").question.lower()
+    assert "packaging" in rule_for("usage", "branding").question.lower()
