@@ -1,0 +1,122 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from app.schemas import Candidate
+from app.services.ai_extractor import ClaudeExtractor, ExtractionError, LocalExtractor
+from app.services.field_rules import TEMPLATES
+from app.services.quote_checker import build_analysis, quote_span
+from tests.benchmark import DATASET, evaluate
+
+
+def analyse(text, reply="", project="web", reviewed=None):
+    extractor = LocalExtractor()
+    return build_analysis(text, reply, project, extractor.extract(text, project),
+                          extractor.extract(reply, project) if reply else [], reviewed or {})
+
+
+def test_literal_quote_matching():
+    assert quote_span("We need a\n bakery website.", "a bakery website").group() == "a\n bakery website"
+    assert quote_span("A bakery website", "a bakery website") is None
+
+
+def test_claude_adapter_validates_provider_output_without_a_live_call():
+    extractor = ClaudeExtractor.__new__(ClaudeExtractor)
+    extractor.model, extractor.max_tokens = "test-model", 100
+    response = SimpleNamespace(content=[SimpleNamespace(type="text", text=json.dumps({"candidates": [
+        {"field": "deliverable", "value": "website", "quote": "website"}]}))])
+    extractor.client = SimpleNamespace(messages=SimpleNamespace(create=lambda **kwargs: response))
+    assert extractor.extract("We need a website.", "web")[0].field == "deliverable"
+    response.content[0].text = "not valid JSON"
+    with pytest.raises(ExtractionError):
+        extractor.extract("We need a website.", "web")
+
+
+def test_unverified_and_unsupported_candidates_are_not_confirmed():
+    text = "We need a bakery website."
+    candidates = [Candidate(field="budget", value="$5,000", quote="$5,000"),
+                  Candidate(field="launch_date", value="two weeks", quote="bakery website"),
+                  Candidate(field="budget", value="website", quote="bakery website")]
+    analysis = build_analysis(text, "", "web", candidates, [], {})
+    assert not analysis.confirmed
+    assert {item.field for item in analysis.unclear} == {"budget", "launch_date"}
+
+
+def test_tentative_and_negated_statements_are_unclear():
+    analysis = analyse("Maybe we need a website. We don't need online ordering.")
+    assert {item.field for item in analysis.unclear} == {"deliverable", "core_features"}
+
+
+def test_reply_resolves_conflict_and_preserves_source():
+    analysis = analyse("We need a website. Launch in two weeks; launch in two months.", "Launch in two months.")
+    date = next(item for item in analysis.confirmed if item.field == "launch_date")
+    assert any(entry.source == "reply" and entry.active for entry in date.evidence)
+    assert any(entry.source == "client" and not entry.active for entry in date.evidence)
+    assert "launch_date" in analysis.changed_fields
+
+
+def test_reply_keeps_existing_deliverable_and_features():
+    analysis = analyse("We need a bakery website with online ordering.",
+                       "Follow brand guidelines. We will provide logo assets. Add payment processing.")
+    confirmed = {item.field: item for item in analysis.confirmed}
+    assert "website" in confirmed["deliverable"].value
+    assert "online ordering" in confirmed["core_features"].value
+    assert "payment processing" in confirmed["core_features"].value
+    assert confirmed["design_style"].value == "brand guidelines"
+
+
+def test_budget_range_is_one_value_and_not_a_conflict():
+    analysis = analyse("We need a website. Budget between $4,000 and $6,000.")
+    budget = next(item for item in analysis.confirmed if item.field == "budget")
+    assert "between" in budget.value and not budget.conflict
+
+
+def test_unrecognized_feature_requires_human_review():
+    text = "We need a website with a loyalty points programme."
+    candidates = [Candidate(field="core_features", value="loyalty points programme", quote="loyalty points programme")]
+    analysis = build_analysis(text, "", "web", candidates, [], {})
+    assert next(item for item in analysis.unclear if item.field == "core_features").value == "loyalty points programme"
+
+
+def test_manual_review_is_explicit_and_templates_differ():
+    analysis = analyse("We need a mobile app for iOS and Android.", project="mobile", reviewed={"budget": "$3,000"})
+    assert analysis.readiness.total == len(TEMPLATES["mobile"])
+    assert next(item for item in analysis.unclear if item.field == "budget").reviewed
+    assert "platform" in {item.field for item in analysis.confirmed}
+    assert "page_count" not in {item.field for item in analysis.missing}
+
+
+def test_reply_history_uses_latest_value():
+    extractor = LocalExtractor()
+    first, second, last = "Launch in two weeks.", "Launch in three weeks.", "Launch in four weeks."
+    analysis = build_analysis(first, last, "web", extractor.extract(first, "web"), extractor.extract(last, "web"), {},
+                              [(second, extractor.extract(second, "web"))])
+    assert next(item for item in analysis.confirmed if item.field == "launch_date").value == "four weeks"
+
+
+def test_dataset_is_complete_and_labels_are_valid():
+    cases = json.loads(DATASET.read_text(encoding="utf-8"))
+    assert len(cases) == len({case["id"] for case in cases}) == 20
+    assert sum(case["group"] == "ordinary" for case in cases) == 10
+    assert sum(case["group"] == "adversarial" for case in cases) == 10
+    for case in cases:
+        confirmed, unclear, conflicts = map(set, (case["confirmed"], case["unclear"], case["conflicts"]))
+        assert not confirmed & unclear
+        assert confirmed | unclear <= set(TEMPLATES["web"])
+        assert conflicts <= unclear
+
+
+def test_benchmark_thresholds():
+    result = evaluate()
+    assert result["false_confirmed_rate"] <= 0.05, result["label_differences"]
+    assert result["missing_recall"] >= 0.80, result["label_differences"]
+    assert result["conflict_recall"] >= 0.85, result["label_differences"]
+
+
+@pytest.mark.parametrize("project,text,field", [
+    ("mobile", "We need a mobile app for iOS and Android.", "platform"),
+    ("branding", "We need a brand identity for packaging.", "usage"),
+])
+def test_project_templates(project, text, field):
+    assert field in {item.field for item in analyse(text, project=project).confirmed}

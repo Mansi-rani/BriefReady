@@ -1,0 +1,110 @@
+// Offline analysis for opening the workspace as a static page or local file.
+// The field patterns and templates are generated from the backend rules.
+(function () {
+  "use strict";
+  const { rules, templates } = globalThis.BriefReadyRules;
+  const example = "I need a modern bakery website with online ordering. Launch in two weeks; we can launch after two months.";
+  const normalize = (text) => text.trim().replace(/\s+/g, " ").toLowerCase();
+  const contentWords = /\b(?:content|copy|text|photos?|photography|images?|assets?|logo|branding|menu)\b/i;
+  const styleReference = /https?:\/\/[^\s,;]+|\b(?:brand|design) guidelines\b/i;
+
+  function matches(field, text) {
+    const pattern = new RegExp(rules[field].pattern, "gi");
+    return [...text.matchAll(pattern)].filter((match) => {
+      if (field === "content_owner" && !contentWords.test(match[0])) return false;
+      if (field === "deliverable" && normalize(match[0]) === "logo" && normalize(text) !== "logo") {
+        return /\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$/i.test(text.slice(0, match.index));
+      }
+      return true;
+    });
+  }
+
+  function sentenceAt(source, start, end) {
+    const marks = [".", "!", "?", ";", "\n"];
+    const left = Math.max(...marks.map((mark) => source.lastIndexOf(mark, start - 1))) + 1;
+    const ends = marks.map((mark) => source.indexOf(mark, end)).filter((index) => index >= 0);
+    return source.slice(left, ends.length ? Math.min(...ends) : source.length);
+  }
+
+  function comparable(field, value) {
+    value = normalize(value).replace(/,/g, "");
+    const words = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twelve: "12" };
+    if (["launch_date", "page_count"].includes(field)) {
+      for (const [word, number] of Object.entries(words)) value = value.replace(new RegExp(`\\b${word}\\b`, "g"), number);
+    }
+    if (field === "budget") value = value.replace(/(\d+(?:\.\d+)?)k\b/g, (_, n) => String(Math.trunc(Number(n) * 1000))).replace(/ /g, "");
+    return value;
+  }
+
+  function audit(source, origin, fields) {
+    const results = {};
+    for (const field of fields) {
+      const rule = rules[field];
+      const found = matches(field, source).slice(0, 100);
+      if (!found.length) continue;
+      const evidence = [], values = [], issues = [];
+      for (const match of found) {
+        const quote = match[0].trim();
+        if (!quote || quote.length > 500) continue;
+        const start = source.indexOf(quote);
+        const sentence = sentenceAt(source, start, start + quote.length);
+        if (rule.context && !new RegExp(rule.context, "i").test(sentence)) issues.push("The surrounding text does not establish this field.");
+        else if (/\b(?:maybe|perhaps|might|not|no|without|remove|cancel|exclude|don['’]t|undecided|either)\b/i.test(sentence)) issues.push("The surrounding statement is tentative or negated.");
+        else if (field === "design_style" && !styleReference.test(quote)) issues.push("A style adjective needs a concrete reference or brand guidelines.");
+        if (!evidence.some((entry) => entry.quote === quote)) evidence.push({ quote, source: origin });
+        if (!values.includes(quote)) values.push(quote);
+      }
+      if (!values.length) continue;
+      const conflict = ["launch_date", "budget", "page_count"].includes(field) && new Set(values.map((value) => comparable(field, value))).size > 1;
+      const reason = conflict ? "Different values were mentioned. Confirm which one applies." : (issues[0] || "");
+      const question = conflict && field === "launch_date" ? `Which launch window should we use: ${values.join(" or ")}?` : (reason ? rule.question : "");
+      results[field] = { state: conflict || issues.length ? "unclear" : "confirmed", item: {
+        field, label: rule.label, value: values.join("; "), evidence, reason, question, priority: rule.priority, reviewed: false, conflict,
+      } };
+    }
+    return results;
+  }
+
+  function analyse(body) {
+    const project = body.project_type || "web", fields = templates[project];
+    if (!fields || !body.client_text?.trim()) throw new Error("Choose a project type and enter a client message.");
+    const initial = audit(body.client_text, "client", fields);
+    const latest = { ...initial };
+    function applyReply(text) {
+      const updates = audit(text, "reply", fields);
+      for (const [field, entry] of Object.entries(updates)) {
+        const previous = latest[field];
+        if (["core_features", "content_owner"].includes(field) && entry.state === "confirmed" && previous?.state === "confirmed") {
+          entry.item.value = [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
+          const quotes = [...previous.item.evidence, ...entry.item.evidence];
+          entry.item.evidence = quotes.filter((quote, index) => quotes.findIndex((q) => q.quote === quote.quote && q.source === quote.source) === index);
+        }
+        latest[field] = entry;
+      }
+    }
+    const prior = body.prior_replies || [], reply = body.reply_text || "";
+    prior.forEach(applyReply);
+    if (reply) applyReply(reply);
+    for (const [field, value] of Object.entries(body.reviewed_fields || {})) {
+      if (fields.includes(field) && value.trim()) latest[field] = { state: "confirmed", item: {
+        field, label: rules[field].label, value: value.trim(), evidence: [], reason: "", question: "", priority: rules[field].priority, reviewed: true, conflict: false,
+      } };
+    }
+    const groups = { confirmed: [], unclear: [], missing: [] }, changed = [];
+    for (const field of fields) {
+      const rule = rules[field];
+      const entry = latest[field] || { state: "missing", item: { field, label: rule.label, value: "", evidence: [],
+        reason: "Not specified in the source.", question: rule.question, priority: rule.priority, reviewed: false, conflict: false } };
+      groups[entry.state].push(entry.item);
+      if ((reply || prior.length || Object.keys(body.reviewed_fields || {}).length) && entry.state === "confirmed" &&
+          (!initial[field] || initial[field].state !== "confirmed" || initial[field].item.value !== entry.item.value)) changed.push(field);
+    }
+    const questions = [...groups.unclear, ...groups.missing].map((item) => ({ field: item.field, text: item.question, priority: item.priority }));
+    questions.sort((a, b) => a.priority - b.priority || fields.indexOf(a.field) - fields.indexOf(b.field));
+    return { request_id: globalThis.crypto?.randomUUID?.() || `local-${Date.now()}`, project_type: project,
+      client_text: body.client_text, reply_text: reply, prior_replies: prior, engine: "local",
+      analysis: { readiness: { confirmed: groups.confirmed.length, total: fields.length }, ...groups, questions, changed_fields: changed } };
+  }
+
+  globalThis.BriefReadyLocal = { analyse, example: () => analyse({ client_text: example, project_type: "web" }) };
+})();

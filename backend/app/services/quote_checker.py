@@ -1,0 +1,314 @@
+"""Verify source evidence and merge the brief across client replies."""
+
+import re
+
+from ..schemas import Analysis, BriefField, Candidate, Change, Evidence, ProjectType, Question, Readiness
+from .field_rules import RULES, STYLE_REFERENCE, TEMPLATES, explicit_features, field_matches, project_fields
+
+TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering)\b", re.I)
+NEGATIVE = re.compile(r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|don['’]t|doesn['’]t|won['’]t)\b", re.I)
+RESOLUTION = re.compile(r"\b(?:actually|final|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)\b", re.I)
+LIMIT = re.compile(r"\b(?:only|limited to|exclud(?:e|es|ed|ing)|without)\b", re.I)
+SEPARATOR = re.compile(r"[.!?](?=\s|$)|[;\n]|\s+but\s+", re.I)
+REQUEST_WORDS = re.compile(r"\b(?:need|needs|needed|want|wants|build|create|design|develop|deliver|make|request|"
+                           r"require|required|include|includes|including|add|scope|feature|features|"
+                           r"support|supports|should|must|would like|looking for)\b", re.I)
+
+
+def normalize(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def quote_span(source: str, quote: str):
+    """Match literal wording first, then allow punctuation and whitespace changes."""
+    if not quote.strip():
+        return None
+    quote = quote.strip()
+    start_boundary = r"(?<!\w)" if quote[0].isalnum() else ""
+    end_boundary = r"(?!\w)" if quote[-1].isalnum() else ""
+    literal = re.search(start_boundary + re.escape(quote) + end_boundary, source)
+    if literal:
+        return literal
+    tokens = re.findall(r"\d+(?:[.,]\d+)+|[^\W_]+|[$£€₹]", quote, re.UNICODE)
+    if not tokens:
+        return None
+    separator = r"""[\s,.;:!?'"“”‘’–—-]*"""
+    pattern = r"(?<!\w)" + separator.join(re.escape(token) for token in tokens) + r"(?!\w)"
+    return re.search(pattern, source, re.UNICODE)
+
+
+def statement_at(source: str, start: int, end: int) -> str:
+    """Keep the original clause around a cited value, including its punctuation."""
+    left, right = 0, len(source)
+    for separator in SEPARATOR.finditer(source):
+        if separator.end() <= start:
+            left = separator.end()
+        elif separator.start() >= end:
+            right = separator.end()
+            break
+    return source[left:right].strip(" \t\r\n,")
+
+
+def value_is_negated(statement: str, value: str) -> bool:
+    span = quote_span(statement, value)
+    if not span:
+        return bool(NEGATIVE.search(statement))
+    prefix = statement[:span.start()]
+    suffix = statement[span.end():]
+    return bool(NEGATIVE.search(prefix) or re.match(
+        r"\s*(?:(?:is|are|will be|should be)\s+)?(?:not|isn['’]t|aren['’]t)\b", suffix, re.I))
+
+
+def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool, str]:
+    value_in_quote = quote_span(span.group(), candidate.value)
+    if not value_in_quote:
+        return False, "The proposed value is not present in its cited quote."
+    matches = list(field_matches(field, candidate.value))
+    exact_field = any(normalize(match.group()) == normalize(candidate.value) for match in matches)
+    explicit_feature = field == "core_features" and normalize(candidate.value) in {
+        normalize(value) for value in explicit_features(statement_at(source, span.start(), span.end()))
+    }
+    if not exact_field and not explicit_feature:
+        return False, "The cited wording does not establish this field."
+    start = span.start() + value_in_quote.start()
+    end = span.start() + value_in_quote.end()
+    statement = statement_at(source, start, end)
+    if RULES[field].context and not re.search(RULES[field].context, statement, re.I):
+        return False, "The surrounding statement does not establish this field."
+    if TENTATIVE.search(statement):
+        return False, "The surrounding statement is tentative."
+    if field == "launch_date":
+        position = quote_span(statement, candidate.value)
+        prefix = statement[:position.start()] if position else ""
+        suffix = statement[position.end():] if position else ""
+        date_link = re.search(
+            r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release)"
+            r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|will|should|later|than))*\s*$",
+            prefix, re.I)
+        alternative = re.search(r"\bor\s*$", prefix, re.I)
+        direct_answer = not prefix.strip() and re.match(r"\s*(?:is (?:the|our) (?:launch|deadline)|until launch)", suffix, re.I)
+        if not (date_link or alternative or direct_answer):
+            return False, "The duration or date is not clearly linked to the launch deadline."
+    if field != "scope" and value_is_negated(statement, candidate.value):
+        return False, "The surrounding statement is negated or excludes this value."
+    if re.search(r"\b(?:for example|for instance|competitor|used to|already have|currently have|existing|previous|old|last year|last month)\b", statement, re.I):
+        return False, "The statement describes an example or an existing situation."
+    if field in {"deliverable", "core_features", "platform"}:
+        value_span = quote_span(statement, candidate.value)
+        starts_as_item = value_span and re.fullmatch(r"\s*(?:(?:a|an|the)\s+)?", statement[:value_span.start()], re.I)
+        request_word = REQUEST_WORDS.search(statement)
+        fragment = field == "core_features" and re.match(r"\s*(?:a|an)\s+", statement, re.I) and re.search(r"\bwith\b", statement, re.I)
+        if not request_word and not starts_as_item and not fragment:
+            return False, "The statement does not clearly request this requirement."
+    if field == "design_style" and not STYLE_REFERENCE.search(candidate.value):
+        return False, "A style adjective needs a concrete reference or brand guidelines."
+    return True, "The cited statement directly supports this value."
+
+
+def comparable(field: str, value: str) -> str:
+    value = normalize(value).replace(",", "")
+    words = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
+             "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "twelve": "12"}
+    if field in {"launch_date", "page_count"}:
+        for word, number in words.items():
+            value = re.sub(rf"\b{word}\b", number, value)
+    if field == "budget":
+        value = re.sub(r"(\d+(?:\.\d+)?)k\b", lambda m: str(int(float(m.group(1)) * 1000)), value)
+        value = value.replace(" ", "")
+    return value
+
+
+def contradictory(field: str, evidence: list[Evidence]) -> bool:
+    values = {comparable(field, item.value) for item in evidence if item.value}
+    if field in {"launch_date", "budget", "page_count", "deliverable", "platform"}:
+        return len(values) > 1
+    for i, first in enumerate(evidence):
+        for second in evidence[i + 1:]:
+            same = comparable(field, first.value) == comparable(field, second.value)
+            if same and value_is_negated(first.statement, first.value) != value_is_negated(second.statement, second.value):
+                return True
+            if not same and (LIMIT.search(first.statement) or LIMIT.search(second.statement)):
+                return True
+    return False
+
+
+def conflict_question(field: str, values: list[str]) -> str:
+    values = list(dict.fromkeys(values))
+    if field == "launch_date":
+        return "Which launch window should we use: " + " or ".join(values) + "?"
+    if field == "budget":
+        return "Which budget should we use: " + " or ".join(values) + "?"
+    return RULES[field].question
+
+
+def audit_source(candidates: list[Candidate], source: str, origin: str, fields: tuple,
+                 reply_index: int | None = None) -> dict:
+    results = {}
+    for field in fields:
+        matching = [candidate for candidate in candidates if candidate.field == field]
+        if not matching:
+            continue
+        rule = RULES[field]
+        evidence, values, issues = [], [], []
+        for candidate in matching:
+            span = quote_span(source, candidate.quote)
+            if not span:
+                issues.append("The claimed quote could not be found in the source.")
+                continue
+            valid, reason = supported(field, candidate, source, span)
+            value_span = quote_span(span.group(), candidate.value)
+            start = span.start() + (value_span.start() if value_span else 0)
+            end = span.start() + (value_span.end() if value_span else len(span.group()))
+            entry = Evidence(quote=span.group(), source=origin, reply_index=reply_index,
+                             statement=statement_at(source, start, end), value=candidate.value, supported=valid)
+            if entry not in evidence:
+                evidence.append(entry)
+            if value_span and candidate.value not in values:
+                values.append(candidate.value)
+            if not valid:
+                issues.append(reason)
+        conflict = contradictory(field, evidence)
+        if conflict:
+            reason = "The source contains conflicting statements. Ask the client which applies."
+        elif issues:
+            reason = issues[0]
+        else:
+            reason = "The cited statement directly supports this value."
+        unclear = bool(conflict or issues)
+        item = BriefField(field=field, label=rule.label, value="; ".join(values), evidence=evidence,
+                          reason=reason, question=conflict_question(field, values) if conflict else rule.question if unclear else "",
+                          priority=rule.priority, conflict=conflict,
+                          verification="unsupported" if unclear else "supported")
+        results[field] = ("unclear" if unclear else "confirmed", item)
+    return results
+
+
+def missing_field(field: str) -> BriefField:
+    rule = RULES[field]
+    return BriefField(field=field, label=rule.label, reason="Not specified in the source.",
+                      question=rule.question, priority=rule.priority, verification="missing")
+
+
+def merge_evidence(first: list[Evidence], second: list[Evidence]) -> list[Evidence]:
+    return first + [item for item in second if item not in first]
+
+
+def merge_reply(field: str, previous, update):
+    if not previous:
+        return update
+    old_status, old = previous
+    status, new = update
+    evidence = merge_evidence(old.evidence, new.evidence)
+    if not new.evidence:
+        return "unclear", new.model_copy(update={"evidence": evidence})
+    old_values = {comparable(field, e.value) for e in old.evidence if e.value and e.active}
+    new_values = {comparable(field, e.value) for e in new.evidence if e.value}
+    same = comparable(field, old.value) == comparable(field, new.value)
+    explicit = any(RESOLUTION.search(e.statement) for e in new.evidence)
+    additive = field in {"core_features", "content_owner", "scope", "usage"}
+    resolves = status == "confirmed" and (
+        (not additive and (explicit or old.conflict or old_status == "unclear"))
+        or (additive and old.conflict and explicit and bool(old_values & new_values))
+    )
+    if resolves:
+        earlier = [entry.model_copy(update={"active": False}) for entry in old.evidence]
+        return status, new.model_copy(update={"evidence": merge_evidence(earlier, new.evidence)})
+    if additive:
+        conflict = old.conflict or new.conflict or contradictory(field, [entry for entry in evidence if entry.active])
+        if not conflict and old_status == "confirmed" and status == "confirmed":
+            values = list(dict.fromkeys((old.value + "; " + new.value).split("; ")))
+            return "confirmed", old.model_copy(update={"value": "; ".join(values), "evidence": evidence})
+    else:
+        conflict = old.conflict or new.conflict or (not same and bool(old_values and new_values))
+    if conflict:
+        values = list(dict.fromkeys(e.value for e in evidence if e.value))
+        return "unclear", old.model_copy(update={
+            "value": "; ".join(values), "evidence": evidence, "conflict": True, "verification": "unsupported",
+            "reason": "The source contains conflicting statements. Ask the client which applies.",
+            "question": conflict_question(field, values),
+        })
+    if status == "confirmed":
+        return status, new.model_copy(update={"evidence": evidence})
+    return "unclear", new.model_copy(update={"evidence": evidence})
+
+
+def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
+                   client_candidates: list[Candidate], reply_candidates: list[Candidate],
+                   reviewed_fields: dict[str, str], prior_replies: list | None = None,
+                   reviewed_evidence: dict[str, Evidence] | None = None,
+                   reviewed_at: dict[str, int] | None = None) -> Analysis:
+    required = TEMPLATES[project_type]
+    fields = project_fields(project_type)
+    latest = audit_source(client_candidates, client_text, "client", fields)
+    history, changed = [], []
+    replies = list(prior_replies or [])
+    if reply_text:
+        replies.append((reply_text, reply_candidates))
+
+    def record(field, before, after, source, index=None):
+        old_status, old = before or ("missing", missing_field(field))
+        status, item = after
+        if (old_status, old.value, old.conflict) != (status, item.value, item.conflict):
+            history.append(Change(field=field, source=source, reply_index=index, previous_status=old_status,
+                                  status=status, previous_value=old.value, value=item.value))
+            return True
+        return False
+
+    for index, (text, candidates) in enumerate(replies):
+        updates = audit_source(candidates, text, "reply", fields, index)
+        for field, update in updates.items():
+            before = latest.get(field)
+            after = merge_reply(field, before, update)
+            latest[field] = after
+            if record(field, before, after, "reply", index):
+                changed.append(field)
+
+    sources = [client_text] + [text for text, _ in replies]
+    for field, value in reviewed_fields.items():
+        if field not in fields or not value.strip():
+            continue
+        before = latest.get(field)
+        if field in (reviewed_at or {}) and before and any(
+            entry.source == "reply" and entry.reply_index is not None and entry.reply_index >= reviewed_at[field]
+            for entry in before[1].evidence
+        ):
+            continue
+        supplied = (reviewed_evidence or {}).get(field)
+        source, index, origin = "", None, "client"
+        if supplied:
+            if supplied.source == "client":
+                source = sources[0]
+            elif supplied.reply_index is not None and supplied.reply_index + 1 < len(sources):
+                index, origin = supplied.reply_index, "reply"
+                source = sources[index + 1]
+        verified = audit_source([Candidate(field=field, value=value, quote=supplied.quote)],
+                                source, origin, (field,), index).get(field) if supplied and supplied.quote.strip() else None
+        valid = bool(verified and verified[0] == "confirmed" and not (before and before[1].conflict))
+        rule = RULES[field]
+        previous_evidence = before[1].evidence if before else []
+        evidence = merge_evidence(previous_evidence, verified[1].evidence if verified else [])
+        item = BriefField(field=field, label=rule.label, value=value, reviewed=True, evidence=evidence,
+                          priority=rule.priority, conflict=bool(before and before[1].conflict),
+                          verification="supported" if valid else "unsupported",
+                          reason="The reviewed value is supported by the cited statement." if valid else
+                                 "The reviewed value needs supporting client evidence and any conflict must be resolved.",
+                          question="" if valid else rule.question)
+        after = ("confirmed" if valid else "unclear", item)
+        latest[field] = after
+        if record(field, before, after, "review") and field not in changed:
+            changed.append(field)
+
+    groups = {"confirmed": [], "unclear": [], "missing": []}
+    for field in fields:
+        if field in latest:
+            status, item = latest[field]
+            groups[status].append(item.model_copy(update={"required": field in required}))
+        elif field in required:
+            groups["missing"].append(missing_field(field))
+    questions = [Question(field=item.field, text=item.question, priority=item.priority)
+                 for status in ("unclear", "missing") for item in groups[status] if item.question]
+    questions.sort(key=lambda question: (question.priority, fields.index(question.field)))
+    counts = {status: sum(item.field in required for item in items) for status, items in groups.items()}
+    return Analysis(readiness=Readiness(**counts, total=len(required),
+                                       percentage=round(100 * counts["confirmed"] / len(required), 1)),
+                    **groups, questions=questions, changed_fields=changed, history=history)

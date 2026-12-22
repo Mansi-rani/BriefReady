@@ -1,0 +1,23 @@
+// Run with: node frontend/test-local-extractor.cjs
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+require("./field-rules.js");
+require("./local-extractor.js");
+
+const cases = JSON.parse(fs.readFileSync(path.join(__dirname, "../backend/tests/dataset_20_cases.json"), "utf8"));
+for (const item of cases) {
+  const analysis = globalThis.BriefReadyLocal.analyse({ client_text: item.text, project_type: "web" }).analysis;
+  assert.deepEqual(analysis.confirmed.map((x) => x.field).sort(), [...item.confirmed].sort(), `${item.id} confirmed`);
+  assert.deepEqual(analysis.unclear.map((x) => x.field).sort(), [...item.unclear].sort(), `${item.id} unclear`);
+  assert.deepEqual(analysis.unclear.filter((x) => x.conflict).map((x) => x.field).sort(), [...item.conflicts].sort(), `${item.id} conflicts`);
+}
+
+const updated = globalThis.BriefReadyLocal.analyse({
+  client_text: "We need a bakery website with online ordering. Launch in two weeks; launch in two months.",
+  project_type: "web", reply_text: "Launch in two months. Budget between $4,000 and $6,000. Follow brand guidelines.",
+}).analysis;
+assert.equal(updated.confirmed.find((x) => x.field === "launch_date").value, "two months");
+assert.match(updated.confirmed.find((x) => x.field === "budget").value, /between/);
+assert.match(updated.confirmed.find((x) => x.field === "core_features").value, /online ordering/);
+console.log(`Browser-only extractor passed ${cases.length} labelled cases and reply checks.`);

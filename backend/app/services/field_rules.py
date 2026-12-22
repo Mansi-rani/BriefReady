@@ -1,0 +1,82 @@
+"""Project templates and conservative text patterns used by both extractors."""
+
+import re
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class FieldRule:
+    label: str
+    question: str
+    priority: int
+    pattern: str
+    context: str = ""
+
+
+NUMBER = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)"
+MONEY_AMOUNT = r"(?:[$£€₹]\s*\d[\d,]*(?:\.\d+)?\s*[kK]?|\b(?:USD|GBP|EUR|INR|Rs\.?)\s*\d[\d,]*(?:\.\d+)?\s*[kK]?)"
+RANGE_END = r"(?:(?:[$£€₹]|USD|GBP|EUR|INR)\s*)?\d[\d,]*(?:\.\d+)?\s*[kK]?"
+RULES = {
+    "deliverable": FieldRule("Deliverable", "What exactly should we deliver?", 1,
+        r"\b(?:(?:modern|responsive|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\s+){0,3}(?:website|web site|web app(?:lication)?|web portal|landing page|online store|mobile app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit)\b"),
+    "core_features": FieldRule("Core features", "Which features or assets are required for the first release?", 1,
+        r"\b(?:online ordering|online payments?|payment processing|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|inventory management|customer accounts?|file uploads?)\b"),
+    "design_style": FieldRule("Design style", "Can you share brand guidelines or a design reference?", 3,
+        r"\b(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|(?:brand|design) guidelines|https?://[^\s,;]+)\b"),
+    "launch_date": FieldRule("Launch date", "What launch date or deadline should we plan for?", 1,
+        rf"\b(?:{NUMBER}\s+(?:business\s+)?(?:days?|weeks?|months?)|\d{{4}}-\d{{2}}-\d{{2}}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{{1,2}}(?:,?\s+\d{{4}})?)\b",
+        r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by)\b"),
+    "budget": FieldRule("Budget", "What budget or budget range should we work within?", 1,
+        rf"(?:(?:around|about|approximately|up to|under|at most)\s+)?(?:\bbetween\s+{MONEY_AMOUNT}\s+and\s+{RANGE_END}|{MONEY_AMOUNT}(?:\s*(?:to|[-–—])\s*{RANGE_END})?)",
+        r"\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\b"),
+    "content_owner": FieldRule("Content ownership", "Who will supply the copy, images, and brand assets?", 2,
+        r"\b(?:we|you|our team|your team|the client|client|the agency|agency|the designer|designer)\s+(?:will|shall|must|should|can|need to|are to)\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\s+[^,.;!?]+"),
+    "page_count": FieldRule("Page count", "How many pages should the website include?", 2,
+        rf"\b{NUMBER}\s+(?:web\s+)?pages?\b"),
+    "platform": FieldRule("Target platforms", "Should the app support iOS, Android, or both?", 2,
+        r"\b(?:iOS and Android|Android and iOS|iOS|Android|cross[- ]platform)\b"),
+    "usage": FieldRule("Brand usage", "Where will the brand assets be used?", 2,
+        r"\b(?:packaging|print materials|digital marketing|social media|website and print|retail signage|signage|product labels)\b",
+        r"\b(?:for|used|usage|across|on|in)\b"),
+    "scope": FieldRule("Scope", "Which work is included in and excluded from the scope?", 1,
+        r"\bscope\s+(?:includes?|excludes?|is limited to|covers?)\s+[^.;!?\n]+",
+        r"\bscope\b"),
+}
+
+TEMPLATES = {
+    "web": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "page_count"),
+    "mobile": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "platform"),
+    "branding": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "usage"),
+}
+OPTIONAL_FIELDS = ("scope",)
+
+
+def project_fields(project_type):
+    return TEMPLATES[project_type] + OPTIONAL_FIELDS
+
+STYLE_REFERENCE = re.compile(r"https?://[^\s,;]+|\b(?:brand|design) guidelines\b", re.I)
+CONTENT_WORDS = re.compile(r"\b(?:content|copy|text|photos?|photography|images?|assets?|logo|branding|menu)\b", re.I)
+FEATURE_LIST = re.compile(r"\b(?:features?|functionality)\s*(?:will include|includes?|are|:)\s*([^.;!?\n]+)", re.I)
+
+
+def explicit_features(text: str):
+    """Yield named features from an explicitly labelled feature list."""
+    for match in FEATURE_LIST.finditer(text):
+        for value in re.split(r",\s*|\s+and\s+", match.group(1)):
+            value = value.strip()
+            if 1 < len(value) <= 120:
+                yield value
+
+
+def field_matches(field: str, text: str):
+    rule = RULES[field]
+    for match in re.finditer(rule.pattern, text, re.I):
+        if field == "deliverable" and match.group().casefold() in {"app", "application"} and text.strip().casefold() != match.group().casefold():
+            if not re.search(r"\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$", text[:match.start()], re.I):
+                continue
+        if field == "deliverable" and match.group().casefold() == "logo" and text.strip().casefold() != "logo":
+            if not re.search(r"\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$", text[:match.start()], re.I):
+                continue
+        if field == "content_owner" and not CONTENT_WORDS.search(match.group()):
+            continue
+        yield match

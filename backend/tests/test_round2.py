@@ -1,0 +1,192 @@
+"""Regression tests for the complete review and clarification workflow."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+from app.schemas import Candidate
+from app.services.ai_extractor import ClaudeExtractor, ExtractionError, LocalExtractor
+from app.services.quote_checker import build_analysis, quote_span
+
+
+def analyse(text, reply="", prior=(), reviewed=None, evidence=None, reviewed_at=None):
+    extractor = LocalExtractor()
+    return build_analysis(
+        text, reply, "web", extractor.extract(text, "web"), extractor.extract(reply, "web"),
+        reviewed or {}, [(source, extractor.extract(source, "web")) for source in prior],
+        evidence or {}, reviewed_at or {},
+    )
+
+
+def find(analysis, field):
+    for status in ("confirmed", "unclear", "missing"):
+        for item in getattr(analysis, status):
+            if item.field == field:
+                return status, item
+    raise AssertionError(f"Missing field {field}")
+
+
+def test_clear_missing_and_ambiguous_requirements():
+    result = analyse("We need a website with online ordering. Maybe a modern design.")
+    assert find(result, "deliverable")[0] == "confirmed"
+    assert find(result, "core_features")[1].verification == "supported"
+    assert find(result, "design_style")[0] == "unclear"
+    assert find(result, "budget")[0] == "missing"
+    assert result.readiness.confirmed == 2
+    assert result.readiness.unclear == 1
+    assert result.readiness.missing == 4
+    assert result.readiness.percentage == 28.6
+
+
+@pytest.mark.parametrize("field,text", [
+    ("launch_date", "Launch in two weeks; launch in two months."),
+    ("budget", "Budget $4,000; budget $8,000."),
+    ("deliverable", "We need a website or a mobile app."),
+    ("core_features", "We need online ordering. We do not need online ordering."),
+    ("scope", "Scope includes online ordering. Scope excludes online ordering."),
+])
+def test_conflicts_preserve_both_statements(field, text):
+    status, item = find(analyse(text), field)
+    assert status == "unclear" and item.conflict
+    assert len(item.evidence) >= 2
+    assert all(entry.statement in text for entry in item.evidence)
+    assert item.question
+
+
+def test_quote_matching_and_semantic_support_are_separate():
+    assert quote_span("We need a bakery, website.", "We need a bakery website").group() == "We need a bakery, website"
+    assert quote_span("Budget $5.000.", "Budget $5,000.") is None
+    text = "Our competitor's budget was $5,000. We need a website."
+    candidates = [
+        Candidate(field="budget", value="$5,000", quote="$5,000"),
+        Candidate(field="launch_date", value="two weeks", quote="website"),
+        Candidate(field="page_count", value="5 pages", quote="5 pages"),
+    ]
+    result = build_analysis(text, "", "web", candidates, [], {})
+    assert not result.confirmed
+    assert all(find(result, field)[0] == "unclear" for field in ("budget", "launch_date", "page_count"))
+    assert all(item.verification != "supported" for item in result.unclear)
+
+
+def test_existing_website_and_tentative_budget_are_not_confirmed():
+    result = analyse("Our website with online ordering is outdated. Budget could be $5,000.")
+    assert not result.confirmed
+    assert find(result, "budget")[0] == "unclear"
+
+
+def test_work_duration_is_not_a_launch_deadline():
+    result = analyse("Testing takes two weeks before launch.")
+    assert find(result, "launch_date")[0] == "unclear"
+
+
+def test_named_features_and_their_exclusions_are_checked():
+    result = analyse("We need a website. Features include loyalty points and gift cards.")
+    status, features = find(result, "core_features")
+    assert status == "confirmed" and "loyalty points" in features.value and "gift cards" in features.value
+    conflict = analyse("Features include loyalty points. We do not need loyalty points.")
+    assert find(conflict, "core_features")[1].conflict
+
+
+def test_malformed_model_response_is_reported_as_invalid():
+    from types import SimpleNamespace
+
+    extractor = ClaudeExtractor.__new__(ClaudeExtractor)
+    extractor.model, extractor.max_tokens = "test", 100
+    extractor.client = SimpleNamespace(messages=SimpleNamespace(
+        create=lambda **_: SimpleNamespace(content=[SimpleNamespace(type="text", text='{"candidates": "invalid"}')])
+    ))
+    with pytest.raises(ExtractionError) as error:
+        extractor.extract("We need a website.", "web")
+    assert error.value.status_code == 502
+
+
+def test_reply_fills_gap_and_retains_original_evidence():
+    result = analyse("We need a website.", "Budget $5,000.")
+    status, budget = find(result, "budget")
+    assert status == "confirmed"
+    assert budget.evidence[0].source == "reply" and budget.evidence[0].reply_index == 0
+    assert find(result, "deliverable")[1].evidence[0].source == "client"
+    assert any(change.field == "budget" and change.previous_status == "missing" for change in result.history)
+
+
+def test_reply_resolves_conflict_without_erasing_it():
+    result = analyse("Launch in two weeks; launch in two months.", "The final launch is in three weeks.")
+    status, date = find(result, "launch_date")
+    assert status == "confirmed" and date.value == "three weeks"
+    assert any(not entry.active and entry.source == "client" for entry in date.evidence)
+    assert any(entry.active and entry.source == "reply" for entry in date.evidence)
+    assert result.history[-1].previous_status == "unclear"
+
+
+def test_new_contradiction_stays_unclear_until_resolved():
+    result = analyse("Launch in two weeks.", "Launch in three weeks.")
+    assert find(result, "launch_date")[1].conflict
+    result = analyse("Launch in two weeks.", "Maybe launch in four weeks.", prior=["Launch in three weeks."])
+    status, date = find(result, "launch_date")
+    assert status == "unclear" and date.conflict
+    assert len(result.history) >= 1
+
+
+def test_changed_fields_accumulate_across_multiple_replies():
+    original = "We need a website."
+    first_reply = "Budget $5,000."
+    second_reply = "Launch in two weeks."
+    final_reply = "Launch in three weeks."
+    extractor = LocalExtractor()
+    result = build_analysis(
+        original, final_reply, "web",
+        extractor.extract(original, "web"),
+        extractor.extract(final_reply, "web"),
+        {},
+        [
+            (first_reply, extractor.extract(first_reply, "web")),
+            (second_reply, extractor.extract(second_reply, "web")),
+        ],
+    )
+    assert set(result.changed_fields) == {"budget", "launch_date"}
+    assert {change.field for change in result.history} >= {"budget", "launch_date"}
+
+
+def test_review_requires_matching_support_and_does_not_count_optional_fields():
+    from app.schemas import Evidence
+
+    text = "We need a website. Budget $5,000. Scope includes online ordering."
+    invalid = analyse(text, reviewed={"budget": "$9,000"},
+                      evidence={"budget": Evidence(source="client", quote="Budget $5,000.")})
+    assert find(invalid, "budget")[0] == "unclear"
+    valid = analyse(text, reviewed={"budget": "$5,000"},
+                    evidence={"budget": Evidence(source="client", quote="Budget $5,000.")})
+    assert find(valid, "budget")[0] == "confirmed"
+    assert find(valid, "scope")[1].required is False
+    assert valid.readiness.total == 7
+
+
+def test_new_reply_can_supersede_an_unsupported_review_draft():
+    result = analyse("We need a website.", "Budget $5,000.", reviewed={"budget": "$9,000"},
+                     reviewed_at={"budget": 0})
+    assert find(result, "budget")[1].value == "$5,000"
+    assert find(result, "budget")[0] == "confirmed"
+
+
+def test_review_endpoint_validates_edits_without_provider_calls(monkeypatch):
+    monkeypatch.setattr(main, "create_extractor", lambda _: pytest.fail("Provider should not be called"))
+    client = TestClient(main.app)
+    response = client.post("/review", json={"field": "budget", "request": {
+        "client_text": "We need a website. Budget $5,000.",
+        "reviewed_fields": {"budget": "$5,000"},
+        "reviewed_evidence": {"budget": {"source": "client", "quote": "Budget $5,000."}},
+    }})
+    assert response.status_code == 200
+    assert response.json()["status"] == "confirmed"
+
+
+@pytest.mark.parametrize("status", [502, 503])
+def test_provider_failure_is_not_reported_as_success(monkeypatch, status):
+    class FailingExtractor:
+        def extract(self, *_):
+            raise ExtractionError("Analysis unavailable.", status)
+
+    monkeypatch.setattr(main, "create_extractor", lambda _: FailingExtractor())
+    response = TestClient(main.app).post("/analyse", json={"client_text": "We need a website."})
+    assert response.status_code == status
+    assert "analysis" not in response.json()
