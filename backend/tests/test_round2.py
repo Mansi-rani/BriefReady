@@ -282,3 +282,17 @@ def test_project_specific_clarification_questions_and_labels():
     assert "brand personality" in rule_for("design_style", "branding").question.lower()
     assert "brand materials" in rule_for("content_owner", "branding").question.lower()
     assert "packaging" in rule_for("usage", "branding").question.lower()
+
+
+
+def test_unresolved_deliverable_suppresses_dependent_questions_until_resolved():
+    unresolved = analyse("We need both a website and a mobile app.")
+    assert [question.field for question in unresolved.questions] == ["deliverable"]
+
+    resolved = analyse(
+        "We need both a website and a mobile app.",
+        "Correction: we only need a website.",
+    )
+    assert find(resolved, "deliverable")[0] == "confirmed"
+    assert find(resolved, "deliverable")[1].value == "website"
+    assert any(question.field == "page_count" for question in resolved.questions)
