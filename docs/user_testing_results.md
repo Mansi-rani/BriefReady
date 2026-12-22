@@ -32,7 +32,7 @@ The local run on Python 3.14.5 produced the following results.
 | False-positive conflicts | 0 |
 | Mean local processing time | Approximately 1.35 ms per case in the latest run |
 
-The expanded suite passed 38 tests on Python 3.14.5. Timing varies between runs. Browser checks covered analysis, reply updates, unsupported edits, visible history, API failure, and restoring a draft from the cached sample.
+The earlier expanded suite passed 38 tests on Python 3.14.5. The Round 2 improvement branch adds automated coverage for all three project templates, reverse and branding template switches, empty Claude responses, Claude evidence-to-source mapping, and browser workspace storage. The browser storage module has a Node regression test for save, restore, clear, corrupted data, version mismatch, and unavailable storage. CI results for the latest branch commit must be checked before claiming these additions pass. Timing varies between runs.
 
 ## Production verification
 
