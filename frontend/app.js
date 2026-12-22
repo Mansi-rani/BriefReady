@@ -461,9 +461,18 @@ $("request-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if (!state.busy && $("client-text").value.trim()) analyse({ client_text: $("client-text").value, project_type: $("project-type").value });
 });
+function looksLikeGeneratedQuestions(text) {
+  return /^\\s*Hi!\\s+To finalise the project brief, could you clarify the following\\?/i.test(text);
+}
+
 $("reply-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if (!state.response || state.busy || isStale() || !$("reply-text").value.trim()) return;
+  if (looksLikeGeneratedQuestions($("reply-text").value)) {
+    toast("That looks like BriefReady’s generated question email. Paste the client’s actual reply here instead.");
+    $("reply-text").focus();
+    return;
+  }
   const previous = [...state.response.prior_replies, state.response.reply_text].filter(Boolean);
   if (previous.length > 20) { toast("This brief has reached the reply history limit."); return; }
   analyse({ client_text: state.response.client_text, project_type: state.response.project_type,
