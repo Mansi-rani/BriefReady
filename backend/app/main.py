@@ -54,9 +54,17 @@ def analyse_request(payload: AnalyseRequest, extractor, engine: str) -> AnalyseR
     if payload.reply_text:
         sources.append(payload.reply_text)
     effective_project = infer_project_type(sources, payload.project_type)
+    selected_fields = set(project_fields(payload.project_type))
+    supplied_review_fields = (
+        set(payload.reviewed_fields) | set(payload.reviewed_evidence) | set(payload.reviewed_at)
+    )
+    invalid_review_fields = supplied_review_fields - selected_fields
+    if invalid_review_fields:
+        names = ", ".join(sorted(invalid_review_fields))
+        raise HTTPException(status_code=422, detail=f"Review fields do not belong to the selected project type: {names}.")
     allowed_fields = set(project_fields(effective_project))
-    # Fields from the old template (for example page_count) are no longer applicable
-    # after a clear deliverable change; discard those stale review edits.
+    # Fields from the previously selected template (for example page_count)
+    # are valid inputs but no longer applicable after a clear deliverable change.
     reviewed_fields = {key: value for key, value in payload.reviewed_fields.items() if key in allowed_fields}
     reviewed_evidence = {key: value for key, value in payload.reviewed_evidence.items() if key in allowed_fields}
     reviewed_at = {key: value for key, value in payload.reviewed_at.items() if key in allowed_fields}
