@@ -1,0 +1,50 @@
+name: BriefReady CI
+
+on:
+  push:
+    branches: ["main", "improve/**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+        working-directory: backend
+      - name: Run regression suite
+        run: python -m pytest tests/ -v
+        working-directory: backend
+      - name: Run labelled extraction benchmark
+        run: python -m tests.benchmark
+        working-directory: backend
+
+  frontend:
+    name: Browser extractor regression test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+      - name: Test local extractor
+        run: node frontend/test-local-extractor.cjs
