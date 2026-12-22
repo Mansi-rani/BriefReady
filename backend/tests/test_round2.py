@@ -248,3 +248,16 @@ def test_bakery_reply_preserves_original_requirements_and_resolves_deadline():
     assert find(result, "budget")[0] == "confirmed"
     assert find(result, "content_owner")[0] == "confirmed"
     assert find(result, "page_count")[0] == "confirmed"
+
+
+def test_reply_replaces_deliverable_instead_of_creating_conflict():
+    original = "We need a website."
+    reply = "Actually, we want a mobile app instead of a website."
+    result = analyse(original, reply)
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed"
+    assert deliverable.value == "mobile app"
+    assert not deliverable.conflict
+    assert deliverable.verification == "supported"
+    assert any(entry.source == "client" and not entry.active for entry in deliverable.evidence)
+    assert any(entry.source == "reply" and entry.active for entry in deliverable.evidence)
