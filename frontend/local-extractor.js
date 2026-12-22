@@ -113,8 +113,9 @@
             entry.item.evidence = entry.item.evidence.filter((item) => normalize(item.quote) !== priorValue);
           }
           const newDeliverableWords = normalize(entry.item.value).split(" ");
-          const resolvesPrior = previous.item.conflict && /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
-          const explicitlyResolves = resolvesPrior;
+          const hasSupersededEvidence = previous.item.evidence.some((item) => item.active === false);
+          const explicitlyResolves = hasSupersededEvidence &&
+            /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
           if (replacesPrior) {
             // An explicit "X instead of Y" is a replacement, not an unresolved conflict.
             // Keep the client's new choice active and mark the superseded evidence inactive.
