@@ -24,7 +24,7 @@ RULES = {
     "design_style": FieldRule("Design style", "Can you share brand guidelines or a design reference?", 3,
         r"\b(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|(?:brand|design) guidelines|https?://[^\s,;]+)\b"),
     "launch_date": FieldRule("Launch date", "What launch date or deadline should we plan for?", 1,
-        rf"\b(?:{NUMBER}\s+(?:business\s+)?(?:days?|weeks?|months?)|\d{{4}}-\d{{2}}-\d{{2}}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{{1,2}}(?:,?\s+\d{{4}})?)\b",
+        rf"\b(?:{NUMBER}[- ](?:business[- ])?(?:days?|weeks?|months?)|\d{{4}}-\d{{2}}-\d{{2}}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{{1,2}}(?:,?\s+\d{{4}})?)\b",
         r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by)\b"),
     "budget": FieldRule("Budget", "What budget or budget range should we work within?", 1,
         rf"(?:(?:around|about|approximately|up to|under|at most)\s+)?(?:\bbetween\s+{MONEY_AMOUNT}\s+and\s+{RANGE_END}|{MONEY_AMOUNT}(?:\s*(?:to|[-–—])\s*{RANGE_END})?)",
