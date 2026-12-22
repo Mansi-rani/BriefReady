@@ -48,3 +48,5 @@ jobs:
           node-version: "20"
       - name: Test local extractor
         run: node frontend/test-local-extractor.cjs
+      - name: Test workspace persistence
+        run: node frontend/test-workspace-store.cjs
