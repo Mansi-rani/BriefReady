@@ -94,11 +94,16 @@
           const newWords = normalize(entry.item.value).split(" ");
           const oldIsMoreSpecific = oldWords.length >= newWords.length && newWords.every((word) => oldWords.includes(word));
           const newIsMoreSpecific = newWords.length > oldWords.length && oldWords.every((word) => newWords.includes(word));
-          if (oldIsMoreSpecific || !newIsMoreSpecific) {
+          entry.item.evidence = [...previous.item.evidence, ...entry.item.evidence];
+          if (oldIsMoreSpecific) {
             entry.item.value = previous.item.value;
-            entry.item.evidence = [...previous.item.evidence, ...entry.item.evidence];
-          } else {
-            entry.item.evidence = [...previous.item.evidence, ...entry.item.evidence];
+          } else if (!newIsMoreSpecific) {
+            entry.state = "unclear";
+            entry.item.value = previous.item.value + "; " + entry.item.value;
+            entry.item.conflict = true;
+            entry.item.verification = "unsupported";
+            entry.item.reason = "The source contains conflicting deliverable statements. Ask the client which applies.";
+            entry.item.question = "Which deliverable should we use?";
           }
         }
         latest[field] = entry;
