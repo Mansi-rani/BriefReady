@@ -70,6 +70,7 @@
       const question = conflict && field === "launch_date" ? `Which launch window should we use: ${values.join(" or ")}?` : (reason ? rule.question : "");
       results[field] = { state: conflict || issues.length ? "unclear" : "confirmed", item: {
         field, label: rule.label, value: values.join("; "), evidence, reason, question, priority: rule.priority, reviewed: false, conflict,
+        verification: conflict || issues.length ? "unsupported" : "supported",
       } };
     }
     return results;
@@ -104,7 +105,7 @@
     for (const field of fields) {
       const rule = rules[field];
       const entry = latest[field] || { state: "missing", item: { field, label: rule.label, value: "", evidence: [],
-        reason: "Not specified in the source.", question: rule.question, priority: rule.priority, reviewed: false, conflict: false } };
+        reason: "Not specified in the source.", question: rule.question, priority: rule.priority, reviewed: false, conflict: false, verification: "missing" } };
       groups[entry.state].push(entry.item);
       if ((reply || prior.length || Object.keys(body.reviewed_fields || {}).length) && entry.state === "confirmed" &&
           (!initial[field] || initial[field].state !== "confirmed" || initial[field].item.value !== entry.item.value)) changed.push(field);
