@@ -89,7 +89,16 @@
         }
       }
       if (!values.length) continue;
-      const conflict = ["launch_date", "budget", "page_count"].includes(field) && new Set(values.map((value) => comparable(field, value))).size > 1;
+      const distinctValues = [...new Set(values.map((value) => comparable(field, value)))];
+      const deliverableConflict = field === "deliverable" && distinctValues.some((value, index) =>
+        distinctValues.slice(index + 1).some((other) => {
+          const first = new Set(value.split(" "));
+          const second = new Set(other.split(" "));
+          return ![...first].every((word) => second.has(word)) &&
+            ![...second].every((word) => first.has(word));
+        }));
+      const conflict = deliverableConflict ||
+        (["launch_date", "budget", "page_count"].includes(field) && distinctValues.length > 1);
       const reason = conflict ? "Different values were mentioned. Confirm which one applies." : (issues[0] || "");
       const question = conflict && field === "launch_date" ? `Which launch window should we use: ${values.join(" or ")}?` : (reason ? rule.question : "");
       results[field] = { state: conflict || issues.length ? "unclear" : "confirmed", item: {
@@ -133,7 +142,7 @@
           }
           const newDeliverableWords = normalize(entry.item.value).split(" ");
           const hasSupersededEvidence = previous.item.evidence.some((item) => item.active === false);
-          const explicitlyResolves = hasSupersededEvidence &&
+          const explicitlyResolves = (hasSupersededEvidence || previous.item.conflict) &&
             /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
           if (replacesPrior) {
             // An explicit "X instead of Y" is a replacement, not an unresolved conflict.
