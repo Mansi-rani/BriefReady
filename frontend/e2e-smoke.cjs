@@ -53,8 +53,10 @@ const { chromium } = require("playwright");
     assert.doesNotMatch(questions, /website include/i);
     assert.match(await page.locator("#review-content").innerText(), /Target platforms/i);
     await page.locator("#copy-questions").click();
+    await page.waitForFunction(() => document.querySelector("#toast").textContent === "Questions copied for messaging.");
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /iOS, Android/i);
     await page.locator("#copy-brief").click();
+    await page.waitForFunction(() => document.querySelector("#toast").textContent === "Brief copied.");
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /mobile project/i);
 
     await page.reload({ waitUntil: "networkidle" });
