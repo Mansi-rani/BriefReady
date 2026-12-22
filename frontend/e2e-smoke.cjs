@@ -17,6 +17,12 @@ const { chromium } = require("playwright");
     await page.waitForFunction(() => document.querySelector("#mode-note")?.innerText.includes("API"));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true,
       "mobile layout should not overflow horizontally");
+    const unlabeledControls = await page.locator("input, textarea, select").evaluateAll((nodes) =>
+      nodes.filter((node) => !node.labels?.length && !node.getAttribute("aria-label")).map((node) => node.id || node.tagName));
+    assert.deepEqual(unlabeledControls, [], "form controls should have accessible labels");
+    const unnamedButtons = await page.locator("button").evaluateAll((nodes) =>
+      nodes.filter((node) => !node.innerText.trim() && !node.getAttribute("aria-label") && !node.getAttribute("title")).length);
+    assert.equal(unnamedButtons, 0, "buttons should have accessible names");
 
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#clear-workspace").click();
