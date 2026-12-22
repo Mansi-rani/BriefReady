@@ -89,6 +89,17 @@
           entry.item.value = [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
           const quotes = [...previous.item.evidence, ...entry.item.evidence];
           entry.item.evidence = quotes.filter((quote, index) => quotes.findIndex((q) => q.quote === quote.quote && q.source === quote.source) === index);
+        } else if (field === "deliverable" && entry.state === "confirmed" && previous?.state === "confirmed") {
+          const oldWords = normalize(previous.item.value).split(" ");
+          const newWords = normalize(entry.item.value).split(" ");
+          const oldIsMoreSpecific = oldWords.length >= newWords.length && newWords.every((word) => oldWords.includes(word));
+          const newIsMoreSpecific = newWords.length > oldWords.length && oldWords.every((word) => newWords.includes(word));
+          if (oldIsMoreSpecific || !newIsMoreSpecific) {
+            entry.item.value = previous.item.value;
+            entry.item.evidence = [...previous.item.evidence, ...entry.item.evidence];
+          } else {
+            entry.item.evidence = [...previous.item.evidence, ...entry.item.evidence];
+          }
         }
         latest[field] = entry;
       }
