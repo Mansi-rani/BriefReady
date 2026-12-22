@@ -131,8 +131,16 @@ def comparable(field: str, value: str) -> str:
 def contradictory(field: str, evidence: list[Evidence]) -> bool:
     values = {comparable(field, item.value) for item in evidence if item.value}
     if field == "deliverable":
-        # A specific phrase and its generic noun ("modern bakery website" / "website")
-        # describe the same deliverable, not competing client decisions.
+        # Multiple deliverables are valid when the client describes them as a bundle
+        # (for example, a mobile app plus a separate web admin dashboard). Keep
+        # explicit alternatives unresolved; "or" is a choice, not an additive scope.
+        statements = " ".join(item.statement for item in evidence).casefold()
+        additive_bundle = bool(re.search(
+            r"\\b(?:both|separate|also|alongside|as well as|in addition to)\\b", statements
+        ))
+        explicit_choice = bool(re.search(r"\\bor\\b", statements))
+        if additive_bundle and not explicit_choice:
+            return False
         tokens = [set(value.split()) for value in values]
         return any(not (first <= second or second <= first)
                    for index, first in enumerate(tokens) for second in tokens[index + 1:])
