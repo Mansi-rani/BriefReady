@@ -90,7 +90,7 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
         suffix = statement[position.end():] if position else ""
         date_link = re.search(
             r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release)"
-            r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|will|should|later|than))*\s*$",
+            r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|of|will|should|later|than))*\s*$",
             prefix, re.I)
         alternative = re.search(r"\bor\s*$", prefix, re.I)
         direct_answer = not prefix.strip() and re.match(r"\s*(?:is (?:the|our) (?:launch|deadline)|until launch)", suffix, re.I)
