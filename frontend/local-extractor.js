@@ -94,10 +94,19 @@
           const newWords = normalize(entry.item.value).split(" ");
           const oldIsMoreSpecific = oldWords.length >= newWords.length && newWords.every((word) => oldWords.includes(word));
           const newIsMoreSpecific = newWords.length > oldWords.length && oldWords.every((word) => newWords.includes(word));
-          // In "mobile app instead of a website", the old deliverable is
-          // a comparison target, not a second requested deliverable.
+          // Treat the previous deliverable as a comparison target when the client
+          // explicitly replaces it (for example, "mobile app instead of a website").
+          const priorValue = normalize(previous.item.value);
           const replacesPrior = new RegExp(
-            String.raw\`\\b(?:instead of|rather than|replace)\\s+(?:a |an |the )?\\${normalize(previous.item.value).replace(/[.*+?^\${}()|[\\]\\\\]/g, "\\\\          const explicitlyResolves = previous.item.conflict && /\b(?:actually|final(?:ly)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)\b/i.test(text);
+            "\\b(?:instead of|rather than|replace)\\s+(?:a |an |the )?" +
+              priorValue.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&") + "\\b",
+            "i"
+          ).test(text);
+          if (replacesPrior) {
+            entry.item.value = entry.item.value.split("; ").filter((value) => normalize(value) !== priorValue).join("; ");
+            entry.item.evidence = entry.item.evidence.filter((item) => normalize(item.quote) !== priorValue);
+          }
+          const explicitlyResolves = previous.item.conflict && /\\b(?:actually|final(?:ly)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)\\b/i.test(text);
           if (explicitlyResolves) {")}\\b\`,
             "i"
           ).test(text);
