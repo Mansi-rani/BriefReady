@@ -275,13 +275,13 @@ def merge_reply(field: str, previous, update):
     )
     resolves = status == "confirmed" and (
         (not additive and (explicit or old.conflict or old_status == "unclear"))
-        or (additive and old.conflict and bool(old_values & new_values) and (explicit or reverses_negation))
+        or (additive and bool(old_values & new_values) and (reverses_negation or (old.conflict and explicit)))
     )
     if resolves:
         earlier = [entry.model_copy(update={"active": False}) for entry in old.evidence]
         return status, new.model_copy(update={"evidence": merge_evidence(earlier, new.evidence)})
     if additive:
-        conflict = old.conflict or new.conflict or contradictory(field, [entry for entry in evidence if entry.active])
+        conflict = old.conflict or new.conflict or (contradictory(field, [entry for entry in evidence if entry.active]) and not reverses_negation)
         if not conflict and old_status == "confirmed" and status == "confirmed":
             values = list(dict.fromkeys((old.value + "; " + new.value).split("; ")))
             return "confirmed", old.model_copy(update={"value": "; ".join(values), "evidence": evidence})
