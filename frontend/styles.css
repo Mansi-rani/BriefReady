@@ -43,8 +43,11 @@ button, select, textarea { touch-action: manipulation; }
   .help-button, .outline-button, .primary-button, .secondary-button { min-height: 42px; }
 }
 @media (max-width: 540px) {
-  .save-note { max-width: 88px; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
-  #clear-workspace { padding: 7px 8px; font-size: 10px; }
+  .save-note { max-width: 52px; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
+  .mode-note { font-size: 0; gap: 0; padding: 4px 7px; }
+  .mode-note::after { content: "API"; margin-left: 5px; font-size: 10px; }
+  body[data-connection="offline"] .mode-note::after { content: "Offline"; }
+  #clear-workspace { padding: 6px 7px; font-size: 10px; }
   .top-actions { min-width: 0; }
   .topbar-inner { flex-wrap: nowrap; }
 }
