@@ -167,6 +167,17 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
         rule = RULES[field]
         evidence, values, issues = [], [], []
         for candidate in matching:
+            # In "X instead of Y", Y is explicitly rejected, not a second requested deliverable.
+            if field == "deliverable":
+                replaced = re.search(
+                    r"\\b(?:instead of|rather than)\\s+(?:a|an|the)?\\s*([^,.;!?]+)",
+                    source, re.I,
+                )
+                if replaced:
+                    replaced_words = set(normalize(replaced.group(1)).split())
+                    candidate_words = set(normalize(candidate.value).split())
+                    if candidate_words and (candidate_words <= replaced_words or replaced_words <= candidate_words):
+                        continue
             span = quote_span(source, candidate.quote)
             if not span:
                 issues.append("The claimed quote could not be found in the source.")
