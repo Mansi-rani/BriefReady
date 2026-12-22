@@ -1,7 +1,7 @@
 """Project templates and conservative text patterns used by both extractors."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -24,7 +24,7 @@ RULES = {
     "design_style": FieldRule("Design style", "Can you share brand guidelines or a design reference?", 3,
         r"\b(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|(?:brand|design) guidelines|https?://[^\s,;]+)\b"),
     "launch_date": FieldRule("Launch date", "What launch date or deadline should we plan for?", 1,
-        rf"\b(?:{NUMBER}[- ](?:business[- ])?(?:days?|weeks?|months?)|\d{{4}}-\d{{2}}-\d{{2}}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{{1,2}}(?:,?\s+\d{{4}})?)\b",
+        rf"\b(?:{NUMBER}[- ](?:business[- ])?(?:days?|weeks?|months?)|\d{{4}}-\d{{2}}-\d{{2}}|\d{{1,2}}(?:st|nd|rd|th)?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\s+\d{{4}})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{{1,2}}(?:st|nd|rd|th)?(?:,?\s+\d{{4}})?)\b",
         r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by)\b"),
     "budget": FieldRule("Budget", "What budget or budget range should we work within?", 1,
         rf"(?:(?:around|about|approximately|up to|under|at most)\s+)?(?:\bbetween\s+{MONEY_AMOUNT}\s+and\s+{RANGE_END}|{MONEY_AMOUNT}(?:\s*(?:to|[-–—])\s*{RANGE_END})?)",
@@ -49,6 +49,27 @@ TEMPLATES = {
     "branding": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "usage"),
 }
 OPTIONAL_FIELDS = ("scope",)
+
+PROJECT_COPY = {
+    "mobile": {
+        "core_features": ("App features", "Which features are essential for the first app release?"),
+        "design_style": ("App design direction", "What visual style or design reference should the app follow?"),
+        "content_owner": ("Content and assets", "Who will provide the app copy, images, and other assets?"),
+    },
+    "branding": {
+        "core_features": ("Brand assets", "Which brand assets are needed: logo, colours, typography, guidelines, or templates?"),
+        "design_style": ("Brand personality and style", "What brand personality and visual direction should the identity convey?"),
+        "content_owner": ("Existing brand materials", "Who will provide existing brand materials, copy, and reference assets?"),
+        "usage": ("Brand usage", "Where will the identity be used: digital, print, packaging, signage, or social media?"),
+    },
+}
+
+
+def rule_for(field, project_type):
+    """Return project-specific labels and clarification prompts."""
+    rule = RULES[field]
+    label, question = PROJECT_COPY.get(project_type, {}).get(field, (rule.label, rule.question))
+    return replace(rule, label=label, question=question)
 
 
 def project_fields(project_type):
