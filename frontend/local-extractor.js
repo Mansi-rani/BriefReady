@@ -12,8 +12,13 @@
     const pattern = new RegExp(rules[field].pattern, "gi");
     return [...text.matchAll(pattern)].filter((match) => {
       if (field === "content_owner" && !contentWords.test(match[0])) return false;
-      if (field === "deliverable" && normalize(match[0]) === "logo" && normalize(text) !== "logo") {
-        return /\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$/i.test(text.slice(0, match.index));
+      if (field === "deliverable") {
+        const beforeMatch = text.slice(0, match.index);
+        // "mobile app instead of a website" rejects website; it does not request both.
+        if (/\b(?:instead of|rather than|replace)\s+(?:a|an|the)?\s*$/i.test(beforeMatch)) return false;
+        if (normalize(match[0]) === "logo" && normalize(text) !== "logo") {
+          return /\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$/i.test(beforeMatch);
+        }
       }
       return true;
     });
