@@ -27,7 +27,7 @@ globalThis.BriefReadyRules = {
       "question": "What launch date or deadline should we plan for?",
       "priority": 1,
       "pattern": "\\b(?:(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?:business\\s+)?(?:days?|weeks?|months?)|\\d{4}-\\d{2}-\\d{2}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{1,2}(?:,?\\s+\\d{4})?)\\b",
-      "context": "\\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by)\\b"
+      "pattern": "\\b(?:(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?:business\\s+)?(?:days?|weeks?|months?)|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\\s+\\d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)\\b",
     },
     "budget": {
       "label": "Budget",
