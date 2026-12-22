@@ -212,3 +212,39 @@ def test_overlapping_deliverable_candidates_are_not_a_conflict_or_duplicate():
     assert status == "confirmed"
     assert not deliverable.conflict
     assert deliverable.value == "modern bakery website"
+
+def test_bakery_reply_preserves_original_requirements_and_resolves_deadline():
+    original = (
+        "I need a modern bakery website with online ordering. "
+        "Launch in two weeks; we can launch after two months."
+    )
+    reply = (
+        "We prefer the two-week launch timeline. Our budget is ₹50,000. "
+        "We will provide the images and written content. "
+        "The website should have five pages."
+    )
+    extractor = LocalExtractor()
+    result = build_analysis(
+        original, reply, "web",
+        extractor.extract(original, "web"),
+        extractor.extract(reply, "web"),
+        {},
+    )
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed"
+    assert deliverable.value == "modern bakery website"
+    assert any(entry.source == "client" and entry.active for entry in deliverable.evidence)
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed" and "online ordering" in features.value
+
+    status, launch = find(result, "launch_date")
+    assert status == "confirmed"
+    assert "two-week" in launch.value
+    assert any(entry.source == "reply" and entry.active for entry in launch.evidence)
+    assert any(entry.source == "client" and not entry.active for entry in launch.evidence)
+
+    assert find(result, "budget")[0] == "confirmed"
+    assert find(result, "content_owner")[0] == "confirmed"
+    assert find(result, "page_count")[0] == "confirmed"
