@@ -44,6 +44,16 @@ const { chromium } = require("playwright");
     assert.equal(await page.locator("#project-type").inputValue(), "mobile");
     assert.equal(await page.locator("#client-text").inputValue(), "We need a website for our business.");
     assert.match(await page.locator("#questions").innerText(), /iOS, Android/i);
+    const restoredReplyState = await page.evaluate(() => {
+      const value = JSON.parse(localStorage.getItem("briefready.workspace.v1") || "null")?.value;
+      return value?.response ? {
+        prior_replies: value.response.prior_replies,
+        reply_text: value.response.reply_text,
+        history_count: value.response.analysis?.history?.length,
+      } : null;
+    });
+    console.log("Restored reply state:", JSON.stringify(restoredReplyState));
+    console.log("Reply history visible:", await page.locator("#reply-history").isVisible());
     assert.match(await page.locator("#history-content").innerText(), /Actually, we want a mobile app/i);
 
     page.once("dialog", (dialog) => dialog.accept());
