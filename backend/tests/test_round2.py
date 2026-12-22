@@ -327,3 +327,89 @@ def test_analyse_endpoint_uses_inferred_template_after_reply(monkeypatch):
                    for item in result["analysis"][group])
     assert any(question["field"] == "platform" for question in result["analysis"]["questions"])
     assert not any(question["field"] == "page_count" for question in result["analysis"]["questions"])
+
+
+@pytest.mark.parametrize(("project_type", "message", "expected_missing", "excluded"), [
+    ("web", "We need a website.", "page_count", {"platform", "usage"}),
+    ("mobile", "We need a mobile app.", "platform", {"page_count", "usage"}),
+    ("branding", "We need a brand identity.", "usage", {"page_count", "platform"}),
+])
+def test_each_project_template_returns_only_its_own_required_fields(
+    monkeypatch, project_type, message, expected_missing, excluded
+):
+    monkeypatch.setattr(main, "create_extractor", lambda _: LocalExtractor())
+    response = TestClient(main.app).post("/analyse", json={
+        "client_text": message, "project_type": project_type,
+    })
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["project_type"] == project_type
+    fields = {
+        item["field"]
+        for group in ("confirmed", "unclear", "missing")
+        for item in payload["analysis"][group]
+    }
+    assert expected_missing in fields
+    assert fields.isdisjoint(excluded)
+    assert payload["analysis"]["readiness"]["total"] == 7
+
+
+def test_reverse_and_branding_project_type_switches_use_new_template(monkeypatch):
+    monkeypatch.setattr(main, "create_extractor", lambda _: LocalExtractor())
+    client = TestClient(main.app)
+    cases = [
+        ("We need a mobile app.", "mobile",
+         "Correction: we need a website instead of a mobile app.", "web", "page_count", "platform"),
+        ("We need a website.", "web",
+         "Correction: we need a brand identity instead of a website.", "branding", "usage", "page_count"),
+    ]
+    for original, selected, reply, expected, required, excluded in cases:
+        response = client.post("/analyse", json={
+            "client_text": original, "project_type": selected, "reply_text": reply,
+        })
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["project_type"] == expected
+        all_fields = {
+            item["field"]
+            for group in ("confirmed", "unclear", "missing")
+            for item in payload["analysis"][group]
+        }
+        assert required in all_fields
+        assert excluded not in all_fields
+
+
+def test_claude_extractor_rejects_empty_provider_content():
+    from types import SimpleNamespace
+
+    extractor = ClaudeExtractor.__new__(ClaudeExtractor)
+    extractor.model, extractor.max_tokens = "test", 100
+    extractor.client = SimpleNamespace(messages=SimpleNamespace(
+        create=lambda **_: SimpleNamespace(content=[])
+    ))
+    with pytest.raises(ExtractionError) as error:
+        extractor.extract("We need a website.", "web")
+    assert error.value.status_code == 502
+
+
+def test_claude_extract_many_keeps_evidence_attached_to_each_source():
+    from types import SimpleNamespace
+
+    response_text = (
+        '{"candidates": ['
+        '{"field": "budget", "value": "$5,000", "quote": "Budget $5,000."},'
+        '{"field": "launch_date", "value": "two weeks", "quote": "Launch in two weeks."}'
+        ']}'
+    )
+    extractor = ClaudeExtractor.__new__(ClaudeExtractor)
+    extractor.model, extractor.max_tokens = "test", 100
+    extractor.client = SimpleNamespace(messages=SimpleNamespace(
+        create=lambda **_: SimpleNamespace(content=[SimpleNamespace(type="text", text=response_text)])
+    ))
+    results = extractor.extract_many(
+        ["Budget $5,000.", "Launch in two weeks."], "web"
+    )
+    assert any(item.field == "budget" and item.quote == "Budget $5,000." for item in results[0])
+    assert not any(item.field == "launch_date" for item in results[0])
+    assert any(item.field == "launch_date" and item.quote == "Launch in two weeks." for item in results[1])
+    assert not any(item.field == "budget" for item in results[1])
