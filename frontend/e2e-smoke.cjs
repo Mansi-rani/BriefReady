@@ -1,0 +1,52 @@
+// End-to-end smoke test for the real FastAPI + browser workflow.
+// CI starts the API at http://127.0.0.1:8000 before running this file.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    await page.goto("http://127.0.0.1:8000", { waitUntil: "networkidle" });
+    assert.equal(await page.locator("#mode-note").innerText().then((s) => s.includes("API")), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true,
+      "mobile layout should not overflow horizontally");
+
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#clear-workspace").click();
+    await page.locator("#client-text").fill("We need a website for our business.");
+    await page.locator("#project-type").selectOption("web");
+    await page.locator("#analyse-button").click();
+    await page.waitForFunction(() => document.querySelector("#review-content .readiness"));
+    assert.match(await page.locator("#questions").innerText(), /website include/i);
+
+    await page.locator("#reply-text").fill("Actually, we want a mobile app instead of a website.");
+    await page.locator("#reply-button").click();
+    await page.waitForFunction(() => document.querySelector("#project-type").value === "mobile");
+    const questions = await page.locator("#questions").innerText();
+    assert.match(questions, /iOS, Android/i);
+    assert.doesNotMatch(questions, /website include/i);
+    assert.match(await page.locator("#review-content").innerText(), /Target platforms/i);
+
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await page.locator("#project-type").inputValue(), "mobile");
+    assert.equal(await page.locator("#client-text").inputValue(), "We need a website for our business.");
+    assert.match(await page.locator("#questions").innerText(), /iOS, Android/i);
+    assert.match(await page.locator("#history-content").innerText(), /Actually, we want a mobile app/i);
+
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#clear-workspace").click();
+    assert.equal(await page.locator("#client-text").inputValue(), "");
+    assert.match(await page.locator("#review-content").innerText(), /Analyse a request/i);
+    console.log("Playwright mobile E2E passed: capture, analyse, deliverable switch, questions, reload persistence, history, and clear.");
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
