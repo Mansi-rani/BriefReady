@@ -3,7 +3,7 @@
 import re
 
 from ..schemas import Analysis, BriefField, Candidate, Change, Evidence, ProjectType, Question, Readiness
-from .field_rules import RULES, STYLE_REFERENCE, TEMPLATES, explicit_features, field_matches, project_fields
+from .field_rules import RULES, STYLE_REFERENCE, TEMPLATES, explicit_features, field_matches, project_fields, rule_for
 
 TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering)\b", re.I)
 NEGATIVE = re.compile(r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|don['’]t|doesn['’]t|won['’]t)\b", re.I)
@@ -158,13 +158,13 @@ def conflict_question(field: str, values: list[str]) -> str:
 
 
 def audit_source(candidates: list[Candidate], source: str, origin: str, fields: tuple,
-                 reply_index: int | None = None) -> dict:
+                 reply_index: int | None = None, project_type: ProjectType = "web") -> dict:
     results = {}
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
         if not matching:
             continue
-        rule = RULES[field]
+        rule = rule_for(field, project_type)
         evidence, values, issues = [], [], []
         for candidate in matching:
             # In "X instead of Y", Y is explicitly rejected, not a second requested deliverable.
@@ -218,8 +218,8 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
     return results
 
 
-def missing_field(field: str) -> BriefField:
-    rule = RULES[field]
+def missing_field(field: str, project_type: ProjectType = "web") -> BriefField:
+    rule = rule_for(field, project_type)
     return BriefField(field=field, label=rule.label, reason="Not specified in the source.",
                       question=rule.question, priority=rule.priority, verification="missing")
 
@@ -298,14 +298,14 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
                    reviewed_at: dict[str, int] | None = None) -> Analysis:
     required = TEMPLATES[project_type]
     fields = project_fields(project_type)
-    latest = audit_source(client_candidates, client_text, "client", fields)
+    latest = audit_source(client_candidates, client_text, "client", fields, project_type=project_type)
     history, changed = [], []
     replies = list(prior_replies or [])
     if reply_text:
         replies.append((reply_text, reply_candidates))
 
     def record(field, before, after, source, index=None):
-        old_status, old = before or ("missing", missing_field(field))
+        old_status, old = before or ("missing", missing_field(field, project_type))
         status, item = after
         if (old_status, old.value, old.conflict) != (status, item.value, item.conflict):
             history.append(Change(field=field, source=source, reply_index=index, previous_status=old_status,
@@ -314,7 +314,7 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
         return False
 
     for index, (text, candidates) in enumerate(replies):
-        updates = audit_source(candidates, text, "reply", fields, index)
+        updates = audit_source(candidates, text, "reply", fields, index, project_type)
         for field, update in updates.items():
             before = latest.get(field)
             after = merge_reply(field, before, update)
@@ -341,9 +341,9 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
                 index, origin = supplied.reply_index, "reply"
                 source = sources[index + 1]
         verified = audit_source([Candidate(field=field, value=value, quote=supplied.quote)],
-                                source, origin, (field,), index).get(field) if supplied and supplied.quote.strip() else None
+                                source, origin, (field,), index, project_type).get(field) if supplied and supplied.quote.strip() else None
         valid = bool(verified and verified[0] == "confirmed" and not (before and before[1].conflict))
-        rule = RULES[field]
+        rule = rule_for(field, project_type)
         previous_evidence = before[1].evidence if before else []
         evidence = merge_evidence(previous_evidence, verified[1].evidence if verified else [])
         item = BriefField(field=field, label=rule.label, value=value, reviewed=True, evidence=evidence,
@@ -363,7 +363,7 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
             status, item = latest[field]
             groups[status].append(item.model_copy(update={"required": field in required}))
         elif field in required:
-            groups["missing"].append(missing_field(field))
+            groups["missing"].append(missing_field(field, project_type))
     questions = [Question(field=item.field, text=item.question, priority=item.priority)
                  for status in ("unclear", "missing") for item in groups[status] if item.question]
     questions.sort(key=lambda question: (question.priority, fields.index(question.field)))
