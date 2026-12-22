@@ -46,8 +46,9 @@ const replacementReply = globalThis.BriefReadyLocal.analyse({
   project_type: "web",
   reply_text: "Actually, we want a mobile app instead of a website.",
 }).analysis;
-assert.equal(replacementReply.unclear.find((x) => x.field === "deliverable").value, "website; mobile app");
-assert.equal(replacementReply.unclear.find((x) => x.field === "deliverable").conflict, true);
+assert.equal(replacementReply.confirmed.find((x) => x.field === "deliverable").value, "mobile app");
+assert.equal(replacementReply.unclear.some((x) => x.field === "deliverable"), false);
+assert.equal(replacementReply.confirmed.find((x) => x.field === "deliverable").evidence.some((x) => x.active === false), true);
 
 const changedDeliverable = globalThis.BriefReadyLocal.analyse({
   client_text: "We need a website.",
