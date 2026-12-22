@@ -69,3 +69,15 @@ assert.equal(resolvedDeliverable.confirmed.find((x) => x.field === "deliverable"
 assert.equal(resolvedDeliverable.confirmed.find((x) => x.field === "deliverable").evidence.some((x) => x.active === false), true);
 
 console.log(`Browser-only extractor passed ${cases.length} labelled cases and reply checks.`);
+
+const dayFirstDate = globalThis.BriefReadyLocal.analyse({
+  client_text: "We need a website with a launch date of 1 March 2027.",
+  project_type: "web", reply_text: "Actually, the launch date is 1 April 2027.",
+}).analysis;
+assert.equal(dayFirstDate.confirmed.find((x) => x.field === "launch_date").value, "1 April 2027");
+assert.equal(dayFirstDate.confirmed.find((x) => x.field === "launch_date").evidence.some((x) => x.source === "client"), true);
+assert.equal(dayFirstDate.confirmed.find((x) => x.field === "launch_date").evidence.some((x) => x.source === "reply"), true);
+const brandingQuestions = globalThis.BriefReadyLocal.analyse({ client_text: "We need a new brand identity.", project_type: "branding" }).analysis;
+assert.equal(brandingQuestions.missing.find((x) => x.field === "core_features").label, "Brand assets");
+assert.match(brandingQuestions.questions.map((x) => x.text).join(" "), /brand personality/i);
+assert.doesNotMatch(brandingQuestions.questions.map((x) => x.text).join(" "), /website pages/i);
