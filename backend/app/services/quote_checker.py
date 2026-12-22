@@ -235,7 +235,7 @@ def merge_reply(field: str, previous, update):
     if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
         old_words = set(normalize(old.value).split())
         for entry in new.evidence:
-            replacement = re.search(r"\\b(?:instead of|rather than)\\s+(?:a|an|the)?\\s*([^,.;!?]+)", entry.statement, re.I)
+            replacement = re.search(r"\b(?:instead of|rather than)\s+(?:a|an|the)?\s*([^,.;!?]+)", entry.statement, re.I)
             if replacement:
                 replaced_words = set(normalize(replacement.group(1)).split())
                 if replaced_words and (replaced_words <= old_words or old_words <= replaced_words):
