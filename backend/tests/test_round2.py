@@ -190,3 +190,25 @@ def test_provider_failure_is_not_reported_as_success(monkeypatch, status):
     response = TestClient(main.app).post("/analyse", json={"client_text": "We need a website."})
     assert response.status_code == status
     assert "analysis" not in response.json()
+
+def test_clarification_question_cannot_become_confirmed_evidence():
+    text = "Can you share brand guidelines or a design reference?"
+    candidate = Candidate(field="design_style", value="brand guidelines", quote=text)
+    result = build_analysis(text, "", "web", [candidate], [], {})
+    status, style = find(result, "design_style")
+    assert status == "unclear"
+    assert style.verification == "unsupported"
+    assert "question" in style.reason.lower()
+
+
+def test_overlapping_deliverable_candidates_are_not_a_conflict_or_duplicate():
+    text = "I need a modern bakery website."
+    candidates = [
+        Candidate(field="deliverable", value="modern bakery website", quote=text),
+        Candidate(field="deliverable", value="website", quote=text),
+    ]
+    result = build_analysis(text, "", "web", candidates, [], {})
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed"
+    assert not deliverable.conflict
+    assert deliverable.value == "modern bakery website"

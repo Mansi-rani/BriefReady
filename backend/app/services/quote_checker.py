@@ -73,6 +73,13 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
     start = span.start() + value_in_quote.start()
     end = span.start() + value_in_quote.end()
     statement = statement_at(source, start, end)
+    # A question generated during clarification is not a client answer or evidence.
+    # Never promote wording from an unanswered question into a confirmed requirement.
+    if statement.rstrip().endswith("?") or re.match(
+        r"\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b",
+        statement, re.I,
+    ):
+        return False, "This is a question, not a confirmed client requirement."
     if RULES[field].context and not re.search(RULES[field].context, statement, re.I):
         return False, "The surrounding statement does not establish this field."
     if TENTATIVE.search(statement):
@@ -120,7 +127,13 @@ def comparable(field: str, value: str) -> str:
 
 def contradictory(field: str, evidence: list[Evidence]) -> bool:
     values = {comparable(field, item.value) for item in evidence if item.value}
-    if field in {"launch_date", "budget", "page_count", "deliverable", "platform"}:
+    if field == "deliverable":
+        # A specific phrase and its generic noun ("modern bakery website" / "website")
+        # describe the same deliverable, not competing client decisions.
+        tokens = [set(value.split()) for value in values]
+        return any(not (first <= second or second <= first)
+                   for index, first in enumerate(tokens) for second in tokens[index + 1:])
+    if field in {"launch_date", "budget", "page_count", "platform"}:
         return len(values) > 1
     for i, first in enumerate(evidence):
         for second in evidence[i + 1:]:
@@ -164,6 +177,14 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             if entry not in evidence:
                 evidence.append(entry)
             if value_span and candidate.value not in values:
+                if field == "deliverable":
+                    candidate_words = set(normalize(candidate.value).split())
+                    # Keep the most informative wording when an extractor also returns
+                    # a generic substring such as "website".
+                    if any(candidate_words <= set(normalize(value).split()) for value in values):
+                        continue
+                    values = [value for value in values
+                              if not set(normalize(value).split()) < candidate_words]
                 values.append(candidate.value)
             if not valid:
                 issues.append(reason)

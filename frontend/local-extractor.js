@@ -50,9 +50,19 @@
         const sentence = sentenceAt(source, start, start + quote.length);
         if (rule.context && !new RegExp(rule.context, "i").test(sentence)) issues.push("The surrounding text does not establish this field.");
         else if (/\b(?:maybe|perhaps|might|not|no|without|remove|cancel|exclude|don['’]t|undecided|either)\b/i.test(sentence)) issues.push("The surrounding statement is tentative or negated.");
+        else if (sentence.trim().endsWith("?") || /^\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b/i.test(sentence)) issues.push("This is a question, not a confirmed client requirement.");
         else if (field === "design_style" && !styleReference.test(quote)) issues.push("A style adjective needs a concrete reference or brand guidelines.");
         if (!evidence.some((entry) => entry.quote === quote)) evidence.push({ quote, source: origin });
-        if (!values.includes(quote)) values.push(quote);
+        if (!values.includes(quote)) {
+          if (field === "deliverable") {
+            const words = new Set(normalize(quote).split(" "));
+            if ([...values].some((value) => [...words].every((word) => normalize(value).split(" ").includes(word)))) continue;
+            for (let i = values.length - 1; i >= 0; i--) {
+              if (normalize(values[i]).split(" ").every((word) => words.has(word))) values.splice(i, 1);
+            }
+          }
+          values.push(quote);
+        }
       }
       if (!values.length) continue;
       const conflict = ["launch_date", "budget", "page_count"].includes(field) && new Set(values.map((value) => comparable(field, value))).size > 1;
@@ -60,6 +70,7 @@
       const question = conflict && field === "launch_date" ? `Which launch window should we use: ${values.join(" or ")}?` : (reason ? rule.question : "");
       results[field] = { state: conflict || issues.length ? "unclear" : "confirmed", item: {
         field, label: rule.label, value: values.join("; "), evidence, reason, question, priority: rule.priority, reviewed: false, conflict,
+        verification: conflict || issues.length ? "unsupported" : "supported",
       } };
     }
     return results;
@@ -94,7 +105,7 @@
     for (const field of fields) {
       const rule = rules[field];
       const entry = latest[field] || { state: "missing", item: { field, label: rule.label, value: "", evidence: [],
-        reason: "Not specified in the source.", question: rule.question, priority: rule.priority, reviewed: false, conflict: false } };
+        reason: "Not specified in the source.", question: rule.question, priority: rule.priority, reviewed: false, conflict: false, verification: "missing" } };
       groups[entry.state].push(entry.item);
       if ((reply || prior.length || Object.keys(body.reviewed_fields || {}).length) && entry.state === "confirmed" &&
           (!initial[field] || initial[field].state !== "confirmed" || initial[field].item.value !== entry.item.value)) changed.push(field);
