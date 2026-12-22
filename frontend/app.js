@@ -375,6 +375,8 @@ async function analyse(body, isReply = false) {
       state.tab = "all";
     }
     state.response = result;
+    // Reflect backend's inferred template so the selector, brief, and next reply stay in sync.
+    $("project-type").value = result.project_type;
     state.sample = false;
     state.lastRequest = null;
     $("sample-notice").hidden = !state.savedDraft;
