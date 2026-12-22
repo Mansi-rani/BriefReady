@@ -96,4 +96,7 @@ def field_matches(field: str, text: str):
                 continue
         if field == "content_owner" and not CONTENT_WORDS.search(match.group()):
             continue
+        if field == "platform" and match.group().casefold() in {"android", "ios"}:
+            if re.search(r"\b(?:android\s+and\s+ios|ios\s+and\s+android|both\s+platforms)\b", text, re.I):
+                continue
         yield match
