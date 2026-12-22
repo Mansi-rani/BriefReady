@@ -53,7 +53,8 @@ const { chromium } = require("playwright");
       } : null;
     });
     console.log("Restored reply state:", JSON.stringify(restoredReplyState));
-    console.log("Reply history visible:", await page.locator("#reply-history").isVisible());
+    assert.equal(await page.locator("#reply-history").isVisible(), true, "reply history should be available after reload");
+    await page.locator("#reply-history summary").click();
     assert.match(await page.locator("#history-content").innerText(), /Actually, we want a mobile app/i);
 
     page.once("dialog", (dialog) => dialog.accept());
