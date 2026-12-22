@@ -108,7 +108,7 @@
             entry.item.evidence = entry.item.evidence.filter((item) => normalize(item.quote) !== priorValue);
           }
           const newDeliverableWords = normalize(entry.item.value).split(" ");
-          const resolvesPrior = previous.item.conflict && /\\b(?:actually|final(?:ly)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)\\b/i.test(text);
+          const resolvesPrior = previous.item.conflict && /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
           const explicitlyResolves = resolvesPrior;
           if (explicitlyResolves) {
             entry.item.evidence = [
