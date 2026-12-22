@@ -62,7 +62,7 @@ const { chromium } = require("playwright");
 
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await page.locator("#project-type").inputValue(), "mobile");
-    assert.equal(await page.locator("#client-text").inputValue(), "We need a website for our business.");
+    assert.equal(await page.locator("#client-text").inputValue(), "We need a website for our business. Budget $5,000.");
     assert.match(await page.locator("#questions").innerText(), /iOS, Android/i);
     assert.equal(await page.locator("#reply-history").isVisible(), true, "reply history should be available after reload");
     await page.locator("#reply-history summary").click();
