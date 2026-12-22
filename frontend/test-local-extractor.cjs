@@ -96,3 +96,38 @@ const resolvedQuestions = globalThis.BriefReadyLocal.analyse({
 assert.equal(resolvedQuestions.unclear.some((x) => x.field === "deliverable"), false);
 assert.equal(resolvedQuestions.confirmed.find((x) => x.field === "deliverable").value, "website");
 assert.ok(resolvedQuestions.questions.every((x) => x.field !== "deliverable"));
+
+const autoMobile = globalThis.BriefReadyLocal.analyse({
+  client_text: "We need a website for our business.",
+  project_type: "web",
+  reply_text: "Actually, we want a mobile app instead of a website.",
+});
+assert.equal(autoMobile.project_type, "mobile");
+assert.equal(autoMobile.analysis.missing.some((x) => x.field === "platform"), true);
+assert.equal(autoMobile.analysis.missing.some((x) => x.field === "page_count"), false);
+assert.match(autoMobile.analysis.questions.map((x) => x.text).join(" "), /iOS, Android/i);
+assert.doesNotMatch(autoMobile.analysis.questions.map((x) => x.text).join(" "), /website include/i);
+
+const autoWeb = globalThis.BriefReadyLocal.analyse({
+  client_text: "We need a mobile app.",
+  project_type: "mobile",
+  reply_text: "Correction: we need a website instead of a mobile app.",
+});
+assert.equal(autoWeb.project_type, "web");
+assert.equal(autoWeb.analysis.missing.some((x) => x.field === "page_count"), true);
+assert.equal(autoWeb.analysis.missing.some((x) => x.field === "platform"), false);
+
+const autoBranding = globalThis.BriefReadyLocal.analyse({
+  client_text: "We need a website.",
+  project_type: "web",
+  reply_text: "Correction: we need a brand identity instead of a website.",
+});
+assert.equal(autoBranding.project_type, "branding");
+assert.equal(autoBranding.analysis.missing.some((x) => x.field === "usage"), true);
+assert.equal(autoBranding.analysis.missing.some((x) => x.field === "page_count" || x.field === "platform"), false);
+
+const ambiguousType = globalThis.BriefReadyLocal.analyse({
+  client_text: "We need both a website and a mobile app.",
+  project_type: "web",
+});
+assert.equal(ambiguousType.project_type, "web");
