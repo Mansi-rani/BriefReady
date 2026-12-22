@@ -94,7 +94,7 @@
           const newWords = normalize(entry.item.value).split(" ");
           const oldIsMoreSpecific = oldWords.length >= newWords.length && newWords.every((word) => oldWords.includes(word));
           const newIsMoreSpecific = newWords.length > oldWords.length && oldWords.every((word) => newWords.includes(word));
-          const explicitlyResolves = previous.item.conflict && /\\b(?:actually|final(?:ly)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)\\b/i.test(text);
+          const explicitlyResolves = previous.item.conflict && /\b(?:actually|final(?:ly)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)\b/i.test(text);
           if (explicitlyResolves) {
             entry.item.evidence = [
               ...previous.item.evidence.map((item) => ({ ...item, active: false })),
