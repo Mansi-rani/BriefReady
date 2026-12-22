@@ -249,6 +249,34 @@ def merge_reply(field: str, previous, update):
     same = comparable(field, old.value) == comparable(field, new.value)
     explicit = any(RESOLUTION.search(e.statement) for e in new.evidence)
     additive = field in {"core_features", "content_owner", "scope", "usage"}
+    if additive:
+        # These fields contain multiple independent requirements/responsibilities.
+        # A reply about one item must not deactivate unrelated evidence from earlier
+        # client messages or replace the entire field with only the latest additions.
+        combined = []
+        for entry in evidence:
+            active = bool(entry.supported and not value_is_negated(entry.statement, entry.value))
+            combined.append(entry.model_copy(update={"active": active}))
+        active_values = list(dict.fromkeys(
+            entry.value for entry in combined if entry.active and entry.value
+        ))
+        tentative_values = list(dict.fromkeys(
+            entry.value for entry in combined if entry.value and not entry.supported
+        ))
+        if active_values:
+            item = (new if status == "confirmed" and not old.conflict else old).model_copy(update={
+                "value": "; ".join(active_values),
+                "evidence": combined,
+                "conflict": False,
+                "verification": "supported",
+                "reason": "Confirmed requirements are retained across client replies.",
+                "question": "",
+            })
+            return "confirmed", item
+        return "unclear", new.model_copy(update={
+            "value": "; ".join(tentative_values) or new.value,
+            "evidence": combined,
+        })
     # "X instead of Y" is an explicit replacement, not two competing deliverables.
     replaces_prior = False
     if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
