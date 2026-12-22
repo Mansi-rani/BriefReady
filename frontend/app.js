@@ -593,7 +593,7 @@ $("help-open").addEventListener("click", () => $("help-dialog").showModal());
 document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => $(button.dataset.close).close()));
 $("client-text").addEventListener("input", () => { updateControls(); schedulePersist(); });
 $("project-type").addEventListener("change", () => { updateControls(); schedulePersist(); });
-$("reply-text").addEventListener("input", schedulePersist);
+$("reply-text").addEventListener("input", () => { updateControls(); schedulePersist(); });
 $("clear-workspace").addEventListener("click", () => {
   if (!window.confirm("Clear the saved brief and all client text from this browser? This cannot be undone.")) return;
   workspaceStore?.clear();
