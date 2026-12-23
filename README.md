@@ -60,7 +60,7 @@ The benchmark evaluates 20 labelled web requests using the local extractor. In t
 
 ## Demonstration and report
 
-The [illustrated MP4 walkthrough](docs/briefready_walkthrough.mp4) shows the capture, review, question-copy, and reply stages using actual local analysis results. It is a rendered illustration of the workflow. The [Round 2 report](docs/round_2_report.md) records the implementation and validation status.
+The [illustrated MP4 walkthrough](docs/briefready_walkthrough.mp4) shows the capture, review, question-copy, and reply stages using actual local analysis results. It is a rendered illustration of the workflow. The [Round 2 report](docs/round_2_report.md) records the implementation and validation status. A [task-based usability test protocol](docs/usability_test_protocol.md) is provided; participant sessions must be completed and honestly recorded before claiming usability-study results.
 
 To regenerate the video, install `docs/demo-requirements.txt` into the virtual environment and run `python docs/render_demo.py` from the repository root.
 
