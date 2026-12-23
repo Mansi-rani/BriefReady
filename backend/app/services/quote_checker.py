@@ -115,7 +115,7 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
         tentative_before = bool(re.search(
             r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|"
             r"not sure|considering|haven't decided|have not decided|not decided|"
-            r"may)\\b(?:[\\w -]{0,35})$",
+            r"may)\b(?:[\w -]{0,90})$",
             prefix_scope,
             re.I,
         ))
@@ -313,7 +313,6 @@ def merge_reply(field: str, previous, update):
             )
             active = bool(
                 entry.supported and not value_is_negated(entry.statement, entry.value)
-                and not value_is_negated(entry.statement, entry.value)
             )
             if resolved_by_reply:
                 active = False
