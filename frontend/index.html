@@ -11,6 +11,7 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#capture">Skip to client request</a>
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="index.html" aria-label="BriefReady workspace home">
@@ -71,9 +72,9 @@
             <option value="web">Web project</option><option value="mobile">Mobile app</option><option value="branding">Branding</option>
           </select><span aria-hidden="true">⌄</span></div>
           <div class="label-row"><label class="label" for="client-text">Original client message</label><button class="text-button" type="button" id="load-example">Load example</button></div>
-          <textarea id="client-text" name="client_text" rows="8" maxlength="12000" required placeholder="Paste a WhatsApp message, email thread, or project note here…"></textarea>
-          <div class="input-meta"><span>Source stays visible for review</span><span id="char-count">0 / 12,000</span></div>
-          <button class="primary-button" id="analyse-button" type="submit"><span class="button-spark" aria-hidden="true">✦</span><span id="analyse-label">Analyse request</span><span class="button-arrow" aria-hidden="true">→</span></button>
+          <textarea id="client-text" name="client_text" rows="8" maxlength="12000" required aria-describedby="client-text-help char-count" placeholder="Paste a WhatsApp message, email thread, or project note here…"></textarea>
+          <div class="input-meta"><span id="client-text-help">Source stays visible for review</span><span id="char-count" role="status" aria-live="polite" aria-atomic="true">0 / 12,000</span></div>
+          <button class="primary-button" id="analyse-button" type="submit"><span class="button-spark" aria-hidden="true">✦</span><span id="analyse-label" aria-live="polite" aria-atomic="true">Analyse request</span><span class="button-arrow" aria-hidden="true">→</span></button>
           <div class="connection-actions">
             <button class="text-button connection-retry" id="connection-retry" type="button" hidden>Retry API connection</button>
             <a class="connection-link" id="local-server-link" href="http://127.0.0.1:8000" hidden>Open local API workspace</a>
@@ -108,7 +109,7 @@
       </div>
       <div class="reply-grid">
         <div><div class="subheading-row"><h3>Questions to send</h3><button class="outline-button" id="copy-questions" type="button" disabled><span aria-hidden="true">▤</span> Copy questions</button></div>
-          <div id="questions" class="question-list"><p class="muted">Questions appear after analysis.</p></div>
+          <div id="questions" class="question-list" aria-live="polite" aria-relevant="additions text"><p class="muted">Questions appear after analysis.</p></div>
         </div>
         <form id="reply-form">
           <label class="label" for="reply-text">Client’s reply</label>
