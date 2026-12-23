@@ -15,7 +15,7 @@ The deterministic local extractor was run once per message. This is an **unlabel
 | Missing | 107 |
 | Total | 140 |
 
-CI run: [GitHub Actions run 245](https://github.com/Mansi-rani/BriefReady/actions/runs/51376636319). The four jobs passed for that run. The exploratory runner printed the full per-message output in the backend job logs.
+CI run: [GitHub Actions push run 246](https://github.com/Mansi-rani/BriefReady/actions/runs/51376691664). The four jobs passed for that run. The exploratory runner printed the full per-message output in the backend job logs.
 
 ## Observed strengths
 
@@ -37,3 +37,8 @@ CI run: [GitHub Actions run 245](https://github.com/Mansi-rani/BriefReady/action
 ## Interpretation
 
 The exploratory run exposed real coverage gaps. Do not report it as "18/20 correct" or claim an accuracy percentage. It has no independent gold labels and includes intentionally context-dependent replies. Add separately reviewed expected labels before calculating precision/recall. Re-run the same corpus after fixes to show changes, and preserve this first-run result as the baseline.
+
+
+## Follow-up fixes in progress
+
+The first run exposed the dental-clinic/content-owner, launch restriction, and Hinglish platform/content patterns listed above. Backend rules and regression tests have since been updated on the working branch. A fresh CI run is pending; do not treat these follow-up fixes as verified until that run passes. Browser-side generated rules must also be kept in sync before deployment.
