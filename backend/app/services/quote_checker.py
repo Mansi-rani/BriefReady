@@ -281,11 +281,10 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
         if field == "core_features":
             for match in re.finditer(RULES[field].pattern, source, re.I):
                 statement = statement_at(source, match.start(), match.end())
-                if NEGATIVE.search(statement) and not any(
-                    normalize(item.value) == normalize(match.group())
-                    and normalize(item.quote) == normalize(statement)
-                    for item in matching
-                ):
+                if NEGATIVE.search(statement):
+                    # Always add a canonical clause-level candidate. Extractors may
+                    # return the same value with a broader quote, which can obscure
+                    # the local negation during semantic auditing.
                     matching.append(Candidate(
                         field=field, value=match.group(), quote=statement[:1000]
                     ))
