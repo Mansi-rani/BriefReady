@@ -305,16 +305,27 @@ def merge_reply(field: str, previous, update):
             if entry.value and entry.supported
             and not value_is_negated(entry.statement, entry.value)
         }
+        # A later explicit exclusion must also retire an earlier tentative mention.
+        # Keep the negative evidence in history, but never show the excluded value
+        # as an unresolved candidate or an active requirement.
+        excluded_values = {
+            comparable(field, entry.value)
+            for entry in new.evidence
+            if entry.value and value_is_negated(entry.statement, entry.value)
+        }
         combined = []
         for entry in evidence:
+            value_key = comparable(field, entry.value)
             resolved_by_reply = (
-                entry.source != "reply"
-                and comparable(field, entry.value) in resolved_values
+                entry.source != "reply" and value_key in resolved_values
+            )
+            excluded_by_reply = (
+                entry.source != "reply" and value_key in excluded_values
             )
             active = bool(
                 entry.supported and not value_is_negated(entry.statement, entry.value)
             )
-            if resolved_by_reply:
+            if resolved_by_reply or excluded_by_reply:
                 active = False
             combined.append(entry.model_copy(update={"active": active}))
         active_values = list(dict.fromkeys(
@@ -324,6 +335,7 @@ def merge_reply(field: str, previous, update):
             entry.value for entry in combined if entry.value and not entry.supported
             and not value_is_negated(entry.statement, entry.value)
             and comparable(field, entry.value) not in resolved_values
+            and comparable(field, entry.value) not in excluded_values
         ))
         if active_values:
             has_unresolved = bool(tentative_values)
