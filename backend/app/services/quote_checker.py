@@ -5,7 +5,7 @@ import re
 from ..schemas import Analysis, BriefField, Candidate, Change, Evidence, ProjectType, Question, Readiness
 from .field_rules import RULES, STYLE_REFERENCE, TEMPLATES, explicit_features, field_matches, project_fields, rule_for
 
-TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering|haven't decided|have not decided|not decided)\b", re.I)
+TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering|haven't decided|have not decided|not decided|may\s+(?:include|use|offer|support|want|need|be included|be added))\b", re.I)
 NEGATIVE = re.compile(r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|don['’]t|doesn['’]t|won['’]t)\b", re.I)
 RESOLUTION = re.compile(r"\b(?:actually|final|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|now|extend(?:ed|s)?|remains|replace(?:d|s)?)\b", re.I)
 LIMIT = re.compile(r"\b(?:only|limited to|exclud(?:e|es|ed|ing)|without)\b", re.I)
@@ -50,13 +50,36 @@ def statement_at(source: str, start: int, end: int) -> str:
 
 
 def value_is_negated(statement: str, value: str) -> bool:
+    """Detect direct and coordinated exclusions such as 'debit and credit cards are not required'."""
     span = quote_span(statement, value)
     if not span:
         return bool(NEGATIVE.search(statement))
     prefix = statement[:span.start()]
     suffix = statement[span.end():]
-    return bool(NEGATIVE.search(prefix) or re.match(
-        r"\s*(?:(?:is|are|will be|should be)\s+)?(?:not|isn['’]t|aren['’]t)\b", suffix, re.I))
+    direct_suffix = re.match(
+        r"\s*(?:(?:is|are|will be|should be|be)\s+)?"
+        r"(?:not|isn['’]t|aren['’]t)\b",
+        suffix,
+        re.I,
+    )
+    coordinated_exclusion = re.search(
+        r"\b(?:\w+\s+){0,4}(?:is|are)\s+not\s+"
+        r"(?:required|needed|necessary|included|wanted|requested|supported)\b",
+        suffix,
+        re.I,
+    )
+    exclusion_after_value = re.search(
+        r"\b(?:not\s+(?:required|needed|necessary|included|wanted)|"
+        r"(?:is|are)\s+not\s+(?:required|needed|necessary|included|wanted))\b",
+        suffix,
+        re.I,
+    )
+    return bool(
+        NEGATIVE.search(prefix)
+        or direct_suffix
+        or coordinated_exclusion
+        or exclusion_after_value
+    )
 
 
 def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool, str]:
@@ -82,8 +105,27 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
         return False, "This is a question, not a confirmed client requirement."
     if RULES[field].context and not re.search(RULES[field].context, statement, re.I):
         return False, "The surrounding statement does not establish this field."
-    if TENTATIVE.search(statement):
-        return False, "The surrounding statement is tentative."
+    value_span = quote_span(statement, candidate.value)
+    if value_span:
+        prefix = statement[:value_span.start()]
+        suffix = statement[value_span.end():]
+        # Tentative wording applies only to the requirement it qualifies.
+        # Do not downgrade a confirmed feature merely because a later item is tentative.
+        prefix_scope = prefix[max(0, len(prefix) - 90):]
+        tentative_before = bool(re.search(
+            r"\\b(?:maybe|perhaps|might|could|possibly|optional|undecided|"
+            r"not sure|considering|haven't decided|have not decided|not decided|"
+            r"may)\\b(?:[\\w -]{0,35})$",
+            prefix_scope,
+            re.I,
+        ))
+        tentative_after = bool(re.match(
+            r"\\s*(?:maybe|perhaps|might|could|possibly|optional|undecided|not sure)\\b",
+            suffix,
+            re.I,
+        ))
+        if tentative_before or tentative_after:
+            return False, "This specific requirement is tentative."
     if field == "launch_date":
         position = quote_span(statement, candidate.value)
         prefix = statement[:position.start()] if position else ""
