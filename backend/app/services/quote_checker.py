@@ -196,12 +196,7 @@ def same_requirement(field: str, first: str, second: str) -> bool:
 
 
 def exclusion_covers(field: str, prior_value: str, exclusion: Evidence) -> bool:
-    """Recognize coordinated exclusions where a shared noun is written only once.
-
-    Example: "debit and credit card payments are not required" excludes both
-    debit cards and credit cards, although the local extractor can only match
-    the contiguous phrase "credit card".
-    """
+    """Recognize coordinated exclusions where a shared noun is written only once."""
     if same_requirement(field, prior_value, exclusion.value):
         return True
     if field != "core_features":
@@ -209,11 +204,11 @@ def exclusion_covers(field: str, prior_value: str, exclusion: Evidence) -> bool:
     statement = normalize(exclusion.statement)
     prior = normalize(prior_value)
     coordinated_card_exclusion = bool(re.search(
-        r"\\bdebit\\s+and\\s+credit\\s+cards?\\s+(?:payments?\\s+)?(?:are|is)\\s+not\\s+"
-        r"(?:required|needed|necessary|included|wanted|requested|supported)\\b",
+        r"\bdebit\s+and\s+credit\s+cards?\s+(?:payments?\s+)?(?:are|is)\s+not\s+"
+        r"(?:required|needed|necessary|included|wanted|requested|supported)\b",
         statement,
     ))
-    return coordinated_card_exclusion and bool(re.search(r"\\bdebit\\s+cards?\\b", prior))
+    return coordinated_card_exclusion and bool(re.search(r"\bdebit\s+cards?\b", prior))
 
 
 def contradictory(field: str, evidence: list[Evidence]) -> bool:
