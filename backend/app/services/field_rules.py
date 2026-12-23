@@ -95,14 +95,14 @@ def field_matches(field: str, text: str):
         if field == "deliverable":
             prefix = text[max(0, match.start() - 100):match.start()]
             request = re.search(
-                r"\\b(?:need|want|build|create|develop|design|deliver|make|require|requested|looking for)\\b(?:[\\w -]{0,70})$",
+                r"\b(?:need|want|build|create|develop|design|deliver|make|require|requested|looking for)\b(?:[\w -]{0,70})$",
                 prefix, re.I,
             )
             # Reject only a local negative request, not an unrelated exclusion
             # elsewhere in the same sentence.
             negative_request = re.search(
-                r"\\b(?:do not|don't|doesn't|does not|not)\\s+(?:[\\w-]+\\s+){0,3}"
-                r"(?:need|want|require|include|build|create)\\b",
+                r"\b(?:do not|don't|doesn't|does not|not)\s+(?:[\w-]+\s+){0,3}"
+                r"(?:need|want|require|include|build|create)\b",
                 prefix, re.I,
             )
             if not request or negative_request:
@@ -110,17 +110,17 @@ def field_matches(field: str, text: str):
         if field == "core_features":
             prefix = text[max(0, match.start() - 100):match.start()]
             reference_context = re.search(
-                r"\\b(?:reference|competitor|existing|previous)\\b", prefix, re.I
+                r"\b(?:reference|competitor|existing|previous)\b", prefix, re.I
             )
             request_after_reference = (
                 re.search(
-                    r"\\b(?:need|want|build|create|develop|design|include|add|require|requested|looking for)\\b",
+                    r"\b(?:need|want|build|create|develop|design|include|add|require|requested|looking for)\b",
                     prefix[reference_context.end():], re.I,
                 ) if reference_context else None
             )
             negative_request = re.search(
-                r"\\b(?:do not|don't|doesn't|does not|not)\\s+(?:[\\w-]+\\s+){0,3}"
-                r"(?:need|want|require|include|build|create)\\b",
+                r"\b(?:do not|don't|doesn't|does not|not)\s+(?:[\w-]+\s+){0,3}"
+                r"(?:need|want|require|include|build|create)\b",
                 prefix, re.I,
             )
             if reference_context and not request_after_reference:
