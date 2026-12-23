@@ -251,7 +251,15 @@ def exclusion_covers(field: str, prior_value: str, exclusion: Evidence) -> bool:
 
 
 def contradictory(field: str, evidence: list[Evidence]) -> bool:
-    values = {comparable(field, item.value) for item in evidence if item.value}
+    # A rejected platform is scope evidence, not a competing requested platform.
+    # For platform conflicts, compare only supported, non-negated selections.
+    values = {
+        comparable(field, item.value) for item in evidence
+        if item.value and (
+            field != "platform"
+            or (item.supported and not value_is_negated(item.statement, item.value))
+        )
+    }
     if field == "deliverable":
         # Multiple deliverables are valid when the client describes them as a bundle
         # (for example, a mobile app plus a separate web admin dashboard). Keep
