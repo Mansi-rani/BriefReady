@@ -80,7 +80,7 @@ def value_is_negated(statement: str, value: str) -> bool:
     # Only treat a negation as applying before the value when it is locally adjacent.
     negative_before_value = re.search(
         r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|"
-        r"don['’]t|doesn['’]t|won['’]t)\b(?:[\w'-]+\s+|[$£€₹]\s*){0,4}$",
+        r"don['’]t|doesn['’]t|won['’]t)\b(?:[\w'-]+\s+|[$£€₹]\s*){0,4}\s*$",
         prefix,
         re.I,
     ) or re.search(
