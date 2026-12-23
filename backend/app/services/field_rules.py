@@ -107,14 +107,20 @@ def field_matches(field: str, text: str):
         # Reference examples describe another product, not this project's requested
         # features. Only keep them when the client explicitly asks to reproduce them.
         if field == "core_features":
-            left = max(text.rfind(mark, 0, match.start()) for mark in ".!?;\\n")
-            right_candidates = [text.find(mark, match.end()) for mark in ".!?;\\n"]
-            right_candidates = [pos for pos in right_candidates if pos >= 0]
-            clause = text[left + 1:min(right_candidates) if right_candidates else len(text)]
-            if re.search(r"\\b(?:reference|competitor|existing|previous)\\b", clause, re.I) and not re.search(
-                r"\\b(?:need|want|build|create|develop|design|include|add|require|requested)\\b",
-                clause, re.I,
-            ):
+            prefix = text[max(0, match.start() - 100):match.start()]
+            explicit_request = re.search(
+                r"\\b(?:need|want|build|create|develop|design|include|add|require|requested|looking for)\\b",
+                prefix, re.I,
+            )
+            excluded_context = re.search(
+                r"\\b(?:not|no|without|don['’]t|doesn['’]t|won['’]t)\\b",
+                prefix, re.I,
+            )
+            reference_context = re.search(
+                r"\\b(?:reference|competitor|existing|previous)\\b",
+                prefix, re.I,
+            )
+            if reference_context and (not explicit_request or excluded_context):
                 continue
         if field == "deliverable" and match.group().casefold() in {"app", "application"} and text.strip().casefold() != match.group().casefold():
             if not re.search(r"\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$", text[:match.start()], re.I):
