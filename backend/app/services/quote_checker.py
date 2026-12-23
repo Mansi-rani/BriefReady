@@ -339,6 +339,26 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 values.append(candidate.value)
             if not valid:
                 issues.append(reason)
+        # Independently preserve explicit negative feature decisions. This is a
+        # scope decision requiring review, not an absent feature. Apply it after
+        # candidate auditing so an extractor's candidate shape cannot hide it.
+        if field == "core_features":
+            for match in re.finditer(RULES[field].pattern, source, re.I):
+                start, end = match.span()
+                statement = statement_at(source, start, end)
+                if not NEGATIVE.search(statement):
+                    continue
+                value = match.group()
+                if not any(normalize(item.value) == normalize(value)
+                           and value_is_negated(item.statement, item.value) for item in evidence):
+                    evidence.append(Evidence(
+                        quote=statement, source=origin, reply_index=reply_index,
+                        statement=statement, value=value, supported=False,
+                    ))
+                if value not in values:
+                    values.append(value)
+                if "The source explicitly excludes this feature; confirm whether it is out of scope." not in issues:
+                    issues.append("The source explicitly excludes this feature; confirm whether it is out of scope.")
         conflict = contradictory(field, evidence)
         # A tentative or explicitly excluded feature must not downgrade separate,
         # directly requested features in the same brief. Keep its evidence for
