@@ -34,7 +34,7 @@ The service is stateless and has no database. The browser stores no client text 
 
 ## Validation
 
-The repository includes 20 labelled web scenarios. At commit `0540e75d`, GitHub Actions passed 66 backend tests on both Python 3.12 and Python 3.13, the browser extractor regression test, and the mobile browser end-to-end smoke test. On both Python versions, the benchmark reported:
+At functional-code commit `0540e75d`, GitHub Actions passed 66 backend tests on both Python 3.12 and Python 3.13, the browser extractor regression test, and the mobile browser end-to-end smoke test. On both Python versions, the 20-case local benchmark reported:
 
 | Metric | Result |
 | --- | ---: |
@@ -43,21 +43,21 @@ The repository includes 20 labelled web scenarios. At commit `0540e75d`, GitHub 
 | Conflict recall | 10/10 |
 | Benchmark label disagreements | 0 |
 
-The same run reported zero false-positive conflicts. Mean local processing time was 0.94 ms on Python 3.12 and 1.43 ms on Python 3.13. The local extractor is evaluated by `python -m tests.benchmark` from `backend`. The expanded regression suite covers replies, evidence checks, optional fields, conflicts, and malformed provider output. See [validation notes](user_testing_results.md) for definitions and limitations.
+The same run reported zero false-positive conflicts. Mean local processing time was 0.94 ms on Python 3.12 and 1.43 ms on Python 3.13. These results cover a small curated dataset and the deterministic local extraction path; they are not production-wide accuracy claims and exclude HTTP, rendering, and live Claude calls. See [validation notes](user_testing_results.md) for definitions and limitations.
 
-These measurements cover a small curated dataset and exclude HTTP, rendering, and Claude calls. The original report’s 4.2-second end-to-end latency and five-person usability study are supplied figures. The underlying session records were unavailable for independent verification. [Validation notes](user_testing_results.md) distinguish those figures from the local benchmark.
+The latest documented code and report commit is validated by the CI status linked from the repository. Re-run the workflow after any further code changes; earlier passing results do not validate later changes.
 
 ## Usability testing status
 
-A repeatable [usability test protocol](usability_test_protocol.md) is included for 3–5 first-time users. It provides a fictional client scenario, seven task-based observations, consent guidance, and a per-session record. **These sessions have not yet been conducted for this build.** The protocol is a plan, not evidence of completed participant testing. The original report's five-person study remains unverified because its underlying session records were unavailable.
+A repeatable [usability test protocol](usability_test_protocol.md) is included for 3–5 first-time users. It provides a fictional client scenario, task-based observations, consent guidance, and a per-session record. **These sessions have not yet been conducted for this build.** The protocol is a plan, not evidence of completed participant testing. No participant count, time-saving figure, or usability outcome is claimed.
 
 ## Demonstration and deployment
 
-The [illustrated walkthrough](briefready_walkthrough.mp4) shows the core workflow using local analysis results. The complete workspace is deployed at [BriefReady on Vercel](https://briefready-puce-one.vercel.app). Public page, health, and analysis requests were verified. The repository also includes a Render service definition and a Vercel rewrite example. A live screen recording remains to be supplied by the project team. The Claude adapter was tested with a simulated response. A live provider call requires credentials and separate verification.
+The [illustrated walkthrough](briefready_walkthrough.mp4) shows the core workflow using local analysis results. The workspace code includes an optional **Save on this device** control. The complete workspace is deployed at [BriefReady on Vercel](https://briefready-puce-one.vercel.app); the currently deployed version must be checked separately against the latest branch before submission. A live screen recording remains to be supplied by the project team. The Claude adapter was tested with a simulated response. A live provider call requires credentials and separate verification.
 
 ## Team responsibilities
 
-The supplied report assigns AI and backend work to C M Mansi Rani and frontend and UI/UX work to S Sruthi. It describes shared responsibility for discovery, dataset annotation, integration testing, and documentation. These attributions come from the supplied report.
+The supplied Round 1 submission assigns AI and backend work to C M Mansi Rani and frontend and UI/UX work to S Sruthi. It describes shared responsibility for discovery, dataset annotation, integration testing, and documentation.
 
 ## Reproduction
 
