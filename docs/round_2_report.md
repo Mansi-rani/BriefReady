@@ -34,7 +34,7 @@ The service is stateless and has no database. The browser stores no client text 
 
 ## Validation
 
-At commit `e1609c6859c462e1e57a847a94cadce00d8dd68e`, GitHub Actions passed 75 backend tests on both Python 3.12 and Python 3.13, the browser extractor regression test, and the mobile browser end-to-end smoke test. The retained labelled benchmark also ran in CI. A separate 20-message exploratory corpus was executed in the same run; its output was 21 confirmed, 15 unclear, and 104 missing field classifications (140 total). These are status counts, not accuracy or correct-message counts. The exploratory run is unlabelled and must not be presented as a score. The older labelled benchmark results below belong to commit `0540e75d`, not this latest exploratory run:
+At code commit `9296e0dd36e43416834b2b7cb82a9fcdc5a22f66`, GitHub Actions passed 75 backend tests on both Python 3.12 and Python 3.13, the browser extractor regression test, the mobile browser end-to-end smoke test, and the frontend accessibility contract test. The retained labelled benchmark also ran in CI. A separate 20-message exploratory corpus was executed in the same run; its output was 21 confirmed, 15 unclear, and 104 missing field classifications (140 total). These are status counts, not accuracy or correct-message counts. The exploratory run is unlabelled and must not be presented as a score. The older labelled benchmark results below belong to commit `0540e75d`, not this latest exploratory run:
 
 | Metric | Result |
 | --- | ---: |
@@ -45,7 +45,11 @@ At commit `e1609c6859c462e1e57a847a94cadce00d8dd68e`, GitHub Actions passed 75 b
 
 The same run reported zero false-positive conflicts. Mean local processing time was 0.94 ms on Python 3.12 and 1.43 ms on Python 3.13. These results cover a small curated dataset and the deterministic local extraction path; they are not production-wide accuracy claims and exclude HTTP, rendering, and live Claude calls. See [validation notes](user_testing_results.md) for definitions and limitations.
 
-The latest working-branch commit is `e1609c6859c462e1e57a847a94cadce00d8dd68e`. Its GitHub Actions run completed successfully: all four jobs passed (75 backend tests on Python 3.12, 75 on Python 3.13, browser extractor regression, and mobile browser end-to-end smoke test). The 20-message exploratory runner also executed in both backend jobs. See [the exact successful workflow run](https://github.com/Mansi-rani/BriefReady/actions/runs/51384099323). This verifies the tested branch commit only; the branch remains an open draft pull request and is not merged into `main`. The live deployment must be checked separately.
+The latest validated code commit is `9296e0dd36e43416834b2b7cb82a9fcdc5a22f66`. Its GitHub Actions run completed successfully: all four jobs passed (75 backend tests on Python 3.12, 75 on Python 3.13, browser extractor regression plus accessibility contract checks, and mobile browser end-to-end smoke test). The 20-message exploratory runner also executed in both backend jobs. See [the exact successful workflow run](https://github.com/Mansi-rani/BriefReady/actions/runs/51385780530). This verifies the tested branch commit only; the branch remains an open draft pull request and is not merged into `main`. The live deployment must be checked separately.
+
+## Frontend and accessibility improvements
+
+The workspace now includes a keyboard skip link to the first workflow step, a visible focus outline when a workflow panel receives keyboard focus, and polite screen-reader announcements for the client-message character count, analysis progress label, and generated clarification questions. The new source-level accessibility contract test is part of CI (`frontend/test-accessibility.cjs`). The existing responsive layouts remain in place. These checks validate markup and CSS contracts; they do not replace a manual screen-reader or keyboard-only usability session.
 
 ## Usability testing status
 
@@ -57,7 +61,7 @@ The [illustrated walkthrough](briefready_walkthrough.mp4) shows the core workflo
 
 ## Team responsibilities
 
-The supplied Round 1 submission assigns AI and backend work to C M Mansi Rani and frontend and UI/UX work to S Sruthi. It describes shared responsibility for discovery, dataset annotation, integration testing, and documentation.
+The supplied Round 1 submission assigns AI and backend work to C M Mansi Rani and frontend and UI/UX work to S Sruthi. It describes shared responsibility for discovery, dataset annotation, integration testing, and documentation. The accessibility-focused frontend changes listed above are included in the shared working branch with coding assistance. The GitHub commits are recorded under the repository owner's account and are not presented as commits authored by Sruthi; she should review, test, and be prepared to explain the frontend behavior.
 
 ## Reproduction
 
