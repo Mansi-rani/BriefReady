@@ -607,6 +607,32 @@ def test_mobile_grocery_request_and_reply_handles_tentative_payments_and_exclusi
     assert status == "unclear"
 
 
+def test_portfolio_page_count_survives_a_later_design_reply():
+    original = "I need a portfolio website with a contact form and gallery."
+    first_reply = "It should have five pages: Home, About, Portfolio, Services, and Contact."
+    second_reply = "The website should have a clean, minimalist design with a white background and blue accents."
+
+    first = analyse(original, first_reply)
+    assert find(first, "deliverable")[0] == "confirmed"
+    assert find(first, "page_count")[0] == "confirmed"
+    assert find(first, "page_count")[1].value == "five pages"
+
+    second = analyse(original, second_reply, prior=(first_reply,))
+    status, deliverable = find(second, "deliverable")
+    assert status == "confirmed"
+    assert "portfolio website" in deliverable.value.casefold()
+    assert any(item.source == "client" for item in deliverable.evidence)
+
+    status, page_count = find(second, "page_count")
+    assert status == "confirmed"
+    assert page_count.value == "five pages"
+    assert any(item.source == "reply" and item.reply_index == 0 for item in page_count.evidence)
+
+    status, design = find(second, "design_style")
+    assert status == "unclear"
+    assert "clean" in design.value.casefold() or "minimalist" in design.value.casefold()
+
+
 def test_month_and_year_is_extracted_as_launch_date():
     result = analyse("We are planning to launch in June 2027.")
     status, launch = find(result, "launch_date")
