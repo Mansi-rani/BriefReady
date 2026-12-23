@@ -345,7 +345,8 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 r"used to|already have|currently have|existing|previous|old|last year|last month)\b",
                 entry.statement, re.I,
             ))
-            if value_span and candidate.value not in values and not future_addition and not reference_context:
+            excluded_platform = field == "platform" and value_is_negated(statement, candidate.value)
+            if value_span and candidate.value not in values and not future_addition and not reference_context and not excluded_platform:
                 if field == "deliverable":
                     candidate_words = set(normalize(candidate.value).split())
                     # Keep the most informative wording when an extractor also returns
@@ -356,7 +357,10 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                               if not set(normalize(value).split()) < candidate_words]
                 values.append(candidate.value)
             if not valid:
-                issues.append(reason)
+                # A separately excluded platform (for example, "iOS bilkul nahi")
+                # must not downgrade another explicitly requested platform.
+                if not (field == "platform" and value_is_negated(entry.statement, entry.value)):
+                    issues.append(reason)
         # Independently preserve explicit negative feature decisions. This is a
         # scope decision requiring review, not an absent feature. Apply it after
         # candidate auditing so an extractor's candidate shape cannot hide it.
