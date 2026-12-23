@@ -20,7 +20,7 @@ RULES = {
     "deliverable": FieldRule("Deliverable", "What exactly should we deliver?", 1,
         r"\b(?:(?:modern|responsive|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\s+){0,3}(?:website|web site|web app(?:lication)?|web portal|landing page|online store|admin dashboard|mobile app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit)\b"),
     "core_features": FieldRule("Core features", "Which features or assets are required for the first release?", 1,
-        r"\b(?:online ordering|online payments?|payment processing|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|add items? to (?:their|the) cart|add (?:products?|items?) to (?:their|the) cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|search(?: for)? (?:products?|items?)|inventory management|manage inventory|customer accounts?|file uploads?|browse products?|product browsing|add (?:items? )?to (?:the )?cart|place orders?|order placement|track deliveries|delivery tracking|order status notifications?|order confirmation notifications?|update order status|manage delivery information|delivery information management|notifications?|product management|order management|manage products|manage orders|inventory|upi|cash on delivery|card payments?|debit cards?|credit cards?)\b"),
+        r"\b(?:online ordering|online payments?|payment processing|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|product search|add items? to (?:their|the) cart|add (?:products?|items?) to (?:their|the) cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|search(?: for)? (?:products?|items?)|inventory management|manage inventory|customer accounts?|file uploads?|browse products?|product browsing|add (?:items? )?to (?:the )?cart|place orders?|order placement|track deliveries|delivery tracking|order status notifications?|order confirmation notifications?|update order status|manage delivery information|delivery information management|notifications?|product management|order management|manage products|manage orders|inventory|upi|cash on delivery|card payments?|debit cards?|credit cards?)\b"),
     "design_style": FieldRule("Design style", "Can you share brand guidelines or a design reference?", 3,
         r"\b(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|(?:brand|design) guidelines|https?://[^\s,;]+)\b"),
     "launch_date": FieldRule("Launch date", "What launch date or deadline should we plan for?", 1,
@@ -92,6 +92,29 @@ def explicit_features(text: str):
 def field_matches(field: str, text: str):
     rule = RULES[field]
     for match in re.finditer(rule.pattern, text, re.I):
+        # A deliverable mentioned as context (for example, "accounts for our website")
+        # is not a new request. Require a nearby action that asks us to build it.
+        if field == "deliverable":
+            prefix = text[max(0, match.start() - 100):match.start()]
+            request = re.search(
+                r"\\b(?:need|want|build|create|develop|design|deliver|make|require|"
+                r"requested|looking for)\\b(?:[\\w -]{0,70})$",
+                prefix, re.I,
+            )
+            if not request:
+                continue
+        # Reference examples describe another product, not this project's requested
+        # features. Only keep them when the client explicitly asks to reproduce them.
+        if field == "core_features":
+            left = max(text.rfind(mark, 0, match.start()) for mark in ".!?;\\n")
+            right_candidates = [text.find(mark, match.end()) for mark in ".!?;\\n"]
+            right_candidates = [pos for pos in right_candidates if pos >= 0]
+            clause = text[left + 1:min(right_candidates) if right_candidates else len(text)]
+            if re.search(r"\\b(?:reference|competitor|existing|previous)\\b", clause, re.I) and not re.search(
+                r"\\b(?:need|want|build|create|develop|design|include|add|require|requested)\\b",
+                clause, re.I,
+            ):
+                continue
         if field == "deliverable" and match.group().casefold() in {"app", "application"} and text.strip().casefold() != match.group().casefold():
             if not re.search(r"\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$", text[:match.start()], re.I):
                 continue
