@@ -174,6 +174,27 @@ def comparable(field: str, value: str) -> str:
     return value
 
 
+
+def same_requirement(field: str, first: str, second: str) -> bool:
+    """Match equivalent feature wording without collapsing unrelated one-word items."""
+    first_value = comparable(field, first)
+    second_value = comparable(field, second)
+    if first_value == second_value:
+        return True
+
+    def tokens(value: str) -> set[str]:
+        result = set(value.split())
+        return {word[:-1] if len(word) > 3 and word.endswith("s") else word
+                for word in result}
+
+    first_tokens = tokens(first_value)
+    second_tokens = tokens(second_value)
+    shared = first_tokens & second_tokens
+    return len(shared) >= 2 and (
+        first_tokens <= second_tokens or second_tokens <= first_tokens
+    )
+
+
 def contradictory(field: str, evidence: list[Evidence]) -> bool:
     values = {comparable(field, item.value) for item in evidence if item.value}
     if field == "deliverable":
@@ -317,10 +338,14 @@ def merge_reply(field: str, previous, update):
         for entry in evidence:
             value_key = comparable(field, entry.value)
             resolved_by_reply = (
-                entry.source != "reply" and value_key in resolved_values
+                entry.source != "reply"
+                and any(same_requirement(field, entry.value, value)
+                        for value in resolved_values)
             )
             excluded_by_reply = (
-                entry.source != "reply" and value_key in excluded_values
+                entry.source != "reply"
+                and any(same_requirement(field, entry.value, value)
+                        for value in excluded_values)
             )
             active = bool(
                 entry.supported and not value_is_negated(entry.statement, entry.value)
@@ -334,8 +359,10 @@ def merge_reply(field: str, previous, update):
         tentative_values = list(dict.fromkeys(
             entry.value for entry in combined if entry.value and not entry.supported
             and not value_is_negated(entry.statement, entry.value)
-            and comparable(field, entry.value) not in resolved_values
-            and comparable(field, entry.value) not in excluded_values
+            and not any(same_requirement(field, entry.value, value)
+                        for value in resolved_values)
+            and not any(same_requirement(field, entry.value, value)
+                        for value in excluded_values)
         ))
         if active_values:
             has_unresolved = bool(tentative_values)
