@@ -79,8 +79,8 @@ def value_is_negated(statement: str, value: str) -> bool:
     # later independent mention (for example, "don't need accounts for our website").
     # Only treat a negation as applying before the value when it is locally adjacent.
     negative_before_value = re.search(
-        r"\\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|"
-        r"don['’]t|doesn['’]t|won['’]t)\\b(?:[\\w'-]+\\s+){0,3}$",
+        r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|"
+        r"don['’]t|doesn['’]t|won['’]t)\b(?:[\w'-]+\s+){0,3}$",
         prefix,
         re.I,
     )
@@ -134,7 +134,7 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
             suffix,
             re.I,
         ))
-        undecided_statement = bool(re.search(
+        undecided_statement = field == "launch_date" and bool(re.search(
             r"\b(?:not decided|haven't decided|have not decided)\b", statement, re.I
         ))
         if tentative_before or tentative_after or undecided_statement:
