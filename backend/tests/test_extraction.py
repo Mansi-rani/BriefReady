@@ -173,7 +173,7 @@ def test_launch_restriction_is_not_misreported_as_launch_date():
 
 
 def test_hindi_negation_excludes_ios_but_keeps_android():
-    analysis = analyse("Need an Android app, iOS bilkul nahi.")
+    analysis = analyse("Need an Android app, iOS bilkul nahi.", project="mobile")
     platform = next(item for item in analysis.confirmed if item.field == "platform")
     assert "Android" in platform.value
     assert "iOS" not in platform.value
