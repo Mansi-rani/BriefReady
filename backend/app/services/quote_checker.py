@@ -80,7 +80,12 @@ def value_is_negated(statement: str, value: str) -> bool:
     # Only treat a negation as applying before the value when it is locally adjacent.
     negative_before_value = re.search(
         r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|"
-        r"don['’]t|doesn['’]t|won['’]t)\b(?:[\w'-]+\s+){0,3}$",
+        r"don['’]t|doesn['’]t|won['’]t)\b(?:[\w'-]+\s+){0,4}$",
+        prefix,
+        re.I,
+    ) or re.search(
+        r"\b(?:do|does|did|will|would|should)\s+not\s+"
+        r"(?:need|want|require|include|use|support)\s+(?:a\s+|an\s+|the\s+)?$",
         prefix,
         re.I,
     )
@@ -299,7 +304,13 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                              statement=statement_at(source, start, end), value=candidate.value, supported=valid)
             if entry not in evidence:
                 evidence.append(entry)
-            if value_span and candidate.value not in values:
+            excluded = value_is_negated(entry.statement, entry.value)
+            future_addition = bool(
+                field == "core_features"
+                and TENTATIVE.search(entry.statement)
+                and re.search(r"\b(?:later|in the future|future release|phase two|phase 2)\b", entry.statement, re.I)
+            )
+            if value_span and candidate.value not in values and not excluded and not future_addition:
                 if field == "deliverable":
                     candidate_words = set(normalize(candidate.value).split())
                     # Keep the most informative wording when an extractor also returns
@@ -316,17 +327,20 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
         # directly requested features in the same brief. Keep its evidence for
         # conflict detection, but only let unsupported feature candidates affect
         # status when no independently supported feature exists.
-        if field == "core_features" and any(entry.supported for entry in evidence):
-            issues = [
-                issue for issue in issues
-                if not any(
-                    not entry.supported
-                    and (value_is_negated(entry.statement, entry.value)
-                         or not FEATURE_REQUEST_WORDS.search(entry.statement)
-                         or TENTATIVE.search(entry.statement))
-                    for entry in evidence
+        if field == "core_features":
+            # Exclusions and explicitly deferred future additions are retained as
+            # evidence, but are not unresolved requirements in the current brief.
+            unresolved_evidence = [
+                entry for entry in evidence
+                if not entry.supported
+                and not value_is_negated(entry.statement, entry.value)
+                and not re.search(
+                    r"\b(?:later|in the future|future release|phase two|phase 2)\b",
+                    entry.statement, re.I,
                 )
             ]
+            if any(entry.supported for entry in evidence):
+                issues = [issue for issue in issues if unresolved_evidence]
         if conflict:
             reason = "The source contains conflicting statements. Ask the client which applies."
         elif issues:
