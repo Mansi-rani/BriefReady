@@ -45,7 +45,7 @@ At functional-code commit `0540e75d`, GitHub Actions passed 66 backend tests on 
 
 The same run reported zero false-positive conflicts. Mean local processing time was 0.94 ms on Python 3.12 and 1.43 ms on Python 3.13. These results cover a small curated dataset and the deterministic local extraction path; they are not production-wide accuracy claims and exclude HTTP, rendering, and live Claude calls. See [validation notes](user_testing_results.md) for definitions and limitations.
 
-The latest documented code and report commit is validated by the CI status linked from the repository. Re-run the workflow after any further code changes; earlier passing results do not validate later changes.
+The current branch head at the time of this report update is `57b5aec3bc02195e5bf646c599e19d954ff2f420`. Its GitHub Actions push workflow completed successfully: all four jobs passed (backend tests on Python 3.12 and 3.13, browser extractor regression, and mobile browser end-to-end smoke test). See [the exact workflow run](https://github.com/Mansi-rani/BriefReady/actions/runs/51375494798). This confirms the tested branch commit only; it does not mean the changes are merged into `main` or deployed. Re-run CI after any further code changes.
 
 ## Usability testing status
 
