@@ -56,7 +56,7 @@ From `backend` with the virtual environment’s Python, run
 
 The retained standalone browser extractor has a separate regression test, `node frontend/test-local-extractor.cjs`. Browser workspace persistence is checked with `node frontend/test-workspace-store.cjs`. The workspace uses the API and a fixed cached example. Regenerate the example after changing extraction rules with `python -m deploy.generate_cached_example` from the repository root.
 
-The benchmark evaluates 20 labelled web requests using the local extractor. It reports case-level false confirmations, missing-field recall, conflict recall, and local processing time. See [validation notes](docs/user_testing_results.md) for definitions and limitations.
+The benchmark evaluates 20 labelled web requests using the local extractor. In the latest fully verified CI run (commit `0540e75d`), both Python 3.12 and 3.13 reported 0/20 false-confirmed cases, 58/58 missing-field recall, 10/10 conflict recall, zero false-positive conflicts, and no label differences; 66 backend tests passed on each version. Browser extractor regression and mobile end-to-end checks also passed. These are curated regression results, not a claim of production-wide accuracy. See [validation notes](docs/user_testing_results.md) for measured timings, definitions, and limitations.
 
 ## Demonstration and report
 
