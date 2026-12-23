@@ -25,7 +25,7 @@ The default **local** extractor is deterministic and works without credentials. 
 
 ## Optional Claude extraction
 
-Copy `backend/.env.example` to `backend/.env` and set `EXTRACTION_MODE=claude`, `ANTHROPIC_API_KEY`, and `CLAUDE_MODEL` to an available model ID. Restart the server after changing the configuration. Claude mode sends client messages and replies to Anthropic and can incur API charges. Review your data-handling requirements before enabling it.
+Copy `backend/.env.example` to `backend/.env` and set `EXTRACTION_MODE=claude`, `ANTHROPIC_API_KEY`, and `CLAUDE_MODEL` to an available model ID. Set `CLAUDE_MAX_TOKENS=1024` and `CLAUDE_MAX_REQUESTS=25` for the conservative defaults, then restart the server. Claude mode sends client messages and replies to Anthropic and can incur API charges. The request counter is process-local and resets when the backend process restarts; it is not a global or daily billing ceiling and can be bypassed by multiple server instances. Configure a provider-side spend limit and platform-level rate limiting before exposing Claude mode publicly. Never commit the API key or paste it into chat; store it as a private environment secret in the deployment platform. Review your data-handling requirements before enabling it.
 
 Set a model ID available to your Anthropic account. The cached example and local mode make no provider calls.
 
