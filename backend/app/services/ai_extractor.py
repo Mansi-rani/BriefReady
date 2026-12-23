@@ -73,7 +73,7 @@ class ClaudeExtractor:
     def extract(self, source: str, project_type: ProjectType) -> list[Candidate]:
         global _CLAUDE_REQUESTS_USED
         with _CLAUDE_REQUEST_LOCK:
-            if _CLAUDE_REQUESTS_USED >= self.max_requests:
+            if _CLAUDE_REQUESTS_USED >= getattr(self, "max_requests", 25):
                 raise ExtractionError("Claude request cap reached for this server process. Use local mode or restart only after checking provider spend.", 429)
             _CLAUDE_REQUESTS_USED += 1
         from .field_rules import project_fields
