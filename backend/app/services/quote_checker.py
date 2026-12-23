@@ -5,13 +5,13 @@ import re
 from ..schemas import Analysis, BriefField, Candidate, Change, Evidence, ProjectType, Question, Readiness
 from .field_rules import RULES, STYLE_REFERENCE, TEMPLATES, explicit_features, field_matches, project_fields, rule_for
 
-TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering)\b", re.I)
+TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering|haven't decided|have not decided|not decided)\b", re.I)
 NEGATIVE = re.compile(r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|don['’]t|doesn['’]t|won['’]t)\b", re.I)
-RESOLUTION = re.compile(r"\b(?:actually|final|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)\b", re.I)
+RESOLUTION = re.compile(r"\b(?:actually|final|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|now|extend(?:ed|s)?|remains|replace(?:d|s)?)\b", re.I)
 LIMIT = re.compile(r"\b(?:only|limited to|exclud(?:e|es|ed|ing)|without)\b", re.I)
 SEPARATOR = re.compile(r"[.!?](?=\s|$)|[;\n]|\s+but\s+", re.I)
 REQUEST_WORDS = re.compile(r"\b(?:need|needs|needed|want|wants|build|create|design|develop|deliver|make|request|"
-                           r"require|required|include|includes|including|add|scope|feature|features|"
+                           r"require|required|include|includes|including|add|manage|work|scope|feature|features|"
                            r"support|supports|should|must|would like|looking for)\b", re.I)
 
 
@@ -89,7 +89,7 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
         prefix = statement[:position.start()] if position else ""
         suffix = statement[position.end():] if position else ""
         date_link = re.search(
-            r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release)"
+            r"\b(?:launch(?:ed)?|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release)"
             r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|of|will|should|later|than))*\s*$",
             prefix, re.I)
         alternative = re.search(r"\bor\s*$", prefix, re.I)
@@ -131,8 +131,16 @@ def comparable(field: str, value: str) -> str:
 def contradictory(field: str, evidence: list[Evidence]) -> bool:
     values = {comparable(field, item.value) for item in evidence if item.value}
     if field == "deliverable":
-        # A specific phrase and its generic noun ("modern bakery website" / "website")
-        # describe the same deliverable, not competing client decisions.
+        # Multiple deliverables are valid when the client describes them as a bundle
+        # (for example, a mobile app plus a separate web admin dashboard). Keep
+        # explicit alternatives unresolved; "or" is a choice, not an additive scope.
+        statements = " ".join(item.statement for item in evidence).casefold()
+        additive_bundle = bool(re.search(
+            r"\b(?:separate|also|alongside|as well as|in addition to)\b", statements
+        ))
+        explicit_choice = bool(re.search(r"\bor\b", statements))
+        if additive_bundle and not explicit_choice:
+            return False
         tokens = [set(value.split()) for value in values]
         return any(not (first <= second or second <= first)
                    for index, first in enumerate(tokens) for second in tokens[index + 1:])
@@ -241,6 +249,34 @@ def merge_reply(field: str, previous, update):
     same = comparable(field, old.value) == comparable(field, new.value)
     explicit = any(RESOLUTION.search(e.statement) for e in new.evidence)
     additive = field in {"core_features", "content_owner", "scope", "usage"}
+    if additive:
+        # These fields contain multiple independent requirements/responsibilities.
+        # A reply about one item must not deactivate unrelated evidence from earlier
+        # client messages or replace the entire field with only the latest additions.
+        combined = []
+        for entry in evidence:
+            active = bool(entry.supported and not value_is_negated(entry.statement, entry.value))
+            combined.append(entry.model_copy(update={"active": active}))
+        active_values = list(dict.fromkeys(
+            entry.value for entry in combined if entry.active and entry.value
+        ))
+        tentative_values = list(dict.fromkeys(
+            entry.value for entry in combined if entry.value and not entry.supported
+        ))
+        if active_values:
+            item = (new if status == "confirmed" and not old.conflict else old).model_copy(update={
+                "value": "; ".join(active_values),
+                "evidence": combined,
+                "conflict": False,
+                "verification": "supported",
+                "reason": "Confirmed requirements are retained across client replies.",
+                "question": "",
+            })
+            return "confirmed", item
+        return "unclear", new.model_copy(update={
+            "value": "; ".join(tentative_values) or new.value,
+            "evidence": combined,
+        })
     # "X instead of Y" is an explicit replacement, not two competing deliverables.
     replaces_prior = False
     if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
@@ -258,15 +294,22 @@ def merge_reply(field: str, previous, update):
             "evidence": merge_evidence(earlier, new.evidence), "conflict": False,
             "verification": "supported", "reason": "", "question": "",
         })
+    reverses_negation = any(
+        comparable(field, prior.value) == comparable(field, current.value)
+        and value_is_negated(prior.statement, prior.value)
+        and not value_is_negated(current.statement, current.value)
+        for prior in old.evidence for current in new.evidence
+        if prior.active and prior.value and current.value
+    )
     resolves = status == "confirmed" and (
         (not additive and (explicit or old.conflict or old_status == "unclear"))
-        or (additive and old.conflict and explicit and bool(old_values & new_values))
+        or (additive and bool(old_values & new_values) and (reverses_negation or (old.conflict and explicit)))
     )
     if resolves:
         earlier = [entry.model_copy(update={"active": False}) for entry in old.evidence]
         return status, new.model_copy(update={"evidence": merge_evidence(earlier, new.evidence)})
     if additive:
-        conflict = old.conflict or new.conflict or contradictory(field, [entry for entry in evidence if entry.active])
+        conflict = old.conflict or new.conflict or (contradictory(field, [entry for entry in evidence if entry.active]) and not reverses_negation)
         if not conflict and old_status == "confirmed" and status == "confirmed":
             values = list(dict.fromkeys((old.value + "; " + new.value).split("; ")))
             return "confirmed", old.model_copy(update={"value": "; ".join(values), "evidence": evidence})
@@ -275,6 +318,13 @@ def merge_reply(field: str, previous, update):
         active_evidence = [entry for entry in evidence if entry.active]
         conflict = old.conflict or new.conflict or contradictory(field, active_evidence)
         if not conflict and old_status == "confirmed" and status == "confirmed":
+            statements = " ".join(entry.statement for entry in active_evidence).casefold()
+            additive_bundle = bool(re.search(
+                r"\b(?:separate|also|alongside|as well as|in addition to)\b", statements
+            ))
+            if additive_bundle:
+                values = list(dict.fromkeys((old.value + "; " + new.value).split("; ")))
+                return "confirmed", old.model_copy(update={"value": "; ".join(values), "evidence": evidence})
             specific = old if len(normalize(old.value).split()) >= len(normalize(new.value).split()) else new
             return "confirmed", specific.model_copy(update={"evidence": evidence})
     else:

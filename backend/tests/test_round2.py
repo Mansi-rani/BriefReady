@@ -413,3 +413,80 @@ def test_claude_extract_many_keeps_evidence_attached_to_each_source():
     assert not any(item.field == "launch_date" for item in results[0])
     assert any(item.field == "launch_date" and item.quote == "Launch in two weeks." for item in results[1])
     assert not any(item.field == "budget" for item in results[1])
+
+
+def test_grocery_multi_reply_preserves_requirements_and_additive_deliverables():
+    original = (
+        "We want to develop a mobile application for our online grocery business. "
+        "Customers should be able to browse products, add items to their cart, place orders, "
+        "and track deliveries. We want payment options, but we haven't decided whether to "
+        "support UPI, cards, or cash on delivery. The app should work on Android and iOS. "
+        "Our estimated budget is ₹2 lakh. We want to launch as soon as possible. "
+        "We will provide product photos, but we are not sure who will write the product descriptions. "
+        "We also want an admin dashboard to manage orders and inventory."
+    )
+    first = (
+        "We have decided to launch the app on Android first. iOS support can be added in a later phase. "
+        "For payments, we want UPI and cash on delivery; card payments are not necessary for now. "
+        "We need the first version launched within 3 months. Our team will provide product photos, "
+        "but we expect your team to write the product descriptions. The admin dashboard should be "
+        "a separate web application so our staff can manage products, orders, and inventory. "
+        "We also want customers to receive order status notifications."
+    )
+    second = (
+        "After discussing with our management, we have changed our mind. We now want both Android "
+        "and iOS apps in the first release instead of Android only. The budget remains ₹2 lakh, "
+        "but we can extend the deadline to 5 months. We also want card payments along with UPI "
+        "and cash on delivery. Everything else remains unchanged."
+    )
+    extractor = LocalExtractor()
+    result = build_analysis(
+        original, second, "mobile",
+        extractor.extract(original, "mobile"),
+        extractor.extract(second, "mobile"),
+        {},
+        [(first, extractor.extract(first, "mobile"))],
+    )
+
+    status, budget = find(result, "budget")
+    assert status == "confirmed"
+    assert "₹2 lakh" in budget.value.casefold() or "₹2 lakh" in budget.value
+
+    status, platform = find(result, "platform")
+    assert status == "confirmed"
+    assert "Android and iOS" in platform.value
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed" and not deliverable.conflict
+    assert "mobile application" in deliverable.value.casefold()
+    assert "web application" in deliverable.value.casefold() or "admin dashboard" in deliverable.value.casefold()
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    for expected in ("browse products", "add items to their cart", "place orders",
+                     "track deliveries", "upi", "cash on delivery", "card payments",
+                     "order status notifications", "manage products", "inventory"):
+        assert expected in features.value.casefold(), expected
+
+    status, content = find(result, "content_owner")
+    assert status == "confirmed"
+    assert "product photos" in content.value.casefold()
+    assert "product descriptions" in content.value.casefold()
+
+    status, launch = find(result, "launch_date")
+    assert status == "confirmed" and "5 months" in launch.value
+    assert any(e.source == "reply" and e.value == "3 months" and not e.active for e in launch.evidence)
+    assert any(e.source == "reply" and e.value == "5 months" and e.active for e in launch.evidence)
+
+
+def test_deliverable_alternatives_remain_a_conflict_but_separate_dashboard_is_additive():
+    alternatives = analyse("We need a website or a mobile app.")
+    assert find(alternatives, "deliverable")[0] == "unclear"
+    assert find(alternatives, "deliverable")[1].conflict
+
+    bundled = analyse(
+        "We need a mobile application and a separate web application for the admin dashboard."
+    )
+    status, deliverable = find(bundled, "deliverable")
+    assert status == "confirmed"
+    assert not deliverable.conflict
