@@ -26,6 +26,31 @@ def find(analysis, field):
     raise AssertionError(f"Missing field {field}")
 
 
+def test_grocery_reference_and_exclusion_do_not_contaminate_requested_brief():
+    text = (
+        "I need a grocery shopping website with product search, a shopping cart and online payments. "
+        "We may add delivery tracking later. Launch date is not decided. "
+        "The reference store has customer accounts, but we don't need accounts for our website."
+    )
+    result = analyse(text)
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed", deliverable.reason
+    assert "website" in deliverable.value.casefold()
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    values = features.value.casefold()
+    assert "product search" in values
+    assert "shopping cart" in values
+    assert "online payments" in values
+    assert "customer accounts" not in values
+
+    assert find(result, "launch_date")[0] == "missing"
+    assert find(result, "budget")[0] == "missing"
+    assert find(result, "page_count")[0] == "missing"
+
+
 def test_clear_missing_and_ambiguous_requirements():
     result = analyse("We need a website with online ordering. Maybe a modern design.")
     assert find(result, "deliverable")[0] == "confirmed"
