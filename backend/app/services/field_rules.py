@@ -90,43 +90,15 @@ def explicit_features(text: str):
 
 
 def field_matches(field: str, text: str):
+    """Find literal candidates; semantic context is audited against the full quote later.
+
+    Do not discard negative, tentative, or reference mentions here. The quote checker
+    needs those candidates to classify them as unclear/excluded rather than silently
+    turning them into missing fields. In particular, it validates a candidate against
+    candidate.value alone, so context-dependent filters here cause false negatives.
+    """
     rule = RULES[field]
     for match in re.finditer(rule.pattern, text, re.I):
-        if field == "deliverable":
-            prefix = text[max(0, match.start() - 100):match.start()]
-            request = re.search(
-                r"\b(?:need|want|build|create|develop|design|deliver|make|require|requested|looking for)\b(?:[\w -]{0,70})$",
-                prefix, re.I,
-            )
-            # Reject only a local negative request, not an unrelated exclusion
-            # elsewhere in the same sentence.
-            negative_request = re.search(
-                r"\b(?:do not|don't|doesn't|does not|not)\s+(?:[\w-]+\s+){0,3}"
-                r"(?:need|want|require|include|build|create)\b",
-                prefix, re.I,
-            )
-            if not request or negative_request:
-                continue
-        if field == "core_features":
-            prefix = text[max(0, match.start() - 100):match.start()]
-            reference_context = re.search(
-                r"\b(?:reference|competitor|existing|previous)\b", prefix, re.I
-            )
-            request_after_reference = (
-                re.search(
-                    r"\b(?:need|want|build|create|develop|design|include|add|require|requested|looking for)\b",
-                    prefix[reference_context.end():], re.I,
-                ) if reference_context else None
-            )
-            negative_request = re.search(
-                r"\b(?:do not|don't|doesn't|does not|not)\s+(?:[\w-]+\s+){0,3}"
-                r"(?:need|want|require|include|build|create)\b",
-                prefix, re.I,
-            )
-            if reference_context and not request_after_reference:
-                continue
-            if negative_request:
-                continue
         if field == "deliverable" and match.group().casefold() in {"app", "application"} and text.strip().casefold() != match.group().casefold():
             if not re.search(r"\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$", text[:match.start()], re.I):
                 continue
