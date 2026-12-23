@@ -222,11 +222,11 @@
     "group": "adversarial",
     "text": "A retail website with a shopping cart. Budget USD 5000. Budget USD 7000.",
     "confirmed": [
-      "deliverable"
+      "deliverable",
+      "core_features"
     ],
     "unclear": [
-      "budget",
-      "core_features"
+      "budget"
     ],
     "conflicts": [
       "budget"
