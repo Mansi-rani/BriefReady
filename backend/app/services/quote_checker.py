@@ -276,6 +276,19 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
     results = {}
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
+        # Preserve explicitly excluded named features even if an upstream extractor
+        # omits negative-only mentions. They must be surfaced for human scope review.
+        if field == "core_features":
+            for match in re.finditer(RULES[field].pattern, source, re.I):
+                statement = statement_at(source, match.start(), match.end())
+                if NEGATIVE.search(statement) and not any(
+                    normalize(item.value) == normalize(match.group())
+                    and normalize(item.quote) == normalize(statement)
+                    for item in matching
+                ):
+                    matching.append(Candidate(
+                        field=field, value=match.group(), quote=statement[:1000]
+                    ))
         if not matching:
             continue
         rule = rule_for(field, project_type)
