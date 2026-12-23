@@ -147,3 +147,14 @@ def test_inr_suffix_budget_and_first_person_content_owner_are_extracted():
     confirmed = {item.field: item for item in analysis.confirmed}
     assert "40k INR" in confirmed["budget"].value
     assert "I will provide the content" in confirmed["content_owner"].value
+
+def test_claude_request_cap_blocks_provider_calls(monkeypatch):
+    from app.services import ai_extractor
+
+    monkeypatch.setattr(ai_extractor, "_CLAUDE_REQUESTS_USED", 1)
+    extractor = ClaudeExtractor.__new__(ClaudeExtractor)
+    extractor.max_requests = 1
+    with pytest.raises(ExtractionError) as error:
+        extractor.extract("We need a website.", "web")
+    assert error.value.status_code == 429
+    assert "request cap" in str(error.value).lower()
