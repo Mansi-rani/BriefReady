@@ -490,3 +490,96 @@ def test_deliverable_alternatives_remain_a_conflict_but_separate_dashboard_is_ad
     status, deliverable = find(bundled, "deliverable")
     assert status == "confirmed"
     assert not deliverable.conflict
+
+
+def test_mobile_grocery_request_and_reply_handles_tentative_payments_and_exclusions():
+    original = (
+        "I need a grocery shopping mobile app for my business. "
+        "Customers should be able to browse products, search for items, add products to their cart, "
+        "place orders and track deliveries. I also need an admin dashboard to manage products, "
+        "inventory and customer orders. The app should work on both Android and iOS. "
+        "Our total budget is ₹2 lakh. We will provide product photos and product descriptions. "
+        "We want a clean, modern design that is easy for everyone to use. "
+        "We are planning to launch in June 2027. "
+        "We may include UPI, debit cards and cash on delivery as payment methods, "
+        "but we have not decided yet."
+    )
+    reply = (
+        "We have discussed the payment options with our team. We have now confirmed that "
+        "UPI and cash on delivery must be included. Debit and credit card payments are not required. "
+        "We also want customers to receive order confirmation notifications. The admin should be able "
+        "to update order status and manage delivery information. The budget remains ₹2 lakh, "
+        "and the June 2027 launch target is unchanged. We will continue providing all product photos "
+        "and descriptions."
+    )
+    extractor = LocalExtractor()
+    result = build_analysis(
+        original, reply, "mobile",
+        extractor.extract(original, "mobile"),
+        extractor.extract(reply, "mobile"),
+        {},
+    )
+
+    def field_status(name):
+        return find(result, name)
+
+    status, launch = field_status("launch_date")
+    assert status == "confirmed"
+    assert "June 2027" in launch.value
+
+    status, features = field_status("core_features")
+    assert status == "confirmed", features.reason
+    expected = (
+        "browse products", "search for items", "add products to their cart",
+        "place orders", "track deliveries", "upi", "cash on delivery",
+        "order confirmation notifications", "update order status",
+        "manage delivery information",
+    )
+    for value in expected:
+        assert value in features.value.casefold(), value
+
+    assert "debit card" not in features.value.casefold()
+    assert "credit card" not in features.value.casefold()
+
+    status, budget = field_status("budget")
+    assert status == "confirmed" and "₹2 lakh" in budget.value
+
+    status, platform = field_status("platform")
+    assert status == "confirmed"
+
+    status, deliverable = field_status("deliverable")
+    assert status == "confirmed"
+    assert "mobile app" in deliverable.value.casefold()
+    assert "admin dashboard" in deliverable.value.casefold()
+
+    status, design = field_status("design_style")
+    assert status == "unclear"
+
+
+def test_month_and_year_is_extracted_as_launch_date():
+    result = analyse("We are planning to launch in June 2027.")
+    status, launch = find(result, "launch_date")
+    assert status == "confirmed"
+    assert launch.value == "June 2027"
+
+
+def test_tentative_payment_does_not_downgrade_separate_confirmed_features():
+    text = (
+        "We need a mobile app. Customers must be able to browse products. "
+        "We may include UPI later."
+    )
+    extractor = LocalExtractor()
+    result = build_analysis(
+        text, "", "mobile",
+        extractor.extract(text, "mobile"), [], {},
+    )
+    status, features = find(result, "core_features")
+    assert status == "unclear"
+    assert any(
+        evidence.value == "browse products" and evidence.supported
+        for evidence in features.evidence
+    )
+    assert any(
+        evidence.value == "UPI" and not evidence.supported
+        for evidence in features.evidence
+    )
