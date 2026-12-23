@@ -80,7 +80,7 @@ def value_is_negated(statement: str, value: str) -> bool:
     # Only treat a negation as applying before the value when it is locally adjacent.
     negative_before_value = re.search(
         r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|"
-        r"don['’]t|doesn['’]t|won['’]t)\b(?:[\w'-]+\s+){0,4}$",
+        r"don['’]t|doesn['’]t|won['’]t)\b(?:[\w'-]+\s+|[$£€₹]\s*){0,4}$",
         prefix,
         re.I,
     ) or re.search(
@@ -97,7 +97,7 @@ def value_is_negated(statement: str, value: str) -> bool:
     )
 
 
-def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool, str]:
+def supported(field: str, candidate: Candidate, source: str, span, allow_bare_launch_date: bool = False) -> tuple[bool, str]:
     value_in_quote = quote_span(span.group(), candidate.value)
     if not value_in_quote:
         return False, "The proposed value is not present in its cited quote."
@@ -153,7 +153,7 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
             r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|of|will|should|later|than))*\s*$",
             prefix, re.I)
         alternative = re.search(r"\bor\s*$", prefix, re.I)
-        direct_answer = not prefix.strip() and re.match(r"\s*(?:is (?:the|our) (?:launch|deadline)|until launch)", suffix, re.I)
+        direct_answer = (allow_bare_launch_date and not prefix.strip() and not suffix.strip()) or (not prefix.strip() and re.match(r"\s*(?:is (?:the|our) (?:launch|deadline)|until launch)", suffix, re.I))
         preferred_deadline = bool(re.search(r"\b(?:prefer|choose|select|want|use)\b", prefix, re.I)
                                   and re.search(r"\b(?:launch|deadline|go live|release)\b",
                                                 candidate.value + " " + suffix, re.I))
@@ -280,7 +280,8 @@ def conflict_question(field: str, values: list[str]) -> str:
 
 
 def audit_source(candidates: list[Candidate], source: str, origin: str, fields: tuple,
-                 reply_index: int | None = None, project_type: ProjectType = "web") -> dict:
+                 reply_index: int | None = None, project_type: ProjectType = "web",
+                 allow_bare_launch_date: bool = False) -> dict:
     results = {}
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
@@ -316,7 +317,8 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             if not span:
                 issues.append("The claimed quote could not be found in the source.")
                 continue
-            valid, reason = supported(field, candidate, source, span)
+            valid, reason = supported(field, candidate, source, span,
+                                      allow_bare_launch_date=allow_bare_launch_date and field == "launch_date")
             value_span = quote_span(span.group(), candidate.value)
             start = span.start() + (value_span.start() if value_span else 0)
             end = span.start() + (value_span.end() if value_span else len(span.group()))
@@ -591,7 +593,10 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
         return False
 
     for index, (text, candidates) in enumerate(replies):
-        updates = audit_source(candidates, text, "reply", fields, index, project_type)
+        launch_before = latest.get("launch_date")
+        allow_bare_launch_date = launch_before is None or launch_before[0] == "unclear"
+        updates = audit_source(candidates, text, "reply", fields, index, project_type,
+                                allow_bare_launch_date=allow_bare_launch_date)
         for field, update in updates.items():
             before = latest.get(field)
             after = merge_reply(field, before, update)
