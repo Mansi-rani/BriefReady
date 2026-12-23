@@ -35,6 +35,9 @@ jobs:
       - name: Run labelled extraction benchmark
         run: python -m tests.benchmark
         working-directory: backend
+      - name: Run 20-message exploratory stress corpus
+        run: python -m tests.exploratory_benchmark
+        working-directory: backend
 
   browser-e2e:
     name: Mobile browser end-to-end smoke test
