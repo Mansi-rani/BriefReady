@@ -119,7 +119,13 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
     ):
         return False, "This is a question, not a confirmed client requirement."
     if RULES[field].context and not re.search(RULES[field].context, statement, re.I):
-        return False, "The surrounding statement does not establish this field."
+        bare_launch_reply = (
+            field == "launch_date"
+            and allow_bare_launch_date
+            and normalize(statement) == normalize(candidate.value)
+        )
+        if not bare_launch_reply:
+            return False, "The surrounding statement does not establish this field."
     value_span = quote_span(statement, candidate.value)
     if value_span:
         prefix = statement[:value_span.start()]
