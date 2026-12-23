@@ -113,7 +113,7 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
         # Do not downgrade a confirmed feature merely because a later item is tentative.
         prefix_scope = prefix[max(0, len(prefix) - 90):]
         tentative_before = bool(re.search(
-            r"\\b(?:maybe|perhaps|might|could|possibly|optional|undecided|"
+            r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|"
             r"not sure|considering|haven't decided|have not decided|not decided|"
             r"may)\\b(?:[\\w -]{0,35})$",
             prefix_scope,
@@ -124,7 +124,10 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
             suffix,
             re.I,
         ))
-        if tentative_before or tentative_after:
+        undecided_statement = bool(re.search(
+            r"\b(?:not decided|haven't decided|have not decided)\b", statement, re.I
+        ))
+        if tentative_before or tentative_after or undecided_statement:
             return False, "This specific requirement is tentative."
     if field == "launch_date":
         position = quote_span(statement, candidate.value)
@@ -139,7 +142,7 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
         preferred_deadline = bool(re.search(r"\b(?:prefer|choose|select|want|use)\b", prefix, re.I)
                                   and re.search(r"\b(?:launch|deadline|go live|release)\b",
                                                 candidate.value + " " + suffix, re.I))
-        reverse_date_link = bool(re.search(r"\\b(?:launch|deadline|go[- ]live|release)\\s+(?:date|target|window)\\b", suffix, re.I))
+        reverse_date_link = bool(re.search(r"\b(?:launch|deadline|go[- ]live|release)\s+(?:date|target|window)\b", suffix, re.I))
         if not (date_link or alternative or direct_answer or preferred_deadline or reverse_date_link):
             return False, "The duration or date is not clearly linked to the launch deadline."
     if field != "scope" and value_is_negated(statement, candidate.value):
