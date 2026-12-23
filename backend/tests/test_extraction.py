@@ -120,3 +120,30 @@ def test_benchmark_thresholds():
 ])
 def test_project_templates(project, text, field):
     assert field in {item.field for item in analyse(text, project=project).confirmed}
+
+
+def test_negated_currency_budget_is_not_confirmed():
+    analysis = analyse("The website should not launch before March. Budget is not $5000.")
+    assert "budget" not in {item.field for item in analysis.confirmed}
+    budget = next(item for item in analysis.unclear if item.field == "budget")
+    assert "$5000" in budget.value
+
+
+def test_bare_reply_resolves_an_unanswered_launch_date_question():
+    analysis = analyse(
+        "We need a bakery website. Launch in two weeks; launch after two months.",
+        "two weeks",
+    )
+    launch = next(item for item in analysis.confirmed if item.field == "launch_date")
+    assert launch.value == "two weeks"
+    assert any(item.source == "reply" and item.active for item in launch.evidence)
+    assert "launch_date" in analysis.changed_fields
+
+
+def test_inr_suffix_budget_and_first_person_content_owner_are_extracted():
+    analysis = analyse(
+        "We need a dental clinic website. Budget around 40k INR. I will provide the content."
+    )
+    confirmed = {item.field: item for item in analysis.confirmed}
+    assert "40k INR" in confirmed["budget"].value
+    assert "I will provide the content" in confirmed["content_owner"].value
