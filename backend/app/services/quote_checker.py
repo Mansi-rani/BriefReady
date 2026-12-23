@@ -310,7 +310,12 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 and TENTATIVE.search(entry.statement)
                 and re.search(r"\b(?:later|in the future|future release|phase two|phase 2)\b", entry.statement, re.I)
             )
-            if value_span and candidate.value not in values and not excluded and not future_addition:
+            reference_context = bool(re.search(
+                r"\b(?:for example|for instance|competitor|reference (?:store|site|website)|"
+                r"used to|already have|currently have|existing|previous|old|last year|last month)\b",
+                entry.statement, re.I,
+            ))
+            if value_span and candidate.value not in values and not future_addition and not reference_context:
                 if field == "deliverable":
                     candidate_words = set(normalize(candidate.value).split())
                     # Keep the most informative wording when an extractor also returns
