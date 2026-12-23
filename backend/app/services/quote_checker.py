@@ -75,8 +75,17 @@ def value_is_negated(statement: str, value: str) -> bool:
         suffix,
         re.I,
     )
+    # A negative elsewhere earlier in the clause must not contaminate a
+    # later independent mention (for example, "don't need accounts for our website").
+    # Only treat a negation as applying before the value when it is locally adjacent.
+    negative_before_value = re.search(
+        r"\\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|"
+        r"don['’]t|doesn['’]t|won['’]t)\\b(?:[\\w'-]+\\s+){0,3}$",
+        prefix,
+        re.I,
+    )
     return bool(
-        NEGATIVE.search(prefix)
+        negative_before_value
         or direct_suffix
         or coordinated_exclusion
         or exclusion_after_value
