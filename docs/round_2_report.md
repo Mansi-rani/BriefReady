@@ -21,7 +21,7 @@ The browser uses static HTML, CSS, and JavaScript. FastAPI handles the analysis 
 
 The evidence pipeline checks that a cited quote occurs in the source, allowing minor punctuation and whitespace differences, checks field-specific support, and applies project templates. The audit flags competing values and missing fields. Optional scope does not affect readiness. The field checks are limited heuristics, so the project manager remains responsible for reviewing the brief.
 
-The service is stateless and has no database. The browser keeps the current workspace in memory. Claude mode transmits the supplied message to the configured provider. Hosting and provider retention depend on their settings and policies.
+The service is stateless and has no database. The browser stores no client text by default. A user may explicitly opt in with **Save on this device**; the active workspace (source text, selected template, analysis, reviewed evidence, replies, and change history) is then stored in local storage and restored on the same browser profile and device. **Stop saving** clears the local copy without erasing the active tab. This is not account sync or server-side storage. Browser storage is not encrypted by this application. Claude mode transmits the supplied message to the configured provider. Hosting and provider retention depend on their settings and policies.
 
 | Component | Selection | Role |
 | --- | --- | --- |
@@ -34,17 +34,34 @@ The service is stateless and has no database. The browser keeps the current work
 
 ## Validation
 
-The repository includes 20 labelled web scenarios. The local extractor is evaluated by `python -m tests.benchmark` from `backend`. The expanded regression suite covers replies, evidence checks, optional fields, conflicts, and malformed provider output. See [validation notes](user_testing_results.md) for measured results.
+At code commit `9296e0dd36e43416834b2b7cb82a9fcdc5a22f66`, GitHub Actions passed 75 backend tests on both Python 3.12 and Python 3.13, the browser extractor regression test, the mobile browser end-to-end smoke test, and the frontend accessibility contract test. The retained labelled benchmark also ran in CI. A separate 20-message exploratory corpus was executed in the same run; its output was 21 confirmed, 15 unclear, and 104 missing field classifications (140 total). These are status counts, not accuracy or correct-message counts. The exploratory run is unlabelled and must not be presented as a score. The older labelled benchmark results below belong to commit `0540e75d`, not this latest exploratory run:
 
-These measurements cover a small curated dataset and exclude HTTP, rendering, and Claude calls. The original report’s 4.2-second end-to-end latency and five-person usability study are supplied figures. The underlying session records were unavailable for independent verification. [Validation notes](user_testing_results.md) distinguish those figures from the local benchmark.
+| Metric | Result |
+| --- | ---: |
+| False-confirmed benchmark cases | 0/20 |
+| Missing-field recall | 58/58 |
+| Conflict recall | 10/10 |
+| Benchmark label disagreements | 0 |
+
+The same run reported zero false-positive conflicts. Mean local processing time was 0.94 ms on Python 3.12 and 1.43 ms on Python 3.13. These results cover a small curated dataset and the deterministic local extraction path; they are not production-wide accuracy claims and exclude HTTP, rendering, and live Claude calls. See [validation notes](user_testing_results.md) for definitions and limitations.
+
+The latest validated code commit is `9296e0dd36e43416834b2b7cb82a9fcdc5a22f66`. Its GitHub Actions run completed successfully: all four jobs passed (75 backend tests on Python 3.12, 75 on Python 3.13, browser extractor regression plus accessibility contract checks, and mobile browser end-to-end smoke test). The 20-message exploratory runner also executed in both backend jobs. See [the exact successful workflow run](https://github.com/Mansi-rani/BriefReady/actions/runs/51385780530). This verifies the tested branch commit only; the branch remains an open draft pull request and is not merged into `main`. The live deployment must be checked separately.
+
+## Frontend and accessibility improvements
+
+The workspace now includes a keyboard skip link to the first workflow step, a visible focus outline when a workflow panel receives keyboard focus, and polite screen-reader announcements for the client-message character count, analysis progress label, and generated clarification questions. The new source-level accessibility contract test is part of CI (`frontend/test-accessibility.cjs`). The existing responsive layouts remain in place. These checks validate markup and CSS contracts; they do not replace a manual screen-reader or keyboard-only usability session.
+
+## Usability testing status
+
+A repeatable [usability test protocol](usability_test_protocol.md) is included for 3–5 first-time users. It provides a fictional client scenario, task-based observations, consent guidance, and a per-session record. **These sessions have not yet been conducted for this build.** The protocol is a plan, not evidence of completed participant testing. No participant count, time-saving figure, or usability outcome is claimed.
 
 ## Demonstration and deployment
 
-The [illustrated walkthrough](briefready_walkthrough.mp4) shows the core workflow using local analysis results. The complete workspace is deployed at [BriefReady on Vercel](https://briefready-puce-one.vercel.app). Public page, health, and analysis requests were verified. The repository also includes a Render service definition and a Vercel rewrite example. A live screen recording remains to be supplied by the project team. The Claude adapter was tested with a simulated response. A live provider call requires credentials and separate verification.
+The [illustrated walkthrough](briefready_walkthrough.mp4) shows the core workflow using local analysis results; it is not a live screen recording. The workspace code includes an optional **Save on this device** control. The frontend is available at [BriefReady on Vercel](https://briefready-puce-one.vercel.app), and the offline API is available at [the Render API](https://briefready-jrqq.onrender.com/docs). The deployed API's `/example` and `/analyse` endpoints were manually verified with HTTP 200 in local extraction mode. A live screen recording remains to be supplied by the project team. The Claude adapter was tested with simulated responses; a live provider call requires credentials and separate verification.
 
 ## Team responsibilities
 
-The supplied report assigns AI and backend work to C M Mansi Rani and frontend and UI/UX work to S Sruthi. It describes shared responsibility for discovery, dataset annotation, integration testing, and documentation. These attributions come from the supplied report.
+The supplied Round 1 submission assigns AI and backend work to C M Mansi Rani and frontend and UI/UX work to S Sruthi. It describes shared responsibility for discovery, dataset annotation, integration testing, and documentation. The accessibility-focused frontend changes listed above are included in the shared working branch with coding assistance. The GitHub commits are recorded under the repository owner's account and are not presented as commits authored by Sruthi; she should review, test, and be prepared to explain the frontend behavior.
 
 ## Reproduction
 

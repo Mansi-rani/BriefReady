@@ -26,21 +26,20 @@ globalThis.BriefReadyRules = {
       "label": "Launch date",
       "question": "What launch date or deadline should we plan for?",
       "priority": 1,
-      "pattern": "\\b(?:(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?:business\\s+)?(?:days?|weeks?|months?)|\\d{4}-\\d{2}-\\d{2}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{1,2}(?:,?\\s+\\d{4})?)\\b",
-      "context": "\\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by)\\b"
+      "pattern": "\\b(?:(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?:business\\s+)?(?:days?|weeks?|months?)|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\\s+\\d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)\\b"
     },
     "budget": {
       "label": "Budget",
       "question": "What budget or budget range should we work within?",
       "priority": 1,
-      "pattern": "(?:(?:around|about|approximately|up to|under|at most)\\s+)?(?:\\bbetween\\s+(?:[$\u00a3\u20ac\u20b9]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*[kK]?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*[kK]?)\\s+and\\s+(?:(?:[$\u00a3\u20ac\u20b9]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*[kK]?|(?:[$\u00a3\u20ac\u20b9]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*[kK]?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*[kK]?)(?:\\s*(?:to|[-\u2013\u2014])\\s*(?:(?:[$\u00a3\u20ac\u20b9]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*[kK]?)?)",
+      "pattern": "(?:(?:around|about|approximately|up to|under|at most)\\s+)?(?:\\bbetween\\s+(?:[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)\\s+and\\s+(?:(?:[$£€₹]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|(?:[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)(?:\\s*(?:to|[-–—])\\s*(?:(?:[$£€₹]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?)?)",
       "context": "\\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\\b"
     },
     "content_owner": {
       "label": "Content ownership",
       "question": "Who will supply the copy, images, and brand assets?",
       "priority": 2,
-      "pattern": "\\b(?:we|you|our team|your team|the client|client|the agency|agency|the designer|designer)\\s+(?:will|shall|must|should|can|need to|are to)\\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\\s+[^,.;!?]+",
+      "pattern": "\\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\\s+(?:will|shall|must|should|can|need to|are to)\\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\\s+[^,.;!?]+|\\b(?:we|our team|I)\\s+expect\\s+(?:your|the)\\s+team\\s+to\\s+(?:write|create|prepare|produce|provide)\\s+[^,.;!?]+",
       "context": ""
     },
     "page_count": {

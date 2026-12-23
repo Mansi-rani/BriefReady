@@ -26,6 +26,31 @@ def find(analysis, field):
     raise AssertionError(f"Missing field {field}")
 
 
+def test_grocery_reference_and_exclusion_do_not_contaminate_requested_brief():
+    text = (
+        "I need a grocery shopping website with product search, a shopping cart and online payments. "
+        "We may add delivery tracking later. Launch date is not decided. "
+        "The reference store has customer accounts, but we don't need accounts for our website."
+    )
+    result = analyse(text)
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed", deliverable.reason
+    assert "website" in deliverable.value.casefold()
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    values = features.value.casefold()
+    assert "product search" in values
+    assert "shopping cart" in values
+    assert "online payments" in values
+    assert "customer accounts" not in values
+
+    assert find(result, "launch_date")[0] == "missing"
+    assert find(result, "budget")[0] == "missing"
+    assert find(result, "page_count")[0] == "missing"
+
+
 def test_clear_missing_and_ambiguous_requirements():
     result = analyse("We need a website with online ordering. Maybe a modern design.")
     assert find(result, "deliverable")[0] == "confirmed"
@@ -72,6 +97,32 @@ def test_existing_website_and_tentative_budget_are_not_confirmed():
     result = analyse("Our website with online ordering is outdated. Budget could be $5,000.")
     assert not result.confirmed
     assert find(result, "budget")[0] == "unclear"
+
+
+@pytest.mark.parametrize(("text", "value"), [
+    ("Online ordering is available on our current website.", "Online ordering"),
+    ("Our competitor offers online ordering and customer accounts.", "online ordering"),
+    ("The reference store includes a shopping cart.", "shopping cart"),
+])
+def test_descriptive_feature_mentions_are_not_confirmed_as_new_requirements(text, value):
+    candidate = Candidate(field="core_features", value=value, quote=text)
+    result = build_analysis(text, "", "web", [candidate], [], {})
+    status, features = find(result, "core_features")
+    assert status == "unclear"
+    assert features.verification == "unsupported"
+
+
+@pytest.mark.parametrize(("text", "value"), [
+    ("We need a shopping cart for the new store.", "shopping cart"),
+    ("Please include a shopping cart in the new store.", "shopping cart"),
+    ("We need a shopping cart like the one in the reference store.", "shopping cart"),
+])
+def test_explicit_feature_requests_remain_confirmed(text, value):
+    candidate = Candidate(field="core_features", value=value, quote=text)
+    result = build_analysis(text, "", "web", [candidate], [], {})
+    status, features = find(result, "core_features")
+    assert status == "confirmed"
+    assert features.verification == "supported"
 
 
 def test_work_duration_is_not_a_launch_deadline():
@@ -248,3 +299,364 @@ def test_bakery_reply_preserves_original_requirements_and_resolves_deadline():
     assert find(result, "budget")[0] == "confirmed"
     assert find(result, "content_owner")[0] == "confirmed"
     assert find(result, "page_count")[0] == "confirmed"
+
+
+def test_reply_replaces_deliverable_instead_of_creating_conflict():
+    original = "We need a website."
+    reply = "Actually, we want a mobile app instead of a website."
+    result = analyse(original, reply)
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed"
+    assert deliverable.value == "mobile app"
+    assert not deliverable.conflict
+    assert deliverable.verification == "supported"
+    assert any(entry.source == "client" and not entry.active for entry in deliverable.evidence)
+    assert any(entry.source == "reply" and entry.active for entry in deliverable.evidence)
+
+
+def test_day_first_calendar_dates_are_extracted_and_updated():
+    original = "We need a website with a launch date of 1 March 2027."
+    reply = "Actually, the launch date is 1 April 2027."
+    result = analyse(original, reply)
+    status, launch = find(result, "launch_date")
+    assert status == "confirmed"
+    assert launch.value == "1 April 2027"
+    assert any(e.source == "client" and e.value == "1 March 2027" and not e.active for e in launch.evidence)
+    assert any(e.source == "reply" and e.value == "1 April 2027" and e.active for e in launch.evidence)
+    assert not any(question.field == "launch_date" for question in result.questions)
+
+
+def test_project_specific_clarification_questions_and_labels():
+    from app.services.field_rules import rule_for
+    assert rule_for("platform", "mobile").question == "Should the app support iOS, Android, or both?"
+    assert rule_for("core_features", "branding").label == "Brand assets"
+    assert "brand personality" in rule_for("design_style", "branding").question.lower()
+    assert "brand materials" in rule_for("content_owner", "branding").question.lower()
+    assert "packaging" in rule_for("usage", "branding").question.lower()
+
+
+
+def test_unresolved_deliverable_suppresses_dependent_questions_until_resolved():
+    unresolved = analyse("We need both a website and a mobile app.")
+    assert [question.field for question in unresolved.questions] == ["deliverable"]
+
+    resolved = analyse(
+        "We need both a website and a mobile app.",
+        "Correction: we only need a website.",
+    )
+    assert find(resolved, "deliverable")[0] == "confirmed"
+    assert find(resolved, "deliverable")[1].value == "website"
+    assert any(question.field == "page_count" for question in resolved.questions)
+
+
+def test_project_type_follows_clear_deliverable_replacement():
+    assert main.infer_project_type(
+        ["We need a website.", "Actually, we want a mobile app instead of a website."], "web"
+    ) == "mobile"
+    assert main.infer_project_type(
+        ["We need a mobile app.", "Correction: we need a website instead of a mobile app."], "mobile"
+    ) == "web"
+    assert main.infer_project_type(
+        ["We need a website.", "Correction: we need a brand identity instead of a website."], "web"
+    ) == "branding"
+    assert main.infer_project_type(["We need both a website and a mobile app."], "web") == "web"
+
+
+def test_analyse_endpoint_uses_inferred_template_after_reply(monkeypatch):
+    monkeypatch.setattr(main, "create_extractor", lambda _: LocalExtractor())
+    response = TestClient(main.app).post("/analyse", json={
+        "client_text": "We need a website for our business.",
+        "project_type": "web",
+        "reply_text": "Actually, we want a mobile app instead of a website.",
+        "reviewed_fields": {"page_count": "5"},
+    })
+    assert response.status_code == 200
+    result = response.json()
+    assert result["project_type"] == "mobile"
+    assert any(item["field"] == "platform" for item in result["analysis"]["missing"])
+    assert not any(item["field"] == "page_count" for group in ("confirmed", "unclear", "missing")
+                   for item in result["analysis"][group])
+    assert any(question["field"] == "platform" for question in result["analysis"]["questions"])
+    assert not any(question["field"] == "page_count" for question in result["analysis"]["questions"])
+
+
+@pytest.mark.parametrize(("project_type", "message", "expected_missing", "excluded"), [
+    ("web", "We need a website.", "page_count", {"platform", "usage"}),
+    ("mobile", "We need a mobile app.", "platform", {"page_count", "usage"}),
+    ("branding", "We need a brand identity.", "usage", {"page_count", "platform"}),
+])
+def test_each_project_template_returns_only_its_own_required_fields(
+    monkeypatch, project_type, message, expected_missing, excluded
+):
+    monkeypatch.setattr(main, "create_extractor", lambda _: LocalExtractor())
+    response = TestClient(main.app).post("/analyse", json={
+        "client_text": message, "project_type": project_type,
+    })
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["project_type"] == project_type
+    fields = {
+        item["field"]
+        for group in ("confirmed", "unclear", "missing")
+        for item in payload["analysis"][group]
+    }
+    assert expected_missing in fields
+    assert fields.isdisjoint(excluded)
+    assert payload["analysis"]["readiness"]["total"] == 7
+
+
+def test_reverse_and_branding_project_type_switches_use_new_template(monkeypatch):
+    monkeypatch.setattr(main, "create_extractor", lambda _: LocalExtractor())
+    client = TestClient(main.app)
+    cases = [
+        ("We need a mobile app.", "mobile",
+         "Correction: we need a website instead of a mobile app.", "web", "page_count", "platform"),
+        ("We need a website.", "web",
+         "Correction: we need a brand identity instead of a website.", "branding", "usage", "page_count"),
+    ]
+    for original, selected, reply, expected, required, excluded in cases:
+        response = client.post("/analyse", json={
+            "client_text": original, "project_type": selected, "reply_text": reply,
+        })
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["project_type"] == expected
+        all_fields = {
+            item["field"]
+            for group in ("confirmed", "unclear", "missing")
+            for item in payload["analysis"][group]
+        }
+        assert required in all_fields
+        assert excluded not in all_fields
+
+
+def test_claude_extractor_rejects_empty_provider_content():
+    from types import SimpleNamespace
+
+    extractor = ClaudeExtractor.__new__(ClaudeExtractor)
+    extractor.model, extractor.max_tokens = "test", 100
+    extractor.client = SimpleNamespace(messages=SimpleNamespace(
+        create=lambda **_: SimpleNamespace(content=[])
+    ))
+    with pytest.raises(ExtractionError) as error:
+        extractor.extract("We need a website.", "web")
+    assert error.value.status_code == 502
+
+
+def test_claude_extract_many_keeps_evidence_attached_to_each_source():
+    from types import SimpleNamespace
+
+    response_text = (
+        '{"candidates": ['
+        '{"field": "budget", "value": "$5,000", "quote": "Budget $5,000."},'
+        '{"field": "launch_date", "value": "two weeks", "quote": "Launch in two weeks."}'
+        ']}'
+    )
+    extractor = ClaudeExtractor.__new__(ClaudeExtractor)
+    extractor.model, extractor.max_tokens = "test", 100
+    extractor.client = SimpleNamespace(messages=SimpleNamespace(
+        create=lambda **_: SimpleNamespace(content=[SimpleNamespace(type="text", text=response_text)])
+    ))
+    results = extractor.extract_many(
+        ["Budget $5,000.", "Launch in two weeks."], "web"
+    )
+    assert any(item.field == "budget" and item.quote == "Budget $5,000." for item in results[0])
+    assert not any(item.field == "launch_date" for item in results[0])
+    assert any(item.field == "launch_date" and item.quote == "Launch in two weeks." for item in results[1])
+    assert not any(item.field == "budget" for item in results[1])
+
+
+def test_grocery_multi_reply_preserves_requirements_and_additive_deliverables():
+    original = (
+        "We want to develop a mobile application for our online grocery business. "
+        "Customers should be able to browse products, add items to their cart, place orders, "
+        "and track deliveries. We want payment options, but we haven't decided whether to "
+        "support UPI, cards, or cash on delivery. The app should work on Android and iOS. "
+        "Our estimated budget is ₹2 lakh. We want to launch as soon as possible. "
+        "We will provide product photos, but we are not sure who will write the product descriptions. "
+        "We also want an admin dashboard to manage orders and inventory."
+    )
+    first = (
+        "We have decided to launch the app on Android first. iOS support can be added in a later phase. "
+        "For payments, we want UPI and cash on delivery; card payments are not necessary for now. "
+        "We need the first version launched within 3 months. Our team will provide product photos, "
+        "but we expect your team to write the product descriptions. The admin dashboard should be "
+        "a separate web application so our staff can manage products, orders, and inventory. "
+        "We also want customers to receive order status notifications."
+    )
+    second = (
+        "After discussing with our management, we have changed our mind. We now want both Android "
+        "and iOS apps in the first release instead of Android only. The budget remains ₹2 lakh, "
+        "but we can extend the deadline to 5 months. We also want card payments along with UPI "
+        "and cash on delivery. Everything else remains unchanged."
+    )
+    extractor = LocalExtractor()
+    result = build_analysis(
+        original, second, "mobile",
+        extractor.extract(original, "mobile"),
+        extractor.extract(second, "mobile"),
+        {},
+        [(first, extractor.extract(first, "mobile"))],
+    )
+
+    status, budget = find(result, "budget")
+    assert status == "confirmed"
+    assert "₹2 lakh" in budget.value.casefold() or "₹2 lakh" in budget.value
+
+    status, platform = find(result, "platform")
+    assert status == "confirmed"
+    assert "Android and iOS" in platform.value
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed" and not deliverable.conflict
+    assert "mobile application" in deliverable.value.casefold()
+    assert "web application" in deliverable.value.casefold() or "admin dashboard" in deliverable.value.casefold()
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    for expected in ("browse products", "add items to their cart", "place orders",
+                     "track deliveries", "upi", "cash on delivery", "card payments",
+                     "order status notifications", "manage products", "inventory"):
+        assert expected in features.value.casefold(), expected
+
+    status, content = find(result, "content_owner")
+    assert status == "confirmed"
+    assert "product photos" in content.value.casefold()
+    assert "product descriptions" in content.value.casefold()
+
+    status, launch = find(result, "launch_date")
+    assert status == "confirmed" and "5 months" in launch.value
+    assert any(e.source == "reply" and e.value == "3 months" and not e.active for e in launch.evidence)
+    assert any(e.source == "reply" and e.value == "5 months" and e.active for e in launch.evidence)
+
+
+def test_deliverable_alternatives_remain_a_conflict_but_separate_dashboard_is_additive():
+    alternatives = analyse("We need a website or a mobile app.")
+    assert find(alternatives, "deliverable")[0] == "unclear"
+    assert find(alternatives, "deliverable")[1].conflict
+
+    bundled = analyse(
+        "We need a mobile application and a separate web application for the admin dashboard."
+    )
+    status, deliverable = find(bundled, "deliverable")
+    assert status == "confirmed"
+    assert not deliverable.conflict
+
+
+def test_mobile_grocery_request_and_reply_handles_tentative_payments_and_exclusions():
+    original = (
+        "I need a grocery shopping mobile app for my business. "
+        "Customers should be able to browse products, search for items, add products to their cart, "
+        "place orders and track deliveries. I also need an admin dashboard to manage products, "
+        "inventory and customer orders. The app should work on both Android and iOS. "
+        "Our total budget is ₹2 lakh. We will provide product photos and product descriptions. "
+        "We want a clean, modern design that is easy for everyone to use. "
+        "We are planning to launch in June 2027. "
+        "We may include UPI, debit cards and cash on delivery as payment methods, "
+        "but we have not decided yet."
+    )
+    reply = (
+        "We have discussed the payment options with our team. We have now confirmed that "
+        "UPI and cash on delivery must be included. Debit and credit card payments are not required. "
+        "We also want customers to receive order confirmation notifications. The admin should be able "
+        "to update order status and manage delivery information. The budget remains ₹2 lakh, "
+        "and the June 2027 launch target is unchanged. We will continue providing all product photos "
+        "and descriptions."
+    )
+    extractor = LocalExtractor()
+    result = build_analysis(
+        original, reply, "mobile",
+        extractor.extract(original, "mobile"),
+        extractor.extract(reply, "mobile"),
+        {},
+    )
+
+    def field_status(name):
+        return find(result, name)
+
+    status, launch = field_status("launch_date")
+    assert status == "confirmed"
+    assert "June 2027" in launch.value
+
+    status, features = field_status("core_features")
+    assert status == "confirmed", features.reason
+    expected = (
+        "browse products", "search for items", "add products to their cart",
+        "place orders", "track deliveries", "upi", "cash on delivery",
+        "order confirmation notifications", "update order status",
+        "manage delivery information",
+    )
+    for value in expected:
+        assert value in features.value.casefold(), value
+
+    assert "debit card" not in features.value.casefold()
+    assert "credit card" not in features.value.casefold()
+
+    status, budget = field_status("budget")
+    assert status == "confirmed" and "₹2 lakh" in budget.value
+
+    status, platform = field_status("platform")
+    assert status == "confirmed"
+
+    status, deliverable = field_status("deliverable")
+    assert status == "confirmed"
+    assert "mobile app" in deliverable.value.casefold()
+    assert "admin dashboard" in deliverable.value.casefold()
+
+    status, design = field_status("design_style")
+    assert status == "unclear"
+
+
+def test_portfolio_page_count_survives_a_later_design_reply():
+    original = "I need a portfolio website with a contact form and gallery."
+    first_reply = "It should have five pages: Home, About, Portfolio, Services, and Contact."
+    second_reply = "The website should have a clean, minimalist design with a white background and blue accents."
+
+    first = analyse(original, first_reply)
+    assert find(first, "deliverable")[0] == "confirmed"
+    assert find(first, "page_count")[0] == "confirmed"
+    assert find(first, "page_count")[1].value == "five pages"
+
+    second = analyse(original, second_reply, prior=(first_reply,))
+    status, deliverable = find(second, "deliverable")
+    assert status == "confirmed"
+    assert "portfolio website" in deliverable.value.casefold()
+    assert any(item.source == "client" for item in deliverable.evidence)
+
+    status, page_count = find(second, "page_count")
+    assert status == "confirmed"
+    assert page_count.value == "five pages"
+    assert any(item.source == "reply" and item.reply_index == 0 for item in page_count.evidence)
+
+    status, design = find(second, "design_style")
+    assert status == "unclear"
+    assert "clean" in design.value.casefold() or "minimalist" in design.value.casefold()
+
+
+def test_month_and_year_is_extracted_as_launch_date():
+    result = analyse("We are planning to launch in June 2027.")
+    status, launch = find(result, "launch_date")
+    assert status == "confirmed"
+    assert launch.value == "June 2027"
+
+
+def test_tentative_payment_does_not_downgrade_separate_confirmed_features():
+    text = (
+        "We need a mobile app. Customers must be able to browse products. "
+        "We may include UPI later."
+    )
+    extractor = LocalExtractor()
+    result = build_analysis(
+        text, "", "mobile",
+        extractor.extract(text, "mobile"), [], {},
+    )
+    status, features = find(result, "core_features")
+    assert status == "unclear"
+    assert any(
+        evidence.value == "browse products" and evidence.supported
+        for evidence in features.evidence
+    )
+    assert any(
+        evidence.value == "UPI" and not evidence.supported
+        for evidence in features.evidence
+    )

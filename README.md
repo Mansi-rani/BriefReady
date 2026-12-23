@@ -21,11 +21,11 @@ Open [the workspace](http://127.0.0.1:8000) or [the API documentation](http://12
 
 Open the workspace on port 8000 to use the API. The frontend calls its own origin by default. If hosting the frontend separately, rewrite `/analyse`, `/review`, `/example`, and `/health` to the backend as shown in `docs/vercel.example.json`.
 
-The default **local** extractor is deterministic and works without credentials. Select **Load example**, edit the message, and choose **Analyse request**. Select a source quote to locate its original wording. Use **Edit** to supply a value and supporting client quote. Edits without valid evidence remain unclear. Copy questions or paste a reply to update the brief and view its change history. The workspace is held in the current browser page and is cleared on reload.
+The default **local** extractor is deterministic and works without credentials. Select **Load example**, edit the message, and choose **Analyse request**. Select a source quote to locate its original wording. Use **Edit** to supply a value and supporting client quote. Edits without valid evidence remain unclear. Copy questions or paste a reply to update the brief and view its change history. BriefReady does not store client text by default. Users may explicitly choose **Save on this device** to store and restore a workspace in the current browser profile; it is not synced to an account or uploaded to the server. Choosing **Stop saving** clears the local copy. Browser storage is not encrypted by this application, so do not opt in on a shared device or with sensitive client data.
 
 ## Optional Claude extraction
 
-Copy `backend/.env.example` to `backend/.env` and set `EXTRACTION_MODE=claude`, `ANTHROPIC_API_KEY`, and `CLAUDE_MODEL` to an available model ID. Restart the server after changing the configuration. Claude mode sends client messages and replies to Anthropic and can incur API charges. Review your data-handling requirements before enabling it.
+Copy `backend/.env.example` to `backend/.env` and set `EXTRACTION_MODE=claude`, `ANTHROPIC_API_KEY`, and `CLAUDE_MODEL` to an available model ID. Set `CLAUDE_MAX_TOKENS=1024` and `CLAUDE_MAX_REQUESTS=25` for the conservative defaults, then restart the server. Claude mode sends client messages and replies to Anthropic and can incur API charges. The request counter is process-local and resets when the backend process restarts; it is not a global or daily billing ceiling and can be bypassed by multiple server instances. Configure a provider-side spend limit and platform-level rate limiting before exposing Claude mode publicly. Never commit the API key or paste it into chat; store it as a private environment secret in the deployment platform. Review your data-handling requirements before enabling it.
 
 Set a model ID available to your Anthropic account. The cached example and local mode make no provider calls.
 
@@ -54,13 +54,13 @@ From `backend` with the virtual environment’s Python, run
 ..\.venv\Scripts\python.exe -m tests.benchmark
 ```
 
-The retained standalone browser extractor has a separate regression test, `node frontend/test-local-extractor.cjs`. The workspace uses the API and a fixed cached example. Regenerate the example after changing extraction rules with `python -m deploy.generate_cached_example` from the repository root.
+The retained standalone browser extractor has a separate regression test, `node frontend/test-local-extractor.cjs`. Browser workspace persistence is checked with `node frontend/test-workspace-store.cjs`. The workspace uses the API and a fixed cached example. Regenerate the example after changing extraction rules with `python -m deploy.generate_cached_example` from the repository root.
 
-The benchmark evaluates 20 labelled web requests using the local extractor. It reports case-level false confirmations, missing-field recall, conflict recall, and local processing time. See [validation notes](docs/user_testing_results.md) for definitions and limitations.
+The benchmark evaluates 20 labelled web requests using the local extractor. The latest working-branch CI run (commit `e1609c6`) passed 75 backend tests on Python 3.12 and 75 on Python 3.13, plus browser extractor regression and mobile browser end-to-end smoke tests. It also ran the 20-message exploratory corpus on both Python versions: 21 confirmed, 15 unclear, and 104 missing field classifications (140 total). These counts are not accuracy scores because the exploratory corpus has no independent gold labels. The older labelled benchmark results are documented separately in [validation notes](docs/user_testing_results.md). See the [latest successful CI run](https://github.com/Mansi-rani/BriefReady/actions/runs/51384099323).
 
 ## Demonstration and report
 
-The [illustrated MP4 walkthrough](docs/briefready_walkthrough.mp4) shows the capture, review, question-copy, and reply stages using actual local analysis results. It is a rendered illustration of the workflow. The [Round 2 report](docs/round_2_report.md) records the implementation and validation status.
+The [illustrated MP4 walkthrough](docs/briefready_walkthrough.mp4) shows the capture, review, question-copy, and reply stages using actual local analysis results. It is a rendered illustration of the workflow. The [Round 2 report](docs/round_2_report.md) records the implementation and validation status. A [task-based usability test protocol](docs/usability_test_protocol.md) is provided; participant sessions must be completed and honestly recorded before claiming usability-study results.
 
 To regenerate the video, install `docs/demo-requirements.txt` into the virtual environment and run `python docs/render_demo.py` from the repository root.
 

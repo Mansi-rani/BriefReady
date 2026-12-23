@@ -120,3 +120,66 @@ def test_benchmark_thresholds():
 ])
 def test_project_templates(project, text, field):
     assert field in {item.field for item in analyse(text, project=project).confirmed}
+
+
+def test_negated_currency_budget_is_not_confirmed():
+    analysis = analyse("The website should not launch before March. Budget is not $5000.")
+    assert "budget" not in {item.field for item in analysis.confirmed}
+    budget = next(item for item in analysis.unclear if item.field == "budget")
+    assert "$5000" in budget.value
+
+
+def test_bare_reply_resolves_an_unanswered_launch_date_question():
+    analysis = analyse(
+        "We need a bakery website. Launch in two weeks; launch after two months.",
+        "two weeks",
+    )
+    launch = next(item for item in analysis.confirmed if item.field == "launch_date")
+    assert launch.value == "two weeks"
+    assert any(item.source == "reply" and item.active for item in launch.evidence)
+    assert "launch_date" in analysis.changed_fields
+
+
+def test_inr_suffix_budget_and_first_person_content_owner_are_extracted():
+    analysis = analyse(
+        "We need a dental clinic website. Budget around 40k INR. I will provide the content."
+    )
+    confirmed = {item.field: item for item in analysis.confirmed}
+    assert "40k INR" in confirmed["budget"].value
+    assert "I will provide the content" in confirmed["content_owner"].value
+
+def test_claude_request_cap_blocks_provider_calls(monkeypatch):
+    from app.services import ai_extractor
+
+    monkeypatch.setattr(ai_extractor, "_CLAUDE_REQUESTS_USED", 1)
+    extractor = ClaudeExtractor.__new__(ClaudeExtractor)
+    extractor.max_requests = 1
+    with pytest.raises(ExtractionError) as error:
+        extractor.extract("We need a website.", "web")
+    assert error.value.status_code == 429
+    assert "request cap" in str(error.value).lower()
+
+def test_exploratory_dental_site_and_reversed_content_owner_are_extracted():
+    analysis = analyse("Need a dental clinic site. Content I will provide. Budget approx 40k INR.")
+    confirmed = {item.field: item.value for item in analysis.confirmed}
+    assert "dental clinic site" in confirmed["deliverable"].lower()
+    assert "content" in confirmed["content_owner"].lower()
+
+
+def test_launch_restriction_is_not_misreported_as_launch_date():
+    analysis = analyse("Website should not go live before 15 March.")
+    assert "launch_date" not in {item.field for item in analysis.confirmed}
+    assert "launch_date" in {item.field for item in analysis.unclear}
+
+
+def test_hindi_negation_excludes_ios_but_keeps_android():
+    analysis = analyse("Need an Android app, iOS bilkul nahi.", project="mobile")
+    platform = next(item for item in analysis.confirmed if item.field == "platform")
+    assert "Android" in platform.value
+    assert "iOS" not in platform.value
+
+
+def test_hinglish_content_owner_phrase_is_detected():
+    analysis = analyse("haan 40k ke aas paas, INR. Content hum provide karenge.")
+    content = next(item for item in analysis.confirmed if item.field == "content_owner")
+    assert "hum provide karenge" in content.value.lower()

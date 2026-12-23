@@ -2,11 +2,82 @@
 
 const $ = (id) => document.getElementById(id);
 const apiBase = (window.BRIEFREADY_API_BASE || "").replace(/\/$/, "");
-const state = { response: null, reviewed: {}, evidence: {}, reviewedAt: {}, tab: "all", busy: false,
+const workspaceStore = (() => {
+  try {
+    // Remove the earlier automatic-save preview key: saving is opt-in in this version.
+    window.localStorage.removeItem("briefready.workspace.v1");
+    return globalThis.BriefReadyStore?.create(window.localStorage, "briefready.workspace.optin.v1") || null;
+  } catch (_) { return null; }
+})();
+const state = { response: null, reviewed: {}, evidence: {}, reviewedAt: {}, tab: "all", busy: false, localSaveEnabled: false,
   editing: null, sample: false, savedDraft: null, lastRequest: null };
 const groups = ["confirmed", "unclear", "missing"];
 const groupNames = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
 let toastTimer;
+let persistTimer;
+function persistWorkspace() {
+  if (!state.localSaveEnabled) {
+    $("workspace-save-status").textContent = "Not saved";
+    $("workspace-save-status").title = "BriefReady does not store client text unless you choose Save on this device.";
+    return false;
+  }
+  const snapshot = {
+    localSaveEnabled: true,
+    clientText: $("client-text").value, projectType: $("project-type").value,
+    replyText: $("reply-text").value, response: state.response,
+    reviewed: state.reviewed, evidence: state.evidence, reviewedAt: state.reviewedAt,
+    tab: state.tab, sample: state.sample, savedDraft: state.savedDraft, lastRequest: state.lastRequest,
+  };
+  const saved = !!workspaceStore?.save(snapshot);
+  $("workspace-save-status").textContent = saved ? "Saved locally" : "Storage unavailable";
+  $("workspace-save-status").title = saved
+    ? "Your current brief is stored in this browser on this device."
+    : "Browser storage is unavailable. Keep this tab open to avoid losing your work.";
+  return saved;
+}
+function schedulePersist() {
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(persistWorkspace, 250);
+}
+function restoreWorkspace() {
+  const saved = workspaceStore?.load();
+  if (!saved || typeof saved !== "object" || saved.localSaveEnabled !== true) return false;
+  state.localSaveEnabled = true;
+  $("local-save-toggle").textContent = "Stop saving";
+  $("local-save-toggle").setAttribute("aria-pressed", "true");
+  $("client-text").value = typeof saved.clientText === "string" ? saved.clientText : "";
+  $("project-type").value = ["web", "mobile", "branding"].includes(saved.projectType) ? saved.projectType : "web";
+  $("reply-text").value = typeof saved.replyText === "string" ? saved.replyText : "";
+  try { state.response = saved.response ? validateAnalysisResponse(saved.response) : null; }
+  catch (_) { state.response = null; }
+  state.reviewed = saved.reviewed && typeof saved.reviewed === "object" ? saved.reviewed : {};
+  state.evidence = saved.evidence && typeof saved.evidence === "object" ? saved.evidence : {};
+  state.reviewedAt = saved.reviewedAt && typeof saved.reviewedAt === "object" ? saved.reviewedAt : {};
+  state.tab = ["all", ...groups].includes(saved.tab) ? saved.tab : "all";
+  state.sample = saved.sample === true;
+  const draft = saved.savedDraft && typeof saved.savedDraft === "object" ? saved.savedDraft : null;
+  state.savedDraft = null;
+  if (draft && typeof draft.client === "string" &&
+      ["web", "mobile", "branding"].includes(draft.project) && typeof draft.reply === "string") {
+    try {
+      state.savedDraft = { ...draft, response: draft.response ? validateAnalysisResponse(draft.response) : null };
+    } catch (_) { state.savedDraft = null; }
+  }
+  state.lastRequest = saved.lastRequest && typeof saved.lastRequest === "object" ? saved.lastRequest : null;
+  $("sample-notice").hidden = !(state.sample || state.savedDraft);
+  $("sample-label").textContent = state.sample
+    ? "Cached sample · Example data for demonstration."
+    : "A previous draft is saved in this browser.";
+  $("restore-draft").hidden = !state.savedDraft;
+  $("api-notice").hidden = !state.lastRequest;
+  if (state.lastRequest) {
+    $("api-error").textContent = "A previous analysis did not finish before this page was closed. Retry to complete it.";
+  }
+  if (state.response) render();
+  updateControls();
+  $("workspace-save-status").textContent = "Restored";
+  return true;
+}
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -203,7 +274,10 @@ function renderReview() {
   const container = $("review-content");
   container.replaceChildren();
   $("review-source").hidden = !state.response;
-  if (!state.response) return;
+  if (!state.response) {
+    container.append(element("div", "empty-state", "Analyse a request to see its brief."));
+    return;
+  }
   $("source-preview").textContent = state.response.client_text;
   $("source-full").textContent = state.response.client_text;
   const analysis = state.response.analysis;
@@ -232,7 +306,7 @@ function renderReview() {
     tab.type = "button";
     tab.setAttribute("aria-pressed", String(state.tab === group));
     tab.append(element("span", "tab-count", String(group === "all" ? groups.reduce((n, key) => n + analysis[key].length, 0) : analysis[group].length)));
-    tab.addEventListener("click", () => { state.tab = group; renderReview(); });
+    tab.addEventListener("click", () => { state.tab = group; renderReview(); persistWorkspace(); });
     tabs.append(tab);
   });
   container.append(tabs);
@@ -256,7 +330,8 @@ function renderQuestions() {
   const list = $("questions");
   list.replaceChildren();
   const questions = state.response?.analysis.questions || [];
-  if (!questions.length) list.append(element("p", "muted", "No outstanding questions. Review the brief before sharing."));
+  if (!state.response) list.append(element("p", "muted", "Questions appear after analysis."));
+  else if (!questions.length) list.append(element("p", "muted", "No outstanding questions. Review the brief before sharing."));
   questions.forEach((question, index) => {
     const row = element("div", "question");
     row.append(element("span", "question-number", String(index + 1).padStart(2, "0")), element("span", "", question.text));
@@ -359,11 +434,13 @@ async function saveEdit(event) {
     status: result.status, previous_value: item.value, value });
   $("edit-dialog").close();
   render();
+  persistWorkspace();
   toast(result.status === "confirmed" ? "Reviewed value confirmed." : "Draft saved as unclear.");
 }
 
 async function analyse(body, isReply = false) {
   state.lastRequest = { body, isReply };
+  persistWorkspace();
   $("api-notice").hidden = true;
   setBusy(true);
   try {
@@ -375,6 +452,8 @@ async function analyse(body, isReply = false) {
       state.tab = "all";
     }
     state.response = result;
+    // Reflect backend's inferred template so the selector, brief, and next reply stay in sync.
+    $("project-type").value = result.project_type;
     state.sample = false;
     state.lastRequest = null;
     $("sample-notice").hidden = !state.savedDraft;
@@ -385,12 +464,14 @@ async function analyse(body, isReply = false) {
     if (isReply) $("reply-text").value = "";
     showApiMode(result.engine);
     render();
+    persistWorkspace();
     toast(isReply ? "Brief updated from the client reply." : "Request analysed.");
   } catch (error) {
     $("api-error").textContent = error.message || "Could not reach the API. Please retry.";
     $("api-notice").hidden = false;
     if (error instanceof TypeError || /reach the analysis service|too long/.test(error.message)) showDisconnected();
     $("api-notice").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    persistWorkspace();
   } finally { setBusy(false); }
 }
 
@@ -416,6 +497,7 @@ function loadExample() {
   $("restore-draft").hidden = !state.savedDraft;
   $("api-notice").hidden = true;
   render();
+  persistWorkspace();
 }
 
 function restoreDraft() {
@@ -437,6 +519,7 @@ function restoreDraft() {
   }
   $("api-notice").hidden = !state.lastRequest;
   render();
+  persistWorkspace();
 }
 
 async function copyText(text, success) {
@@ -461,9 +544,18 @@ $("request-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if (!state.busy && $("client-text").value.trim()) analyse({ client_text: $("client-text").value, project_type: $("project-type").value });
 });
+function looksLikeGeneratedQuestions(text) {
+  return /^\s*Hi!\s+To finalise the project brief, could you clarify the following\?/i.test(text);
+}
+
 $("reply-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if (!state.response || state.busy || isStale() || !$("reply-text").value.trim()) return;
+  if (looksLikeGeneratedQuestions($("reply-text").value)) {
+    toast("That looks like BriefReady’s generated question email. Paste the client’s actual reply here instead.");
+    $("reply-text").focus();
+    return;
+  }
   const previous = [...state.response.prior_replies, state.response.reply_text].filter(Boolean);
   if (previous.length > 20) { toast("This brief has reached the reply history limit."); return; }
   analyse({ client_text: state.response.client_text, project_type: state.response.project_type,
@@ -511,9 +603,31 @@ $("view-sample").addEventListener("click", loadExample);
 $("restore-draft").addEventListener("click", restoreDraft);
 $("help-open").addEventListener("click", () => $("help-dialog").showModal());
 document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => $(button.dataset.close).close()));
-$("client-text").addEventListener("input", updateControls);
-$("project-type").addEventListener("change", updateControls);
-$("reply-text").addEventListener("input", updateControls);
+$("client-text").addEventListener("input", () => { updateControls(); schedulePersist(); });
+$("project-type").addEventListener("change", () => { updateControls(); schedulePersist(); });
+$("reply-text").addEventListener("input", () => { updateControls(); schedulePersist(); });
+$("local-save-toggle").addEventListener("click", () => {
+  if (!state.localSaveEnabled) {
+    state.localSaveEnabled = true;
+    $("local-save-toggle").textContent = "Stop saving";
+    $("local-save-toggle").setAttribute("aria-pressed", "true");
+    persistWorkspace();
+    toast("Local saving enabled for this browser only.");
+    return;
+  }
+  if (!window.confirm("Stop saving and clear the locally saved brief? Your current tab will stay open, but this data will not be restored after you leave.")) return;
+  workspaceStore?.clear();
+  state.localSaveEnabled = false;
+  $("local-save-toggle").textContent = "Save on this device";
+  $("local-save-toggle").setAttribute("aria-pressed", "false");
+  $("workspace-save-status").textContent = "Not saved";
+  $("workspace-save-status").title = "No client text is stored by BriefReady.";
+  toast("Local saving stopped and saved data cleared. Your current tab is unchanged.");
+});
+window.addEventListener("beforeunload", () => {
+  clearTimeout(persistTimer);
+  persistWorkspace();
+});
 
 const workflowLinks = [...document.querySelectorAll(".workflow-links a")];
 let lastWorkspaceSection = "#capture";
@@ -538,7 +652,7 @@ if ("IntersectionObserver" in window) {
 
 async function start() {
   updateControls();
-  loadExample();
+  if (!restoreWorkspace()) loadExample();
   await probeApi();
 }
 start();
