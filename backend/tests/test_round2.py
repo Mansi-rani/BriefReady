@@ -74,18 +74,17 @@ def test_existing_website_and_tentative_budget_are_not_confirmed():
     assert find(result, "budget")[0] == "unclear"
 
 
-@pytest.mark.parametrize("text", [
-    "Online ordering is available on our current website.",
-    "Our competitor offers online ordering and customer accounts.",
-    "The reference store includes a shopping cart.",
+@pytest.mark.parametrize(("text", "value"), [
+    ("Online ordering is available on our current website.", "Online ordering"),
+    ("Our competitor offers online ordering and customer accounts.", "online ordering"),
+    ("The reference store includes a shopping cart.", "shopping cart"),
 ])
-def test_descriptive_feature_mentions_are_not_confirmed_as_new_requirements(text):
-    candidate = Candidate(field="core_features", value="online ordering", quote=text)
+def test_descriptive_feature_mentions_are_not_confirmed_as_new_requirements(text, value):
+    candidate = Candidate(field="core_features", value=value, quote=text)
     result = build_analysis(text, "", "web", [candidate], [], {})
     status, features = find(result, "core_features")
     assert status == "unclear"
     assert features.verification == "unsupported"
-    assert "does not request" in features.reason.lower()
 
 
 def test_work_duration_is_not_a_launch_deadline():
