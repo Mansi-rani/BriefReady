@@ -2,12 +2,17 @@
 
 import json
 import re
+from threading import Lock
 from typing import Protocol
 
 from ..config import Settings
 from ..schemas import Candidate, CandidateList, ProjectType
 from .field_rules import RULES, TEMPLATES, explicit_features, field_matches
 from .quote_checker import NEGATIVE, quote_span, statement_at
+
+
+_CLAUDE_REQUEST_LOCK = Lock()
+_CLAUDE_REQUESTS_USED = 0
 
 
 class ExtractionError(Exception):
@@ -63,8 +68,14 @@ class ClaudeExtractor:
         self.client = Anthropic(api_key=settings.anthropic_api_key, timeout=35.0, max_retries=0)
         self.model = settings.claude_model
         self.max_tokens = settings.max_tokens
+        self.max_requests = max(1, settings.claude_max_requests)
 
     def extract(self, source: str, project_type: ProjectType) -> list[Candidate]:
+        global _CLAUDE_REQUESTS_USED
+        with _CLAUDE_REQUEST_LOCK:
+            if _CLAUDE_REQUESTS_USED >= self.max_requests:
+                raise ExtractionError("Claude request cap reached for this server process. Use local mode or restart only after checking provider spend.", 429)
+            _CLAUDE_REQUESTS_USED += 1
         from .field_rules import project_fields
         fields = {name: RULES[name].label for name in project_fields(project_type)}
         instruction = (
