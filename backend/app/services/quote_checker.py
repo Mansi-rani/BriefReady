@@ -299,9 +299,24 @@ def merge_reply(field: str, previous, update):
         # These fields contain multiple independent requirements/responsibilities.
         # A reply about one item must not deactivate unrelated evidence from earlier
         # client messages or replace the entire field with only the latest additions.
+        resolved_values = {
+            comparable(field, entry.value)
+            for entry in new.evidence
+            if entry.value and entry.supported
+            and not value_is_negated(entry.statement, entry.value)
+        }
         combined = []
         for entry in evidence:
-            active = bool(entry.supported and not value_is_negated(entry.statement, entry.value))
+            resolved_by_reply = (
+                entry.source != "reply"
+                and comparable(field, entry.value) in resolved_values
+            )
+            active = bool(
+                entry.supported and not value_is_negated(entry.statement, entry.value)
+                and not value_is_negated(entry.statement, entry.value)
+            )
+            if resolved_by_reply:
+                active = False
             combined.append(entry.model_copy(update={"active": active}))
         active_values = list(dict.fromkeys(
             entry.value for entry in combined if entry.active and entry.value
@@ -309,6 +324,7 @@ def merge_reply(field: str, previous, update):
         tentative_values = list(dict.fromkeys(
             entry.value for entry in combined if entry.value and not entry.supported
             and not value_is_negated(entry.statement, entry.value)
+            and comparable(field, entry.value) not in resolved_values
         ))
         if active_values:
             has_unresolved = bool(tentative_values)
