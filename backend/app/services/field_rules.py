@@ -101,7 +101,8 @@ def field_matches(field: str, text: str):
                 r"requested|looking for)\\b(?:[\\w -]{0,70})$",
                 prefix, re.I,
             )
-            if not request:
+            excluded_context = re.search(r"\\b(?:not|no|without|don['’]t|doesn['’]t|won['’]t)\\b", prefix, re.I)
+            if not request or excluded_context:
                 continue
         # Reference examples describe another product, not this project's requested
         # features. Only keep them when the client explicitly asks to reproduce them.
