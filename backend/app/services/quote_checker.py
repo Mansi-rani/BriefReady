@@ -175,7 +175,15 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
         # something the client is asking us to build. Require an explicit request
         # or inclusion verb for feature claims; keep the narrower fragment fallback
         # for deliverables and platforms.
-        if field == "core_features" and not feature_request:
+        # A feature explicitly included as part of a requested website/store
+        # deliverable (for example, "a retail website with a shopping cart")
+        # is a scoped requirement even without a separate request verb.
+        included_with_deliverable = bool(
+            field == "core_features"
+            and re.search(r"\\b(?:website|site|store)\\b", statement, re.I)
+            and re.search(r"\\bwith\\s+(?:a|an|the)?\\s*$", statement[:value_span.start()] if value_span else "", re.I)
+        )
+        if field == "core_features" and not feature_request and not included_with_deliverable:
             return False, "The statement describes a feature but does not request or require it."
         if not request_word and not starts_as_item and not fragment:
             return False, "The statement does not clearly request this requirement."
