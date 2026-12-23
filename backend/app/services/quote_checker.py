@@ -120,7 +120,7 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
             re.I,
         ))
         tentative_after = bool(re.match(
-            r"\\s*(?:maybe|perhaps|might|could|possibly|optional|undecided|not sure)\\b",
+            r"\s*(?:maybe|perhaps|might|could|possibly|optional|undecided|not sure)\b",
             suffix,
             re.I,
         ))
