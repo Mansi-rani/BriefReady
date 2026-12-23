@@ -87,6 +87,19 @@ def test_descriptive_feature_mentions_are_not_confirmed_as_new_requirements(text
     assert features.verification == "unsupported"
 
 
+@pytest.mark.parametrize(("text", "value"), [
+    ("We need a shopping cart for the new store.", "shopping cart"),
+    ("Please include a shopping cart in the new store.", "shopping cart"),
+    ("We need a shopping cart like the one in the reference store.", "shopping cart"),
+])
+def test_explicit_feature_requests_remain_confirmed(text, value):
+    candidate = Candidate(field="core_features", value=value, quote=text)
+    result = build_analysis(text, "", "web", [candidate], [], {})
+    status, features = find(result, "core_features")
+    assert status == "confirmed"
+    assert features.verification == "supported"
+
+
 def test_work_duration_is_not_a_launch_deadline():
     result = analyse("Testing takes two weeks before launch.")
     assert find(result, "launch_date")[0] == "unclear"
