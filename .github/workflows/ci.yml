@@ -89,3 +89,5 @@ jobs:
         run: node --check frontend/app.js && node --check frontend/workspace-store.js
       - name: Test workspace persistence
         run: node frontend/test-workspace-store.cjs
+      - name: Test accessible workspace navigation
+        run: node frontend/test-accessibility.cjs
