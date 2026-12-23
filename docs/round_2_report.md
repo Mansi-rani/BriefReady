@@ -34,7 +34,7 @@ The service is stateless and has no database. The browser stores no client text 
 
 ## Validation
 
-The repository includes 20 labelled web scenarios. The local extractor is evaluated by `python -m tests.benchmark` from `backend`. The expanded regression suite covers replies, evidence checks, optional fields, conflicts, and malformed provider output. See [validation notes](user_testing_results.md) for measured results.
+The repository includes 20 labelled web scenarios. At commit `0540e75d`, GitHub Actions passed 66 backend tests on both Python 3.12 and Python 3.13, the browser extractor regression test, and the mobile browser end-to-end smoke test. On both Python versions, the benchmark reported 0/20 false-confirmed cases, 58/58 missing-field recall, 10/10 conflict recall, zero false-positive conflicts, and no label differences. Mean local processing time in that CI run was 0.94 ms on Python 3.12 and 1.43 ms on Python 3.13. The local extractor is evaluated by `python -m tests.benchmark` from `backend`. The expanded regression suite covers replies, evidence checks, optional fields, conflicts, and malformed provider output. See [validation notes](user_testing_results.md) for definitions and limitations.
 
 These measurements cover a small curated dataset and exclude HTTP, rendering, and Claude calls. The original report’s 4.2-second end-to-end latency and five-person usability study are supplied figures. The underlying session records were unavailable for independent verification. [Validation notes](user_testing_results.md) distinguish those figures from the local benchmark.
 
