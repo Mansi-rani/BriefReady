@@ -249,7 +249,7 @@ def contradictory(field: str, evidence: list[Evidence]) -> bool:
         return len(values) > 1
     for i, first in enumerate(evidence):
         for second in evidence[i + 1:]:
-            same = comparable(field, first.value) == comparable(field, second.value)
+            same = same_requirement(field, first.value, second.value)
             if same and value_is_negated(first.statement, first.value) != value_is_negated(second.statement, second.value):
                 return True
             if not same and (LIMIT.search(first.statement) or LIMIT.search(second.statement)):
@@ -312,6 +312,21 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             if not valid:
                 issues.append(reason)
         conflict = contradictory(field, evidence)
+        # A tentative or explicitly excluded feature must not downgrade separate,
+        # directly requested features in the same brief. Keep its evidence for
+        # conflict detection, but only let unsupported feature candidates affect
+        # status when no independently supported feature exists.
+        if field == "core_features" and any(entry.supported for entry in evidence):
+            issues = [
+                issue for issue in issues
+                if not any(
+                    not entry.supported
+                    and (value_is_negated(entry.statement, entry.value)
+                         or not FEATURE_REQUEST_WORDS.search(entry.statement)
+                         or TENTATIVE.search(entry.statement))
+                    for entry in evidence
+                )
+            ]
         if conflict:
             reason = "The source contains conflicting statements. Ask the client which applies."
         elif issues:
