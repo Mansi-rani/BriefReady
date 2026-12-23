@@ -39,6 +39,19 @@ CI run: [GitHub Actions push run 246](https://github.com/Mansi-rani/BriefReady/a
 The exploratory run exposed real coverage gaps. Do not report it as "18/20 correct" or claim an accuracy percentage. It has no independent gold labels and includes intentionally context-dependent replies. Add separately reviewed expected labels before calculating precision/recall. Re-run the same corpus after fixes to show changes, and preserve this first-run result as the baseline.
 
 
-## Follow-up fixes in progress
+## Follow-up run after fixes
 
-The first run exposed the dental-clinic/content-owner, launch restriction, and Hinglish platform/content patterns listed above. Backend rules and regression tests have since been updated on the working branch. A fresh CI run is pending; do not treat these follow-up fixes as verified until that run passes. Browser-side generated rules must also be kept in sync before deployment.
+The working branch's latest verified CI run (commit `e1609c6859c462e1e57a847a94cadce00d8dd68e`) reran this 20-message corpus on both Python 3.12 and Python 3.13. Both runs emitted the same aggregate status counts:
+
+| Output status | Field classifications |
+| --- | ---: |
+| Confirmed | 21 |
+| Unclear | 15 |
+| Missing | 104 |
+| Total | 140 |
+
+The run also passed 75 backend tests on each Python version, the browser extractor regression test, and the mobile browser end-to-end smoke test. See [the successful CI run](https://github.com/Mansi-rani/BriefReady/actions/runs/51384099323).
+
+These aggregate counts cannot be compared directly with the first run as an accuracy improvement: the exploratory set has no independent gold labels, and status counts do not identify correct classifications. Review the per-case JSON in the CI logs before making any claim about individual examples. The regression tests specifically cover the dental-site/content-owner extraction, launch restriction, Hinglish Android/iOS negation, and multi-reply portfolio page-count preservation.
+
+The exploratory run remains a smoke test, not a user study or an accuracy evaluation. Five genuine participant sessions, a live Claude API request, and a live screen recording remain separate evidence items.
