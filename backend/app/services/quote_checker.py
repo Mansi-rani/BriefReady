@@ -10,6 +10,7 @@ NEGATIVE = re.compile(r"\b(?:not|no|without|remove|cancel|exclude|excludes|exclu
 RESOLUTION = re.compile(r"\b(?:actually|final|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|now|extend(?:ed|s)?|remains|replace(?:d|s)?)\b", re.I)
 LIMIT = re.compile(r"\b(?:only|limited to|exclud(?:e|es|ed|ing)|without)\b", re.I)
 SEPARATOR = re.compile(r"[.!?](?=\s|$)|[;\n]|\s+but\s+", re.I)
+FEATURE_REQUEST_WORDS = re.compile(r"\\b(?:need|needs|needed|want|wants|build|create|design|develop|deliver|make|request|requested|require|required|add|should|must|would like|looking for)\\b", re.I)
 REQUEST_WORDS = re.compile(r"\b(?:need|needs|needed|want|wants|build|create|design|develop|deliver|make|request|"
                            r"require|required|include|includes|including|add|manage|work|scope|feature|features|"
                            r"support|supports|should|must|would like|looking for)\b", re.I)
@@ -153,13 +154,14 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
         value_span = quote_span(statement, candidate.value)
         starts_as_item = value_span and re.fullmatch(r"\s*(?:(?:a|an|the)\s+)?", statement[:value_span.start()], re.I)
         request_word = REQUEST_WORDS.search(statement)
+        feature_request = FEATURE_REQUEST_WORDS.search(statement)
         fragment = field == "core_features" and re.match(r"\s*(?:a|an)\s+", statement, re.I) and re.search(r"\bwith\b", statement, re.I)
         # Feature phrases at the start of a descriptive sentence are not enough:
         # "Online ordering is available" may describe an existing capability, not
         # something the client is asking us to build. Require an explicit request
         # or inclusion verb for feature claims; keep the narrower fragment fallback
         # for deliverables and platforms.
-        if field == "core_features" and not request_word:
+        if field == "core_features" and not feature_request:
             return False, "The statement describes a feature but does not request or require it."
         if not request_word and not starts_as_item and not fragment:
             return False, "The statement does not clearly request this requirement."
