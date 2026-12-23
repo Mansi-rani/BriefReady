@@ -38,6 +38,10 @@ The repository includes 20 labelled web scenarios. At commit `0540e75d`, GitHub 
 
 These measurements cover a small curated dataset and exclude HTTP, rendering, and Claude calls. The original report’s 4.2-second end-to-end latency and five-person usability study are supplied figures. The underlying session records were unavailable for independent verification. [Validation notes](user_testing_results.md) distinguish those figures from the local benchmark.
 
+## Usability testing status
+
+A repeatable [usability test protocol](usability_test_protocol.md) is included for 3–5 first-time users. It provides a fictional client scenario, seven task-based observations, consent guidance, and a per-session record. **These sessions have not yet been conducted for this build.** The protocol is a plan, not evidence of completed participant testing. The original report's five-person study remains unverified because its underlying session records were unavailable.
+
 ## Demonstration and deployment
 
 The [illustrated walkthrough](briefready_walkthrough.mp4) shows the core workflow using local analysis results. The complete workspace is deployed at [BriefReady on Vercel](https://briefready-puce-one.vercel.app). Public page, health, and analysis requests were verified. The repository also includes a Render service definition and a Vercel rewrite example. A live screen recording remains to be supplied by the project team. The Claude adapter was tested with a simulated response. A live provider call requires credentials and separate verification.
