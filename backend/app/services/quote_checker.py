@@ -180,8 +180,8 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
         # is a scoped requirement even without a separate request verb.
         included_with_deliverable = bool(
             field == "core_features"
-            and re.search(r"\b(?:website|site|store)\\b", statement, re.I)
-            and re.search(r"\bwith\\s+(?:a|an|the)?\\s*$", statement[:value_span.start()] if value_span else "", re.I)
+            and re.search(r"\b(?:website|site|store)\b", statement, re.I)
+            and re.search(r"\bwith\s+(?:a|an|the)?\s*$", statement[:value_span.start()] if value_span else "", re.I)
         )
         if field == "core_features" and not feature_request and not included_with_deliverable:
             return False, "The statement describes a feature but does not request or require it."
