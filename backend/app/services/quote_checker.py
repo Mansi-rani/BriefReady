@@ -139,7 +139,8 @@ def supported(field: str, candidate: Candidate, source: str, span) -> tuple[bool
         preferred_deadline = bool(re.search(r"\b(?:prefer|choose|select|want|use)\b", prefix, re.I)
                                   and re.search(r"\b(?:launch|deadline|go live|release)\b",
                                                 candidate.value + " " + suffix, re.I))
-        if not (date_link or alternative or direct_answer or preferred_deadline):
+        reverse_date_link = bool(re.search(r"\\b(?:launch|deadline|go[- ]live|release)\\s+(?:date|target|window)\\b", suffix, re.I))
+        if not (date_link or alternative or direct_answer or preferred_deadline or reverse_date_link):
             return False, "The duration or date is not clearly linked to the launch deadline."
     if field != "scope" and value_is_negated(statement, candidate.value):
         return False, "The surrounding statement is negated or excludes this value."
@@ -304,8 +305,10 @@ def merge_reply(field: str, previous, update):
         ))
         tentative_values = list(dict.fromkeys(
             entry.value for entry in combined if entry.value and not entry.supported
+            and not value_is_negated(entry.statement, entry.value)
         ))
         if active_values:
+            has_unresolved = bool(tentative_values)
             item = (new if status == "confirmed" and not old.conflict else old).model_copy(update={
                 "value": "; ".join(active_values),
                 "evidence": combined,
@@ -314,7 +317,11 @@ def merge_reply(field: str, previous, update):
                 "reason": "Confirmed requirements are retained across client replies.",
                 "question": "",
             })
-            return "confirmed", item
+            return ("unclear" if has_unresolved else "confirmed"), item.model_copy(update={
+                "verification": "unsupported" if has_unresolved else "supported",
+                "reason": "Some extracted requirements are still tentative." if has_unresolved else item.reason,
+                "question": rule_for(field, "mobile").question if has_unresolved else "",
+            })
         return "unclear", new.model_copy(update={
             "value": "; ".join(tentative_values) or new.value,
             "evidence": combined,
