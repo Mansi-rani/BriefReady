@@ -92,35 +92,40 @@ def explicit_features(text: str):
 def field_matches(field: str, text: str):
     rule = RULES[field]
     for match in re.finditer(rule.pattern, text, re.I):
-        # A deliverable mentioned as context (for example, "accounts for our website")
-        # is not a new request. Require a nearby action that asks us to build it.
         if field == "deliverable":
             prefix = text[max(0, match.start() - 100):match.start()]
             request = re.search(
-                r"\\b(?:need|want|build|create|develop|design|deliver|make|require|"
-                r"requested|looking for)\\b(?:[\\w -]{0,70})$",
+                r"\\b(?:need|want|build|create|develop|design|deliver|make|require|requested|looking for)\\b(?:[\\w -]{0,70})$",
                 prefix, re.I,
             )
-            excluded_context = re.search(r"\\b(?:not|no|without|don['’]t|doesn['’]t|won['’]t)\\b", prefix, re.I)
-            if not request or excluded_context:
+            # Reject only a local negative request, not an unrelated exclusion
+            # elsewhere in the same sentence.
+            negative_request = re.search(
+                r"\\b(?:do not|don't|doesn't|does not|not)\\s+(?:[\\w-]+\\s+){0,3}"
+                r"(?:need|want|require|include|build|create)\\b",
+                prefix, re.I,
+            )
+            if not request or negative_request:
                 continue
-        # Reference examples describe another product, not this project's requested
-        # features. Only keep them when the client explicitly asks to reproduce them.
         if field == "core_features":
             prefix = text[max(0, match.start() - 100):match.start()]
-            explicit_request = re.search(
-                r"\\b(?:need|want|build|create|develop|design|include|add|require|requested|looking for)\\b",
-                prefix, re.I,
-            )
-            excluded_context = re.search(
-                r"\\b(?:not|no|without|don['’]t|doesn['’]t|won['’]t)\\b",
-                prefix, re.I,
-            )
             reference_context = re.search(
-                r"\\b(?:reference|competitor|existing|previous)\\b",
+                r"\\b(?:reference|competitor|existing|previous)\\b", prefix, re.I
+            )
+            request_after_reference = (
+                re.search(
+                    r"\\b(?:need|want|build|create|develop|design|include|add|require|requested|looking for)\\b",
+                    prefix[reference_context.end():], re.I,
+                ) if reference_context else None
+            )
+            negative_request = re.search(
+                r"\\b(?:do not|don't|doesn't|does not|not)\\s+(?:[\\w-]+\\s+){0,3}"
+                r"(?:need|want|require|include|build|create)\\b",
                 prefix, re.I,
             )
-            if reference_context and (not explicit_request or excluded_context):
+            if reference_context and not request_after_reference:
+                continue
+            if negative_request:
                 continue
         if field == "deliverable" and match.group().casefold() in {"app", "application"} and text.strip().casefold() != match.group().casefold():
             if not re.search(r"\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$", text[:match.start()], re.I):
