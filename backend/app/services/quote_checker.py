@@ -59,7 +59,7 @@ def value_is_negated(statement: str, value: str) -> bool:
     suffix = statement[span.end():]
     direct_suffix = re.match(
         r"\s*(?:(?:is|are|will be|should be|be)\s+)?"
-        r"(?:not|isn['’]t|aren['’]t)\b",
+        r"(?:not|isn['’]t|aren['’]t|bilkul\s+nahi)\b",
         suffix,
         re.I,
     )
@@ -151,6 +151,8 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         if tentative_before or tentative_after or undecided_statement:
             return False, "This specific requirement is tentative."
     if field == "launch_date":
+        if re.search(r"\b(?:not|never|must not|should not)\b.{0,50}\b(?:launch|go live|release)\b.{0,25}\bbefore\b", statement, re.I):
+            return False, "This is a restriction on launching before the date, not an agreed launch date."
         position = quote_span(statement, candidate.value)
         prefix = statement[:position.start()] if position else ""
         suffix = statement[position.end():] if position else ""
