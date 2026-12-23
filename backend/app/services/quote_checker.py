@@ -328,19 +328,26 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
         # conflict detection, but only let unsupported feature candidates affect
         # status when no independently supported feature exists.
         if field == "core_features":
-            # Exclusions and explicitly deferred future additions are retained as
-            # evidence, but are not unresolved requirements in the current brief.
-            unresolved_evidence = [
+            # A tentative feature phrased as "may include" remains unresolved.
+            # A separate, weak future possibility phrased as "may add ... later"
+            # does not downgrade an otherwise complete, confirmed feature list.
+            deferred_additions = [
                 entry for entry in evidence
                 if not entry.supported
-                and not value_is_negated(entry.statement, entry.value)
-                and not re.search(
-                    r"\b(?:later|in the future|future release|phase two|phase 2)\b",
-                    entry.statement, re.I,
-                )
+                and re.search(r"\bmay\s+add\b", entry.statement, re.I)
+                and re.search(r"\b(?:later|in the future|future release|phase two|phase 2)\b", entry.statement, re.I)
             ]
-            if any(entry.supported for entry in evidence):
-                issues = [issue for issue in issues if unresolved_evidence]
+            if any(entry.supported for entry in evidence) and deferred_additions:
+                issues = [
+                    issue for issue in issues
+                    if not any(entry in deferred_additions for entry in evidence if not entry.supported)
+                ]
+            # A negative-only feature is still an unresolved decision, not a
+            # missing field: retain its evidence and ask the client to confirm scope.
+            if evidence and not any(entry.supported for entry in evidence) and all(
+                value_is_negated(entry.statement, entry.value) for entry in evidence
+            ):
+                issues.append("The source explicitly excludes this feature; confirm whether it is out of scope.")
         if conflict:
             reason = "The source contains conflicting statements. Ask the client which applies."
         elif issues:
