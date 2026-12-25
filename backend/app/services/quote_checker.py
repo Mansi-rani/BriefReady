@@ -540,6 +540,8 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 issues.append("The client has not decided on the design direction yet.")
             if field == "payment_channel" and payment_channel_undecided:
                 issues.append("The client has identified the payment options but has not chosen a channel yet.")
+            if field == "deferred_scope":
+                issues.append("The client has postponed advanced features but has not identified which features are deferred.")
             if not valid:
                 # A separately excluded platform (for example, "iOS bilkul nahi")
                 # must not downgrade another explicitly requested platform.
