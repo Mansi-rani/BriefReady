@@ -678,6 +678,7 @@ def test_test04_reply_loop_confirms_mvp_deadline_and_preserves_feature_qualifier
     status, deliverable = find(result, "deliverable")
     assert status == "confirmed", deliverable.reason
     assert "MVP" in deliverable.value
+    assert "food delivery application" in deliverable.value.casefold()
 
     status, deadline = find(result, "launch_date")
     assert status == "confirmed", deadline.reason
