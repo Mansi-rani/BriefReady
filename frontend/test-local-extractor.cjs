@@ -195,3 +195,24 @@ assert.ok(clothingReplyResolution.confirmed.some((x) => x.field === "existing_as
 assert.ok(clothingReplyResolution.confirmed.some((x) => x.field === "content_owner" && /descriptions/i.test(x.value)));
 assert.equal(clothingReplyResolution.questions.some((x) => /payment|design/i.test(x.text)), false);
 assert.equal(clothingReplyResolution.confirmed.find((x) => x.field === "budget")?.value.endsWith(","), false);
+
+const portfolioReply = globalThis.BriefReadyLocal.analyse({
+  client_text: "I need a modern and attractive portfolio website. It should look premium, be professional and impress visitors. Include my projects, skills and contact information.",
+  project_type: "web",
+  reply_text: "I prefer a minimalist design with a dark theme, purple highlights and smooth animations. I will share a reference website later."
+}).analysis;
+assert.ok(portfolioReply.confirmed.some((x) => x.field === "deliverable" && /portfolio website/i.test(x.value)));
+const portfolioFeatures = portfolioReply.confirmed.find((x) => x.field === "core_features");
+assert.ok(portfolioFeatures, "portfolio features should be confirmed from the original request");
+for (const feature of ["projects", "skills", "contact information"]) {
+  assert.match(portfolioFeatures.value.toLowerCase(), new RegExp(feature));
+}
+const portfolioStyle = portfolioReply.confirmed.find((x) => x.field === "design_style");
+assert.ok(portfolioStyle, "design preferences from the reply should be confirmed");
+for (const preference of ["minimalist", "dark", "purple", "smooth animations"]) {
+  assert.match(portfolioStyle.value.toLowerCase(), new RegExp(preference));
+}
+assert.ok(portfolioReply.missing.some((x) => x.field === "design_reference"),
+  "a promised reference website must remain missing until a URL or reference is supplied");
+assert.equal(portfolioReply.questions.some((x) => /projects|skills|contact information|design style|dark theme/i.test(x.text)), false,
+  "do not ask again for requirements or design preferences already supplied");
