@@ -132,7 +132,7 @@
       if (!found.length) continue;
       const evidence = [], values = [], issues = [];
       for (const match of found) {
-        const value = match[0].trim();
+        const value = match[0].trim().replace(field === "budget" ? /[ ,;:]+$/g : /$^/, "");
         if (!value || value.length > 500) continue;
         const sentence = sentenceAt(source, match.index, match.index + match[0].length).trim();
         // Audit only the clause containing this candidate. A later "but I'm not
