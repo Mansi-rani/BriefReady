@@ -40,7 +40,7 @@
       "label": "Budget",
       "question": "What budget or budget range should we work within?",
       "priority": 1,
-      "pattern": "(?:(?:around|about|approximately|up to|under|at most)\\s+)?(?:\\bbetween\\s+(?:n\\s*|[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)\\s+and\\s+(?:(?:[$£€₹]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|(?:n\\s*|[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)(?:\\s*(?:to|[-–—])\\s*(?:(?:[$£€₹]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?)?)",
+      "pattern": "(?:(?:around|about|approximately|up to|under|at most)\\s+)?(?:(?:between\\s+)?(?:n\\s*|[$£€₹]\\s*|(?:USD|GBP|EUR|INR|Rs\\.?)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?(?:\\s*(?:to|[-–—]|and)\\s*(?:[$£€₹]\\s*|(?:USD|GBP|EUR|INR|Rs\\.?)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?)?)",
       "context": "\\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\\b"
     },
     "existing_assets": {
