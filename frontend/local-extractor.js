@@ -91,16 +91,17 @@
   }
 
   function mergeFeatureValues(previous, incoming) {
-    const values = previous.split("; ").map((value) => value.trim()).filter(Boolean);
-    for (const candidate of incoming.split("; ").map((value) => value.trim()).filter(Boolean)) {
-      const candidateWords = new Set(normalize(candidate).split(" "));
+    const values = [];
+    const clean = (value) => normalize(value).replace(/^(?:a|an|the)\\s+/, "");
+    for (const candidate of (previous + "; " + incoming).split("; ").map((value) => value.trim()).filter(Boolean)) {
+      const candidateWords = new Set(clean(candidate).split(" "));
       const index = values.findIndex((existing) => {
-        const existingWords = new Set(normalize(existing).split(" "));
+        const existingWords = new Set(clean(existing).split(" "));
         return [...existingWords].every((word) => candidateWords.has(word)) ||
           [...candidateWords].every((word) => existingWords.has(word));
       });
       if (index < 0) values.push(candidate);
-      else if (candidateWords.size > new Set(normalize(values[index]).split(" ")).size) values[index] = candidate;
+      else if (candidateWords.size > new Set(clean(values[index]).split(" ")).size) values[index] = candidate;
     }
     return values.join("; ");
   }
@@ -125,6 +126,16 @@
     for (const field of fields) {
       const rule = ruleFor(field, project);
       let found = matches(field, source).slice(0, 100);
+      if (field === "launch_date") {
+        const extension = source.match(/\\b(?:extend|extended|move|moved|push|pushed)\\b.{0,55}\\b(?:deadline|launch|delivery)\\b[\\s\\S]{0,35}?((?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?:business\\s+)?(?:days?|weeks?|months?))\\b|\\b(?:deadline|launch|delivery)\\b.{0,35}\\b(?:extend|extended|move|moved|push|pushed)\\b[\\s\\S]{0,35}?((?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?:business\\s+)?(?:days?|weeks?|months?))\\b/i);
+        const extendedValue = extension && (extension[1] || extension[2]);
+        if (extendedValue) {
+          const start = source.indexOf(extendedValue);
+          const synthetic = [extendedValue];
+          synthetic.index = start;
+          found = [synthetic];
+        }
+      }
       if (field === "payment_channel") {
         const undecided = source.match(/\bnot sure\b[\s\S]{0,120}\bpayments?\b[\s\S]{0,120}\b(?:on|through|via)\s+(?:the\s+)?website\b[\s\S]{0,80}\bor\b[\s\S]{0,40}\bWhatsApp\b/i);
         const explicit = source.match(/payments?\s+(?:should\s+be\s+)?(?:processed|made|taken)\s+(?:on|through|via)\s+(?:the\s+)?(website|WhatsApp)\b/i);
