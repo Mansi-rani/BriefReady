@@ -109,7 +109,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         )
     )
     explicit_feature = field == "core_features" and normalize(candidate.value) in {
-        normalize(value) for value in explicit_features(statement_at(source, span.start(), span.end()))
+        normalize(value) for value in explicit_features(source)
     }
     if not exact_field and not explicit_feature:
         return False, "The cited wording does not establish this field."
@@ -222,7 +222,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             and re.search(r"\b(?:website|site|store)\b", statement, re.I)
             and re.search(r"\bwith\s+(?:a|an|the)?\s*$", statement[:value_span.start()] if value_span else "", re.I)
         )
-        if field == "core_features" and not feature_request and not included_with_deliverable:
+        if field == "core_features" and not feature_request and not included_with_deliverable and not explicit_feature:
             return False, "The statement describes a feature but does not request or require it."
         if not request_word and not starts_as_item and not fragment:
             return False, "The statement does not clearly request this requirement."
