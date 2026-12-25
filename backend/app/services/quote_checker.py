@@ -456,7 +456,7 @@ def merge_evidence(first: list[Evidence], second: list[Evidence]) -> list[Eviden
     return first + [item for item in second if item not in first]
 
 
-def merge_reply(field: str, previous, update):
+def merge_reply(field: str, previous, update, project_type: ProjectType = "web"):
     if not previous:
         return update
     old_status, old = previous
@@ -635,7 +635,7 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
                                 allow_bare_launch_date=allow_bare_launch_date)
         for field, update in updates.items():
             before = latest.get(field)
-            after = merge_reply(field, before, update)
+            after = merge_reply(field, before, update, project_type)
             latest[field] = after
             if record(field, before, after, "reply", index):
                 changed.append(field)
