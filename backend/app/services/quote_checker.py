@@ -536,7 +536,7 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
             return ("unclear" if has_unresolved else "confirmed"), item.model_copy(update={
                 "verification": "unsupported" if has_unresolved else "supported",
                 "reason": "Some extracted requirements are still tentative." if has_unresolved else item.reason,
-                "question": rule_for(field, "mobile").question if has_unresolved else "",
+                "question": rule_for(field, project_type).question if has_unresolved else "",
             })
         return "unclear", new.model_copy(update={
             "value": "; ".join(tentative_values) or new.value,
