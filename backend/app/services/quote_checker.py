@@ -224,7 +224,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         )
         if field == "core_features" and not feature_request and not included_with_deliverable and not explicit_feature:
             return False, "The statement describes a feature but does not request or require it."
-        if not request_word and not starts_as_item and not fragment:
+        if not request_word and not starts_as_item and not fragment and not explicit_feature:
             return False, "The statement does not clearly request this requirement."
     if field == "design_style" and not STYLE_REFERENCE.search(candidate.value) and not re.search(
         r"\b(?:suggest|prefer|please use|follow|choose|go with)\b", statement, re.I
