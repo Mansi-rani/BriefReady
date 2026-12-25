@@ -1238,8 +1238,8 @@ def test_vague_business_request_generates_complete_discovery_questions():
     )
     result = analyse(source)
     status, style = find(result, "design_style")
-    assert status == "unclear"
-    assert style.value == "modern"
+    assert status == "missing"
+    assert style.value == ""
     assert [question.text for question in result.questions] == [
         "What type of business do you operate?",
         "Are you looking for a website, mobile application or another digital solution?",
