@@ -579,6 +579,15 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
             values = list(dict.fromkeys((old.value + "; " + new.value).split("; ")))
             return "confirmed", old.model_copy(update={"value": "; ".join(values), "evidence": evidence})
     elif field == "deliverable":
+        # MVP is a delivery phase/scope modifier, not a competing product type.
+        # Preserve the product named in the original request and attach the MVP scope.
+        mvp_modifier = bool(re.fullmatch(r"(?:MVP|MVP\s+(?:web|mobile)\s+app)", new.value.strip(), re.I))
+        if mvp_modifier and old_status == "confirmed" and status == "confirmed":
+            combined_value = old.value if re.search(r"\bMVP\b", old.value, re.I) else f"{old.value} MVP"
+            return "confirmed", old.model_copy(update={
+                "value": combined_value, "evidence": evidence, "conflict": False,
+                "verification": "supported", "reason": "", "question": "",
+            })
         # Generic wording in a later reply must not erase a more informative original deliverable.
         active_evidence = [entry for entry in evidence if entry.active]
         conflict = old.conflict or new.conflict or contradictory(field, active_evidence)
