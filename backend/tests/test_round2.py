@@ -813,8 +813,15 @@ def test_ambiguous_clothing_website_extracts_clear_requirements_and_isolates_pay
     assert status == "confirmed" and "₹50,000" in budget.value
     status, owner = find(result, "content_owner")
     assert status == "confirmed" and "logo" in owner.value.casefold()
-    assert find(result, "launch_date")[0] == "missing"
+    assert find(result, "launch_date")[0] == "unclear"
+    assert "vague timing" in find(result, "launch_date")[1].reason.casefold()
     assert find(result, "design_style")[0] == "unclear"
+    assert find(result, "design_style")[1].evidence[0].supported
     assert find(result, "page_count")[0] == "missing"
-    assert {"deliverable", "core_features", "budget", "content_owner"} <= {q.field for q in result.questions} | {item.field for item in result.confirmed}
+    feature_evidence = find(result, "core_features")[1].evidence
+    assert any(item.value.casefold() == "view products" and item.supported for item in feature_evidence)
+    assert any(item.value.casefold() == "contact us" and item.supported for item in feature_evidence)
+    assert any(item.value.casefold() == "payments" and not item.supported for item in feature_evidence)
+    assert "whatsapp" not in find(result, "core_features")[1].value.casefold()
     assert any("payment" in q.text.casefold() or "shopping" in q.text.casefold() for q in result.questions)
+    assert any("product photos" in q.text.casefold() for q in result.questions)
