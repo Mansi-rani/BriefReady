@@ -717,3 +717,23 @@ def test_test04_initial_budget_conflict_always_generates_direct_client_question(
     assert "₹1 lakh" in question.text
     assert "₹60,000" in question.text
     assert question.text.rstrip().endswith("?")
+
+
+@pytest.mark.parametrize(("field", "values", "project_type"), [
+    ("budget", ["₹1 lakh", "₹60,000"], "web"),
+    ("launch_date", ["30 days", "45 days"], "mobile"),
+    ("page_count", ["five pages", "eight pages"], "web"),
+    ("platform", ["Android", "iOS"], "mobile"),
+    ("deliverable", ["website", "mobile app"], "web"),
+    ("design_style", ["minimalist", "bold"], "branding"),
+    ("content_owner", ["client provides copy", "agency writes copy"], "web"),
+    ("usage", ["digital only", "print and packaging"], "branding"),
+    ("scope", ["basic MVP", "full platform"], "web"),
+])
+def test_conflict_questions_are_dynamic_for_any_field(field, values, project_type):
+    from app.services.quote_checker import conflict_question
+
+    question = conflict_question(field, values, project_type)
+    assert question.endswith("?")
+    assert all(value in question for value in values)
+    assert "Which" in question
