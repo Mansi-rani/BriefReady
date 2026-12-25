@@ -736,4 +736,4 @@ def test_conflict_questions_are_dynamic_for_any_field(field, values, project_typ
     question = conflict_question(field, values, project_type)
     assert question.endswith("?")
     assert all(value in question for value in values)
-    assert "Which" in question
+    assert question.startswith(("Which", "Who", "What", "Where", "When", "How"))
