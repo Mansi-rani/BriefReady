@@ -1111,9 +1111,9 @@ def test_test07_hinglish_reply_confirms_budget_deadline_and_admin_panel():
 
     budget_status, budget = find(result, "budget")
     assert budget_status == "confirmed", budget.reason
-    assert "35,000" in budget.value.replace(",", "")
+    assert "35000" in budget.value.replace(",", "")
     assert any(
-        entry.source == "reply" and entry.supported and "35,000" in entry.quote.replace(",", "")
+        entry.source == "reply" and entry.supported and "35000" in entry.quote.replace(",", "")
         for entry in budget.evidence
     )
 
