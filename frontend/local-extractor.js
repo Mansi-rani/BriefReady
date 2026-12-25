@@ -214,6 +214,13 @@
           values.push(value);
         }
       }
+      if (field === "budget") {
+        const supportedAmounts = [...new Set(evidence.filter((entry) => entry.supported).map((entry) => entry.value))];
+        if (supportedAmounts.length) {
+          values.splice(0, values.length, ...supportedAmounts);
+          issues.length = 0;
+        }
+      }
       if (!values.length) continue;
       const distinctValues = [...new Set(values.map((value) => comparable(field, value)))];
       const deliverableConflict = field === "deliverable" && distinctValues.some((value, index) =>
