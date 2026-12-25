@@ -29,8 +29,10 @@ RULES = {
     "budget": FieldRule("Budget", "What budget or budget range should we work within?", 1,
         rf"(?:(?:around|about|approximately|up to|under|at most)\s+)?(?:\bbetween\s+{MONEY_AMOUNT}\s+and\s+{RANGE_END}|{MONEY_AMOUNT}(?:\s*(?:to|[-–—])\s*{RANGE_END})?)",
         r"\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\b"),
-    "content_owner": FieldRule("Content ownership", "Who will supply the copy, images, and brand assets?", 2,
-        r"\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\s+(?:will|shall|must|should|can|need to|are to)\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\s+[^,.;!?]+|\b(?:content|copy|text|photos?|images?|assets?)\s+(?:I|we|hum|client|agency)\s+(?:will\s+)?(?:provide|supply|write|create|produce|deliver|handle)(?:\s+kar(?:enge|unga|ungi))?\b|\b(?:we|our team|I)\s+expect\s+(?:your|the)\s+team\s+to\s+(?:write|create|prepare|produce|provide)\s+[^,.;!?]+|\b(?:we|I)\s+(?:already\s+)?have\s+(?:a\s+)?(?:company\s+)?logo\b"),
+    "content_owner": FieldRule("Content ownership", "Who will supply the copy, images, and product descriptions?", 2,
+        r"\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\s+(?:will|shall|must|should|can|need to|are to)\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\s+[^,.;!?]+|\b(?:content|copy|text|photos?|images?|assets?)\s+(?:I|we|hum|client|agency)\s+(?:will\s+)?(?:provide|supply|write|create|produce|deliver|handle)(?:\s+kar(?:enge|unga|ungi))?\b|\b(?:we|our team|I)\s+expect\s+(?:your|the)\s+team\s+to\s+(?:write|create|prepare|produce|provide)\s+[^,.;!?]+"),
+    "existing_assets": FieldRule("Existing assets", "Which existing assets do you already have?", 2,
+        r"\b(?:we|I)\s+(?:already\s+)?have\s+(?:a\s+)?(?:company\s+)?(?:logo|brand guidelines|brand assets)\b"),
     "page_count": FieldRule("Page count", "How many pages should the website include?", 2,
         rf"\b{NUMBER}\s+(?:web\s+)?pages?\b"),
     "platform": FieldRule("Target platforms", "Should the app support iOS, Android, or both?", 2,
@@ -50,7 +52,7 @@ TEMPLATES = {
     "mobile": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "platform"),
     "branding": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "usage"),
 }
-OPTIONAL_FIELDS = ("scope", "payment_channel")
+OPTIONAL_FIELDS = ("scope", "payment_channel", "existing_assets")
 
 PROJECT_COPY = {
     "mobile": {
