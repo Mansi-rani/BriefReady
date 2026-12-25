@@ -806,6 +806,32 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
         for entry in combined:
             if not (entry.active and entry.value):
                 continue
+            # Keep an access-control rule intact instead of collapsing it into
+            # the shorter generic "create an account" feature. The qualifier
+            # (account required to borrow/reserve) changes the actual behaviour.
+            account_gate = bool(re.fullmatch(
+                r"must\\s+create\\s+an?\\s+account\\s+to\\s+borrow\\s+or\\s+reserve\\s+books?",
+                entry.value.strip(), re.I,
+            ))
+            generic_account = bool(re.fullmatch(
+                r"(?:create|register)\\s+(?:a|an)\\s+account",
+                entry.value.strip(), re.I,
+            ))
+            if account_gate:
+                active_values = [
+                    value for value in active_values
+                    if not re.fullmatch(
+                        r"(?:create|register)\\s+(?:a|an)\\s+account",
+                        value.strip(), re.I,
+                    )
+                ]
+                active_values.append(entry.value)
+                continue
+            if generic_account and any(re.fullmatch(
+                r"must\\s+create\\s+an?\\s+account\\s+to\\s+borrow\\s+or\\s+reserve\\s+books?",
+                value.strip(), re.I,
+            ) for value in active_values):
+                continue
             if not any(same_requirement(field, entry.value, value) for value in active_values):
                 active_values.append(entry.value)
         tentative_values = list(dict.fromkeys(
