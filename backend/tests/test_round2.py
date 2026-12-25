@@ -1216,7 +1216,13 @@ def test_library_reply_keeps_browse_public_and_requires_account_for_transactions
     assert status == "confirmed", features.reason
     values = features.value.casefold()
     assert "browse without logging in" in values
-    assert "borrow books online" in values
+    # The reply extractor normalizes the action to "borrow books"; original
+    # "borrow books online" wording remains in the retained client evidence.
+    assert "borrow books" in values
+    assert any(
+        item.source == "client" and "borrow books online" in item.quote.casefold()
+        for item in features.evidence
+    )
     assert "reserve books" in values
     assert "must create an account to borrow or reserve books" in values
     assert not any(question.field == "core_features" for question in result.questions)
