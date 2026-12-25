@@ -204,7 +204,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
                                   and re.search(r"\b(?:launch|deadline|go live|release)\b",
                                                 candidate.value + " " + suffix, re.I))
         reverse_date_link = bool(re.search(r"\b(?:launch|deadline|go[- ]live|release)\s+(?:date|target|window)\b", suffix, re.I))
-        if not (date_link or alternative or direct_answer or preferred_deadline or reverse_date_link):
+        if not (date_link or hinglish_date_link or alternative or direct_answer or preferred_deadline or reverse_date_link):
             return False, "The duration or date is not clearly linked to the launch deadline."
     if field != "scope" and value_is_negated(statement, candidate.value):
         return False, "The surrounding statement is negated or excludes this value."
