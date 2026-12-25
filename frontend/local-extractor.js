@@ -61,6 +61,7 @@
         const clause = sentenceAt(text, match.index, match.index + match[0].length);
         if (/\\b(?:payment|payments|pay|WhatsApp)\\b/i.test(clause)) return false;
       }
+      if (field === "core_features" && /^(?:WhatsApp|WhatsApp payments?)$/i.test(match[0])) return false;
       if (field === "content_owner" && !contentWords.test(match[0])) return false;
       if (field === "deliverable") {
         const beforeMatch = text.slice(0, match.index);
@@ -119,24 +120,45 @@
       if (!found.length) continue;
       const evidence = [], values = [], issues = [];
       for (const match of found) {
-        const quote = match[0].trim();
-        if (!quote || quote.length > 500) continue;
-        const start = source.indexOf(quote);
-        const sentence = sentenceAt(source, start, start + quote.length);
-        if (rule.context && !new RegExp(rule.context, "i").test(sentence)) issues.push("The surrounding text does not establish this field.");
-        else if (!(field === "content_owner" && /\b(?:already have|currently have|existing)\b/i.test(quote)) && /\b(?:maybe|perhaps|might|not|no|without|remove|cancel|exclude|don['’]t|undecided|either)\b/i.test(sentence)) issues.push("The surrounding statement is tentative or negated.");
-        else if (sentence.trim().endsWith("?") || /^\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b/i.test(sentence)) issues.push("This is a question, not a confirmed client requirement.");
-        else if (field === "design_style" && !styleReference.test(quote)) issues.push("A style adjective needs a concrete reference or brand guidelines.");
-        if (!evidence.some((entry) => entry.quote === quote)) evidence.push({ quote, source: origin });
-        if (!values.includes(quote)) {
+        const value = match[0].trim();
+        if (!value || value.length > 500) continue;
+        const sentence = sentenceAt(source, match.index, match.index + match[0].length).trim();
+        // Audit only the clause containing this candidate. A later "but I'm not
+        // sure..." must not downgrade an earlier, independently requested feature.
+        const clause = (sentence.split(/\\s+but\\s+/i).find((part) =>
+          part.toLowerCase().includes(value.toLowerCase())) || sentence).trim();
+        let issue = "";
+        if (rule.context && !new RegExp(rule.context, "i").test(clause)) {
+          issue = "The surrounding text does not establish this field.";
+        } else if (field === "launch_date" && /^(?:soon|asap|as soon as possible|urgently)$/i.test(value)) {
+          issue = "The client gave a vague timing preference, not a usable launch date.";
+        } else if (field === "design_style" && /\\b(?:not decided on|have not decided on|haven't decided on)\\s+(?:the\\s+)?design\\b/i.test(value)) {
+          issue = "The client has not decided on the design direction yet.";
+        } else if (!(field === "content_owner" && /\\b(?:already have|currently have|existing)\\b/i.test(clause)) &&
+          /\\b(?:maybe|perhaps|might|not sure|no|without|remove|cancel|exclude|don't|undecided|either)\\b/i.test(clause)) {
+          issue = "This specific requirement is tentative or negated.";
+        } else if (sentence.endsWith("?") ||
+          /^\\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\\b/i.test(clause)) {
+          issue = "This is a question, not a confirmed client requirement.";
+        } else if (field === "design_style" && !styleReference.test(value)) {
+          issue = "A style adjective needs a concrete reference or brand guidelines.";
+        }
+        if (issue && !issues.includes(issue)) issues.push(issue);
+        if (!evidence.some((entry) => entry.value === value && entry.quote === sentence)) {
+          evidence.push({
+            quote: sentence, statement: sentence, value, source: origin,
+            supported: !issue || (field === "design_style" && /not decided|haven't decided/i.test(value)),
+          });
+        }
+        if (!values.includes(value)) {
           if (field === "deliverable") {
-            const words = new Set(normalize(quote).split(" "));
-            if ([...values].some((value) => [...words].every((word) => normalize(value).split(" ").includes(word)))) continue;
+            const words = new Set(normalize(value).split(" "));
+            if ([...values].some((existing) => [...words].every((word) => normalize(existing).split(" ").includes(word)))) continue;
             for (let i = values.length - 1; i >= 0; i--) {
               if (normalize(values[i]).split(" ").every((word) => words.has(word))) values.splice(i, 1);
             }
           }
-          values.push(quote);
+          values.push(value);
         }
       }
       if (!values.length) continue;
@@ -151,10 +173,15 @@
       const conflict = deliverableConflict ||
         (["launch_date", "budget", "page_count"].includes(field) && distinctValues.length > 1);
       const reason = conflict ? "Different values were mentioned. Confirm which one applies." : (issues[0] || "");
-      const paymentChoice = field === "core_features" && found.some((match) => /payment|WhatsApp/i.test(sentenceAt(source, match.index, match.index + match[0].length))) && /(?:payment|WhatsApp)[\s\S]{0,100}\bor\b/i.test(source);
-      const question = conflict && field === "launch_date" ? "Which launch window should we use: " + values.join(" or ") + "?" : (paymentChoice && issues.length ? "Should payments be processed on the website or through WhatsApp?" : (reason ? rule.question : ""));
+      const paymentChoice = field === "core_features" &&
+        found.some((match) => /payment/i.test(match[0])) &&
+        /payments?[\\s\\S]{0,120}\\b(?:or|versus)\\b[\\s\\S]{0,80}WhatsApp|WhatsApp[\\s\\S]{0,100}\\b(?:or|versus)\\b[\\s\\S]{0,80}website/i.test(source);
+      const question = conflict && field === "launch_date"
+        ? "Which launch window should we use: " + values.join(" or ") + "?"
+        : (paymentChoice ? "Should payments be processed on the website or through WhatsApp?" : (reason ? rule.question : ""));
       results[field] = { state: conflict || issues.length ? "unclear" : "confirmed", item: {
-        field, label: rule.label, value: values.join("; "), evidence, reason, question, priority: rule.priority, reviewed: false, conflict,
+        field, label: rule.label, value: values.join("; "), evidence, reason, question,
+        priority: rule.priority, reviewed: false, conflict,
         verification: conflict || issues.length ? "unsupported" : "supported",
       } };
     }
@@ -320,6 +347,15 @@
       ? [...groups.unclear, ...groups.missing].filter((item) => item.field === "deliverable")
       : [...groups.unclear, ...groups.missing];
     const questions = questionItems.map((item) => ({ field: item.field, text: item.question, priority: item.priority }));
+    const owner = latest.content_owner;
+    if (owner?.state === "confirmed" && /\\blogo\\b/i.test(owner.item.value) &&
+        !/\\b(?:copy|content|photos?|images?|descriptions?)\\b/i.test(sources.join(" "))) {
+      questions.push({
+        field: "content_owner",
+        text: "Will you provide the product photos and descriptions, or should we create them?",
+        priority: ruleFor("content_owner", project).priority,
+      });
+    }
     questions.sort((a, b) => a.priority - b.priority || fields.indexOf(a.field) - fields.indexOf(b.field));
     return { request_id: globalThis.crypto?.randomUUID?.() || `local-${Date.now()}`, project_type: project,
       client_text: body.client_text, reply_text: reply, prior_replies: prior, engine: "local",
