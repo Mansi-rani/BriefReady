@@ -195,7 +195,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             return False, "The statement describes a feature but does not request or require it."
         if not request_word and not starts_as_item and not fragment:
             return False, "The statement does not clearly request this requirement."
-    if field == "design_style" and not STYLE_REFERENCE.search(candidate.value):
+    if field == "design_style" and not STYLE_REFERENCE.search(source):
         return False, "A style adjective needs a concrete reference or brand guidelines."
     return True, "The cited statement directly supports this value."
 
@@ -220,6 +220,13 @@ def same_requirement(field: str, first: str, second: str) -> bool:
     second_value = comparable(field, second)
     if first_value == second_value:
         return True
+    if field == "core_features":
+        aliases = (
+            {"login", "customer login", "user login", "customer log-in"},
+            {"payment integration", "online payments", "online payment", "payment processing"},
+        )
+        if any(first_value in group and second_value in group for group in aliases):
+            return True
 
     def tokens(value: str) -> set[str]:
         result = set(value.split())
@@ -493,9 +500,12 @@ def merge_reply(field: str, previous, update):
             if resolved_by_reply or excluded_by_reply:
                 active = False
             combined.append(entry.model_copy(update={"active": active}))
-        active_values = list(dict.fromkeys(
-            entry.value for entry in combined if entry.active and entry.value
-        ))
+        active_values = []
+        for entry in combined:
+            if not entry.active or not entry.value:
+                continue
+            if not any(same_requirement(field, entry.value, value) for value in active_values):
+                active_values.append(entry.value)
         tentative_values = list(dict.fromkeys(
             entry.value for entry in combined if entry.value and not entry.supported
             and not value_is_negated(entry.statement, entry.value)
