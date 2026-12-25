@@ -19,7 +19,7 @@
       "label": "Design style",
       "question": "What visual style would you prefer for the website (for example, modern, minimal, or traditional)?",
       "priority": 3,
-      "pattern": "\\b(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|(?:brand|design) guidelines|https?://[^\\s,;]+)\\b|\\b(?:not decided on|have not decided on|haven't decided on)\\s+(?:the\\s+)?design\\b",
+      "pattern": "\\b(?:modern|simple|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|(?:brand|design) guidelines|https?://[^\\s,;]+)\\b|\\b(?:not decided on|have not decided on|haven't decided on)\\s+(?:the\\s+)?design\\b",
       "context": ""
     },
     "launch_date": {
