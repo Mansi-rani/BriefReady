@@ -26,6 +26,20 @@ def find(analysis, field):
     raise AssertionError(f"Missing field {field}")
 
 
+def test_portfolio_include_my_features_are_confirmed_with_source_evidence():
+    source = (
+        "I need a modern and attractive portfolio website. "
+        "It should look premium, be professional and impress visitors. "
+        "Include my projects, skills and contact information."
+    )
+    result = analyse(source)
+    status, features = find(result, "core_features")
+    assert status == "confirmed"
+    assert all(value in features.value for value in ("projects", "skills", "contact information"))
+    assert features.verification == "supported"
+    assert not features.question
+
+
 def test_grocery_reference_and_exclusion_do_not_contaminate_requested_brief():
     text = (
         "I need a grocery shopping website with product search, a shopping cart and online payments. "
