@@ -792,10 +792,12 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
         if field in latest:
             status, item = latest[field]
             groups[status].append(item.model_copy(update={"required": field in required}))
-        elif field in required:
-            groups["missing"].append(missing_field(field, project_type))
+        elif field in required or field == "design_reference":
+            groups["missing"].append(
+                missing_field(field, project_type).model_copy(update={"required": field in required})
+            )
     deliverable_unresolved = any(item.field == "deliverable" for item in groups["unclear"] + groups["missing"])
-    question_items = (groups["unclear"] + groups["missing"])
+    question_items = [item for item in (groups["unclear"] + groups["missing"]) if item.required]
     if deliverable_unresolved:
         # Hold back questions whose scope depends on knowing what is being built,
         # but never hide an independent, high-impact budget conflict.
