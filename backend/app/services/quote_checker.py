@@ -97,7 +97,7 @@ def value_is_negated(statement: str, value: str) -> bool:
     negative_before_value = negative_intent_before_value or re.search(
         r"\b(?:do(?:es)?\s+not|not|no|without|remove|cancel|exclude|excludes|excluded|excluding|"
         r"don['’]t|doesn['’]t|won['’]t)\b(?:\s+[\w'-]+|\s*[$£€₹]){0,8}\s*$",
-        prefix,
+        negation_prefix,
         re.I,
     ) or re.search(
         r"\b(?:do|does|did|will|would|should)\s+not\s+"
