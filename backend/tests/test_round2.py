@@ -811,7 +811,7 @@ def test_ambiguous_clothing_website_extracts_clear_requirements_and_isolates_pay
 
     status, budget = find(result, "budget")
     assert status == "confirmed" and "₹50,000" in budget.value
-    status, owner = find(result, "content_owner")
+    status, owner = find(result, "existing_assets")
     assert status == "confirmed" and "logo" in owner.value.casefold()
     assert find(result, "launch_date")[0] == "unclear"
     assert "vague timing" in find(result, "launch_date")[1].reason.casefold()
