@@ -108,7 +108,7 @@ def field_matches(field: str, text: str):
             left = max(text.rfind(mark, 0, match.start()) for mark in ".!?;\n") + 1
             ends = [text.find(mark, match.end()) for mark in ".!?;\n" if text.find(mark, match.end()) >= 0]
             clause = text[left:min(ends) if ends else len(text)]
-            if re.search(r"\b(?:payment|payments|pay|WhatsApp)\b", clause, re.I):
+            if re.search(r"\bpayments?\b", clause, re.I) and re.search(r"\bWhatsApp\b", clause, re.I) and re.search(r"\bor\b", clause, re.I):
                 continue
         if field == "deliverable" and match.group().casefold() in {"app", "application"} and text.strip().casefold() != match.group().casefold():
             if not re.search(r"\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$", text[:match.start()], re.I):
