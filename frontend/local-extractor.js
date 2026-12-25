@@ -2,7 +2,7 @@
 // The field patterns and templates are generated from the backend rules.
 (function () {
   "use strict";
-  const { rules, templates } = globalThis.BriefReadyRules;
+  const { rules, templates, optional_fields = [] } = globalThis.BriefReadyRules;
   const example = "I need a modern bakery website with online ordering. Launch in two weeks; we can launch after two months.";
   const normalize = (text) => text.trim().replace(/\s+/g, " ").toLowerCase();
   const projectTerms = {
@@ -55,8 +55,11 @@
   function matches(field, text) {
     const pattern = new RegExp(rules[field].pattern, "gi");
     return [...text.matchAll(pattern)].filter((match) => {
-      if (field === "core_features" && /^(?:payment|payments)$/i.test(match[0]) &&
-          /^\s+(?:methods?|options?)\b/i.test(text.slice(match.index + match[0].length))) return false;
+      if (field === "core_features" && /^(?:payment|payments)$/i.test(match[0])) {
+        const clause = sentenceAt(text, match.index, match.index + match[0].length);
+        if (/\bnot sure\b[\s\S]{0,100}\bpayments?\b[\s\S]{0,100}\b(?:website|WhatsApp)\b[\s\S]{0,60}\bor\b/i.test(clause)) return false;
+        if (/^\s+(?:methods?|options?)\b/i.test(text.slice(match.index + match[0].length))) return false;
+      }
       if (field === "deliverable" && /^(?:website|web site)$/i.test(match[0])) {
         const clause = sentenceAt(text, match.index, match.index + match[0].length);
         if (/\bpayments?\b/i.test(clause) && /\bWhatsApp\b/i.test(clause) && /\bor\b/i.test(clause)) return false;
@@ -181,7 +184,7 @@
         : (paymentChoice ? "Should payments be processed on the website or through WhatsApp?" : (reason ? rule.question : ""));
       results[field] = { state: conflict || issues.length ? "unclear" : "confirmed", item: {
         field, label: rule.label, value: values.join("; "), evidence, reason, question,
-        priority: rule.priority, reviewed: false, conflict,
+        priority: rule.priority, reviewed: false, conflict, required: !optional_fields.includes(field),
         verification: conflict || issues.length ? "unsupported" : "supported",
       } };
     }
@@ -190,7 +193,7 @@
 
   function analyse(body) {
     const sources = [body.client_text || "", ...(body.prior_replies || []), body.reply_text || ""];
-    const project = inferProjectType(sources, body.project_type || "web"), fields = templates[project];
+    const project = inferProjectType(sources, body.project_type || "web"), fields = [...templates[project], ...optional_fields];
     if (!fields || !body.client_text?.trim()) throw new Error("Choose a project type and enter a client message.");
     const initial = audit(body.client_text, "client", fields, project);
     const latest = { ...initial };
@@ -359,7 +362,13 @@
     questions.sort((a, b) => a.priority - b.priority || fields.indexOf(a.field) - fields.indexOf(b.field));
     return { request_id: globalThis.crypto?.randomUUID?.() || `local-${Date.now()}`, project_type: project,
       client_text: body.client_text, reply_text: reply, prior_replies: prior, engine: "local",
-      analysis: { readiness: { confirmed: groups.confirmed.length, total: fields.length }, ...groups, questions, changed_fields: changed } };
+      analysis: { readiness: {
+        confirmed: groups.confirmed.filter((item) => item.required !== false).length,
+        unclear: groups.unclear.filter((item) => item.required !== false).length,
+        missing: groups.missing.filter((item) => item.required !== false).length,
+        total: templates[project].length,
+        percentage: Math.round(100 * groups.confirmed.filter((item) => item.required !== false).length / templates[project].length * 10) / 10,
+      }, ...groups, questions, changed_fields: changed } };
   }
 
   globalThis.BriefReadyLocal = { analyse, example: () => analyse({ client_text: example, project_type: "web" }) };
