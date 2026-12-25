@@ -1117,6 +1117,14 @@ def test_test08_travel_agency_extracts_tour_packages_and_simple_style():
     assert any(evidence.supported and "simple" in evidence.value.casefold()
                for evidence in style.evidence)
 
+    question_texts = [question.text for question in result.questions]
+    assert "Should customers be able to book packages online?" in question_texts
+    assert "Do you require online payment?" in question_texts
+    assert "What budget or budget range should we work within?" in question_texts
+    assert "What launch date or deadline should we plan for?" in question_texts
+    assert not any("content" in text.casefold() or "how many pages" in text.casefold()
+                   for text in question_texts)
+
 
 def test_test07_hinglish_reply_confirms_budget_deadline_and_admin_panel():
     original = (
