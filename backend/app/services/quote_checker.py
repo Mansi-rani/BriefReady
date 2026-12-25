@@ -140,7 +140,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         )
         explicit_deadline_extension = (
             field == "launch_date"
-            and bool(re.search(r"\\b(?:extend|extended|move|moved|push|pushed)\\b.{0,45}\\b(?:deadline|launch|delivery)\\b|\\b(?:deadline|launch|delivery)\\b.{0,35}\\b(?:extend|extended|move|moved|push|pushed)\\b", statement, re.I))
+            and bool(re.search(r"\b(?:extend|extended|move|moved|push|pushed)\b.{0,45}\b(?:deadline|launch|delivery)\b|\b(?:deadline|launch|delivery)\b.{0,35}\b(?:extend|extended|move|moved|push|pushed)\b", statement, re.I))
         )
         if not (bare_launch_reply or explicit_deadline_extension):
             return False, "The surrounding statement does not establish this field."
