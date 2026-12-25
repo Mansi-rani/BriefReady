@@ -746,7 +746,10 @@ def test_test04_reply_loop_confirms_mvp_deadline_and_preserves_feature_qualifier
         "We want the first version delivered within 45 days. "
         "We will provide the restaurant details and food images."
     )
-    result = analyse(client, reply)
+    # Exercise the same API orchestration used by the deployed app, not only
+    # the lower-level merge function. This catches omissions by AI extractors.
+    request = main.AnalyseRequest(client_text=client, project_type="web", reply_text=reply)
+    result = main.analyse_request(request, LocalExtractor(), "local").analysis
 
     status, deliverable = find(result, "deliverable")
     assert status == "confirmed", deliverable.reason
