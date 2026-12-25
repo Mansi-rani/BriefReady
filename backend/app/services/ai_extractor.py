@@ -61,6 +61,19 @@ class LocalExtractor:
             candidate = Candidate(field="core_features", value="borrow books", quote=statement)
             if candidate not in candidates:
                 candidates.append(candidate)
+        # Preserve the access-control relationship as its own auditable feature:
+        # browsing is public, while borrowing/reserving requires an account.
+        account_gate = re.search(
+            r"\bmust\s+create\s+an?\s+account\s+to\s+borrow\s+or\s+reserve\s+books?\b",
+            source, re.I,
+        )
+        if account_gate:
+            statement = statement_at(source, account_gate.start(), account_gate.end())
+            candidate = Candidate(
+                field="core_features", value=account_gate.group(), quote=statement
+            )
+            if candidate not in candidates:
+                candidates.append(candidate)
         return candidates[:100]
 
 
