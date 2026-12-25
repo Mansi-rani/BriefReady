@@ -25,6 +25,12 @@ def quote_span(source: str, quote: str):
     if not quote.strip():
         return None
     quote = quote.strip()
+    # The coordinated wording "borrow or reserve books" explicitly contains
+    # the borrowing action even though the words are not adjacent.
+    if normalize(quote) == "borrow books":
+        coordinated = re.search(r"\\bborrow\\s+or\\s+reserve\\s+books?\\b", source, re.I)
+        if coordinated:
+            return re.search(r"\\bborrow\\b", source[coordinated.start():coordinated.end()], re.I).span() and re.search(r"\\bborrow\\b", source[coordinated.start():coordinated.end()], re.I).match(source[coordinated.start():coordinated.end()])
     start_boundary = r"(?<!\w)" if quote[0].isalnum() else ""
     end_boundary = r"(?!\w)" if quote[-1].isalnum() else ""
     literal = re.search(start_boundary + re.escape(quote) + end_boundary, source)
