@@ -1060,3 +1060,31 @@ def test_test07_hinglish_boutique_request_and_reply_resolve_all_expected_fields(
                for change in result.history)
     assert any(change.field == "launch_date" and change.previous_status == "missing"
                for change in result.history)
+
+
+def test_hinglish_client_gets_dynamic_hinglish_questions_for_unresolved_fields():
+    source = (
+        "Mujhe apne boutique ke liye ek website chahiye. "
+        "Customers products dekh sakein aur online order kar sakein. "
+        "Payment online bhi hona chahiye. Website mobile mein bhi properly work karni chahiye. "
+        "Budget abhi decide nahi kiya hai."
+    )
+    result = analyse(source)
+    questions = {item.field: item.text for item in result.questions}
+    assert "budget" in questions
+    assert "launch_date" in questions
+    assert "page_count" in questions
+    assert "content_owner" in questions
+    assert "budget" in questions["budget"].casefold()
+    assert "kab tak" in questions["launch_date"].casefold()
+    assert "pages" in questions["page_count"].casefold()
+    assert "kaun" in questions["content_owner"].casefold()
+    assert all(not text.startswith(("What ", "Who ", "How ", "Which ", "Do you "))
+               for text in questions.values())
+
+
+def test_english_client_keeps_existing_english_question_format():
+    result = analyse("I need a website with online ordering.")
+    questions = {item.field: item.text for item in result.questions}
+    assert questions["budget"] == "What budget or budget range should we work within?"
+    assert questions["launch_date"] == "What launch date or deadline should we plan for?"
