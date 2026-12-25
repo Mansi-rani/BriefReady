@@ -50,11 +50,11 @@ RULES = {
 }
 
 TEMPLATES = {
-    "web": ("deliverable", "core_features", "design_style", "design_reference", "launch_date", "budget", "content_owner", "page_count"),
+    "web": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "page_count"),
     "mobile": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "platform"),
     "branding": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "usage"),
 }
-OPTIONAL_FIELDS = ("scope", "payment_channel", "existing_assets")
+OPTIONAL_FIELDS = ("scope", "payment_channel", "existing_assets", "design_reference")
 
 PROJECT_COPY = {
     "mobile": {
