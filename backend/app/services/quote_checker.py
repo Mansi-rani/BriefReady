@@ -478,7 +478,10 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 candidate for candidate in matching
                 if not (
                     re.search(r"\bpayments?\b", candidate.value, re.I)
-                    and payment_channel_undecided
+                    and (
+                        payment_channel_undecided
+                        or re.search(r"\b(?:not sure|unsure|uncertain|haven't decided|have not decided)\b.{0,80}\bpayments?\b|\bpayments?\b.{0,80}\b(?:not sure|unsure|uncertain|undecided)\b", source, re.I)
+                    )
                 )
                 and not re.fullmatch(
                     r"(?:(?:but|and)\s+)?(?:we|they|i)\s+(?:have|haven't|has|hasn't)\s+not\s+decided(?:\s+yet)?",
@@ -1002,7 +1005,9 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
                 text="Should customers be able to book packages online?",
                 priority=1,
             ))
-        if not re.search(r"\b(?:online payments?|payment gateway|pay online|online payment)\b", feature_values + " " + all_source_text, re.I):
+        payment_mentioned = re.search(r"\b(?:online payments?|payment gateway|pay online|online payment)\b", feature_values + " " + all_source_text, re.I)
+        payment_uncertain = re.search(r"\b(?:not sure|unsure|uncertain|haven't decided|have not decided)\b.{0,80}\bpayments?\b|\bpayments?\b.{0,80}\b(?:not sure|unsure|uncertain|undecided)\b", all_source_text, re.I)
+        if not payment_mentioned or payment_uncertain:
             questions.append(Question(
                 field="core_features",
                 text="Do you require online payment?",
