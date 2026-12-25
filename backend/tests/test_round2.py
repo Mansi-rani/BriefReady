@@ -1142,7 +1142,7 @@ def test_test08_travel_agency_reply_preserves_features_and_marks_partial_answers
     assert booking and any(entry.source == "reply" and entry.supported for entry in booking)
 
     status, features = find(result, "core_features")
-    assert status == "confirmed", features.reason
+    assert status == "confirmed", (features.reason, [(e.value, e.supported, e.statement, e.source) for e in features.evidence])
     assert "view tour packages" in features.value.casefold()
     assert "contact us" in features.value.casefold()
     assert "booking" in features.value.casefold()
