@@ -358,7 +358,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 # A payment-route choice is a separate decision, not a requested feature.
                 clause = statement_at(source, match.start(), match.end())
                 if match.group().casefold() in {"payment", "payments"} and re.search(
-                    r"\\bnot sure\\b[\\s\\S]{0,100}\\bpayments?\\b[\\s\\S]{0,100}\\b(?:website|WhatsApp)\\b[\\s\\S]{0,60}\\bor\\b",
+                    r"\bnot sure\b[\s\S]{0,100}\bpayments?\b[\s\S]{0,100}\b(?:website|WhatsApp)\b[\s\S]{0,60}\bor\b",
                     clause, re.I,
                 ):
                     continue
