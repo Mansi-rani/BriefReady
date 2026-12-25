@@ -183,3 +183,27 @@ def test_hinglish_content_owner_phrase_is_detected():
     analysis = analyse("haan 40k ke aas paas, INR. Content hum provide karenge.")
     content = next(item for item in analysis.confirmed if item.field == "content_owner")
     assert "hum provide karenge" in content.value.lower()
+
+
+def test_mobile_reply_preserves_all_features_and_confirms_concrete_design_details():
+    original = (
+        "It should have customer login, restaurant listings, order tracking and payment integration."
+    )
+    reply = (
+        "Include customer login, restaurant listings, order tracking and online payments in the first version. "
+        "Use a simple, modern design with a clean interface. Use red and white as the main colours. "
+        "The app should be easy for customers to navigate."
+    )
+    analysis = analyse(original, reply, project="mobile")
+    confirmed = {item.field: item for item in analysis.confirmed}
+    features = confirmed["core_features"].value.casefold()
+    assert "login" in features
+    assert "restaurant listings" in features
+    assert "order tracking" in features
+    assert "payment" in features
+    design = confirmed["design_style"]
+    assert "modern" in design.value.casefold()
+    assert "clean" in design.value.casefold()
+    assert any("red and white" in entry.quote.casefold() for entry in design.evidence)
+    assert any("easy for customers to navigate" in entry.quote.casefold() for entry in design.evidence)
+    assert "design_style" not in {item.field for item in analysis.unclear}
