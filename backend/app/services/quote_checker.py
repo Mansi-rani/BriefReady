@@ -346,7 +346,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 if not (
                     candidate.value.casefold() in {"payment", "payments"}
                     and re.search(
-                        r"\\bnot sure\\b[\\s\\S]{0,100}\\bpayments?\\b[\\s\\S]{0,100}\\b(?:website|WhatsApp)\\b[\\s\\S]{0,60}\\bor\\b",
+                        r"\bnot sure\b[\s\S]{0,100}\bpayments?\b[\s\S]{0,100}\b(?:website|WhatsApp)\b[\s\S]{0,60}\bor\b",
                         candidate.quote, re.I,
                     )
                 )
