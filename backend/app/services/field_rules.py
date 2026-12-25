@@ -22,7 +22,9 @@ RULES = {
     "core_features": FieldRule("Core features", "Which features or assets are required for the first release?", 1,
         r"\b(?:projects?|skills?|contact information|online shopping(?: option)?|shopping online|view products?|view (?:the )?products?|contact (?:us|the business|the store)|payment processing|online ordering|online payments?|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|product search|add items? to (?:their|the) cart|add (?:products?|items?) to (?:their|the) cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|search(?: for)? (?:products?|items?)|inventory management|manage inventory|customer accounts?|file uploads?|browse products?|product browsing|view products?|view (?:the )?products?|contact (?:us|the business|the store)|online shopping(?: option)?|shopping online|payments? (?:on|through|via) (?:the )?website|add (?:items? )?to (?:the )?cart|place orders?|order placement|track deliveries|delivery tracking|order status notifications?|order confirmation notifications?|update order status|manage delivery information|delivery information management|notifications?|product management|order management|manage products|manage orders|inventory|customer login|restaurant listings|(?:basic\s+)?order tracking|(?:UPI\s+)?payment integration|upi|cash on delivery|card payments?|debit cards?|credit cards?)\b"),
     "design_style": FieldRule("Design style", "What visual style would you prefer for the website (for example, modern, minimal, or traditional)?", 3,
-        r"\b(?:modern|simple|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|(?:brand|design) guidelines|https?://[^\s,;]+)\b|\b(?:not decided on|have not decided on|haven't decided on)\s+(?:the\s+)?design\b"),
+        r"\b(?:modern|simple|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|dark|light|dark theme|light theme|purple highlights|smooth animations|(?:brand|design) guidelines|https?://[^\s,;]+)\b|\b(?:not decided on|have not decided on|haven't decided on)\s+(?:the\s+)?design\b"),
+    "design_reference": FieldRule("Design reference", "Do you have a reference website or design example to share?", 2,
+        r"https?://[^\s,;]+"),
     "launch_date": FieldRule("Launch date", "What launch date or deadline should we plan for?", 1,
         rf"\b(?:(?:soon|ASAP|as soon as possible|urgently|{NUMBER}[- ](?:business[- ])?(?:days?|weeks?|months?))|\d{{4}}-\d{{2}}-\d{{2}}|\d{{1,2}}(?:st|nd|rd|th)?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\s+\d{{4}})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+(?:\d{{1,2}}(?:st|nd|rd|th)?(?:,?\s+\d{{4}})?|\d{{4}})(?:st|nd|rd|th)?(?:,?\s+\d{{4}})?)\b",
         r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by|need it (?:soon|urgently)|as soon as possible)\b"),
@@ -48,7 +50,7 @@ RULES = {
 }
 
 TEMPLATES = {
-    "web": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "page_count"),
+    "web": ("deliverable", "core_features", "design_style", "design_reference", "launch_date", "budget", "content_owner", "page_count"),
     "mobile": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "platform"),
     "branding": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "usage"),
 }
