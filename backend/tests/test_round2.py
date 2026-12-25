@@ -55,11 +55,11 @@ def test_clear_missing_and_ambiguous_requirements():
     result = analyse("We need a website with online ordering. Maybe a modern design.")
     assert find(result, "deliverable")[0] == "confirmed"
     assert find(result, "core_features")[1].verification == "supported"
-    assert find(result, "design_style")[0] == "missing"
+    assert find(result, "design_style")[0] == "unclear"
     assert find(result, "budget")[0] == "missing"
     assert result.readiness.confirmed == 2
-    assert result.readiness.unclear == 1
-    assert result.readiness.missing == 4
+    assert result.readiness.unclear == 2
+    assert result.readiness.missing == 3
     assert result.readiness.percentage == 28.6
 
 
