@@ -215,6 +215,10 @@
       const updates = audit(text, "reply", fields, project);
       for (const [field, entry] of Object.entries(updates)) {
         const previous = latest[field];
+        if (field === "payment_channel" && entry.state === "confirmed") {
+          const selectedChannel = entry.item.value.match(/\\b(website|WhatsApp)\\b/i);
+          if (selectedChannel) entry.item.value = selectedChannel[1];
+        }
         if (["payment_channel", "design_style", "launch_date"].includes(field) && entry.state === "confirmed" && previous?.state === "unclear") {
           entry.item.evidence = [
             ...previous.item.evidence.map((item) => ({ ...item, active: false })),
