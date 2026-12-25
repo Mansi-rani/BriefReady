@@ -119,6 +119,12 @@ def field_matches(field: str, text: str):
     """
     rule = RULES[field]
     for match in re.finditer(rule.pattern, text, re.I):
+        # "Modern online presence" describes the client's broad business goal,
+        # not a selected visual direction for the website.
+        if field == "design_style" and match.group().casefold() == "modern":
+            following_text = text[match.start():match.end() + 32]
+            if re.match(r"modern\\s+online\\s+presence\\b", following_text, re.I):
+                continue
         if field == "core_features" and match.group().casefold() in {"payment", "payments"}:
             left = max(text.rfind(mark, 0, match.start()) for mark in ".!?;\n") + 1
             ends = [text.find(mark, match.end()) for mark in ".!?;\n" if text.find(mark, match.end()) >= 0]
