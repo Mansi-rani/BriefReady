@@ -1244,7 +1244,7 @@ def test_vague_business_request_generates_complete_discovery_questions():
         "What type of business do you operate?",
         "Are you looking for a website, mobile application or another digital solution?",
         "Who are your target customers?",
-        "What problem should the digital solution solve?",
+        "What is the main goal you want the digital solution to achieve?",
         "Do you have an estimated budget or deadline?",
     ]
     assert {question.field for question in result.questions} == {
