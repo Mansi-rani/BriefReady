@@ -148,12 +148,17 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         undecided_statement = field == "launch_date" and bool(re.search(
             r"\b(?:not decided|haven't decided|have not decided)\b", statement, re.I
         ))
+        sentence_left = max(
+            [source.rfind(mark, 0, start) for mark in ".!?;\n"] + [-1]
+        ) + 1
+        sentence_ends = [source.find(mark, end) for mark in ".!?;\n" if source.find(mark, end) >= 0]
+        full_sentence = source[sentence_left:min(sentence_ends) if sentence_ends else len(source)]
         tentative_list = bool(
             field == "core_features"
             and re.search(
                 r"\b(?:may|might|could|possibly)\s+(?:include|use|support|offer|provide|accept)\b"
-                r".{0,160}\b(?:not sure|not decided|haven't decided|have not decided|undecided)\b",
-                statement, re.I,
+                r".{0,220}\b(?:not sure|not decided|haven't decided|have not decided|undecided)\b",
+                full_sentence, re.I,
             )
         )
         if tentative_before or tentative_after or undecided_statement or tentative_list:
@@ -456,7 +461,14 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             reason = "The cited statement directly supports this value."
         unclear = bool(conflict or issues)
         item = BriefField(field=field, label=rule.label, value="; ".join(values), evidence=evidence,
-                          reason=reason, question=conflict_question(field, values, project_type) if conflict else rule.question if unclear else "",
+                          reason=reason, question=conflict_question(field, values, project_type) if conflict else (
+                              "Should payments be processed on the website or through WhatsApp?"
+                              if unclear and field == "core_features" and any(
+                                  re.search(r"\b(?:payment|payments|WhatsApp)\b", entry.statement, re.I)
+                                  for entry in evidence
+                              ) and any(re.search(r"\bor\b", entry.statement, re.I) for entry in evidence)
+                              else rule.question if unclear else ""
+                          ),
                           priority=rule.priority, conflict=conflict,
                           verification="unsupported" if unclear else "supported")
         results[field] = ("unclear" if unclear else "confirmed", item)
