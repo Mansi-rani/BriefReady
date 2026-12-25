@@ -40,6 +40,39 @@ def test_portfolio_include_my_features_are_confirmed_with_source_evidence():
     assert not features.question
 
 
+def test_test05_portfolio_reply_confirms_design_and_keeps_reference_missing():
+    original = (
+        "I need a modern and attractive portfolio website. "
+        "It should look premium, be professional and impress visitors. "
+        "Include my projects, skills and contact information."
+    )
+    reply = (
+        "I prefer a minimalist design with a dark theme, purple highlights "
+        "and smooth animations. I will share a reference website later."
+    )
+    result = analyse(original, reply)
+
+    assert find(result, "deliverable")[0] == "confirmed"
+    status, features = find(result, "core_features")
+    assert status == "confirmed"
+    assert all(value in features.value for value in (
+        "projects", "skills", "contact information"
+    ))
+
+    style_status, style = find(result, "design_style")
+    assert style_status == "confirmed"
+    assert all(value in style.value.casefold() for value in (
+        "minimalist", "dark theme", "purple highlights", "smooth animations"
+    ))
+    assert all(
+        entry.source == "reply" and entry.supported
+        for entry in style.evidence if entry.active
+    )
+
+    reference_status, reference = find(result, "design_reference")
+    assert reference_status == "missing"
+    assert reference.verification == "missing"
+
 def test_grocery_reference_and_exclusion_do_not_contaminate_requested_brief():
     text = (
         "I need a grocery shopping website with product search, a shopping cart and online payments. "
