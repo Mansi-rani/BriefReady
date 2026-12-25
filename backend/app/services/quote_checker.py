@@ -244,6 +244,9 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
     if field == "design_style" and not STYLE_REFERENCE.search(candidate.value) and not re.search(
         r"\b(?:suggest|prefer|please use|follow|choose|go with)\b", statement, re.I
     ) and not re.search(
+        r"\b(?:want|would like|looking for|need)\s+something\s+(?:simple|minimal|minimalist|modern|clean|professional|bold|elegant|friendly|playful)\b",
+        statement, re.I,
+    ) and not re.search(
         r"\b(?:not decided on|have not decided on|haven't decided on)\s+(?:the\s+)?design\b",
         candidate.value, re.I,
     ):
