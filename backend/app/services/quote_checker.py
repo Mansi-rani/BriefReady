@@ -483,6 +483,16 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                         or re.search(r"\b(?:not sure|unsure|uncertain|haven't decided|have not decided)\b.{0,80}\bpayments?\b|\bpayments?\b.{0,80}\b(?:not sure|unsure|uncertain|undecided)\b", source, re.I)
                     )
                 )
+                # The broad page-section vocabulary includes the word "about".
+                # Do not extract that preposition as a feature in "not sure about
+                # online payment"; retain it when the client actually asks for an
+                # About page.
+                and not (
+                    normalize(candidate.value) == "about"
+                    and (candidate_span := quote_span(source, candidate.quote))
+                    and re.search(r"\bnot sure about\b", statement_at(source, candidate_span.start(), candidate_span.end()), re.I)
+                    and not re.search(r"\babout\s+page\b", statement_at(source, candidate_span.start(), candidate_span.end()), re.I)
+                )
                 and not re.fullmatch(
                     r"(?:(?:but|and)\s+)?(?:we|they|i)\s+(?:have|haven't|has|hasn't)\s+not\s+decided(?:\s+yet)?",
                     candidate.value.strip(), re.I,
