@@ -1088,3 +1088,45 @@ def test_english_client_keeps_existing_english_question_format():
     questions = {item.field: item.text for item in result.questions}
     assert questions["budget"] == "What budget or budget range should we work within?"
     assert questions["launch_date"] == "What launch date or deadline should we plan for?"
+
+
+
+def test_test07_hinglish_reply_confirms_budget_deadline_and_admin_panel():
+    original = (
+        "Mujhe apne boutique ke liye ek website chahiye. "
+        "Customers products dekh sakein aur online order kar sakein. "
+        "Payment online bhi hona chahiye. "
+        "Website mobile mein bhi properly work karni chahiye. "
+        "Budget abhi decide nahi kiya hai."
+    )
+    reply = (
+        "Budget ₹35,000 hai. Website 25 days mein chahiye. "
+        "Haan, mujhe admin panel bhi chahiye jisse main products aur "
+        "prices update kar sakun."
+    )
+    result = analyse(original, reply)
+
+    for field in ("deliverable", "core_features"):
+        assert find(result, field)[0] == "confirmed"
+
+    budget_status, budget = find(result, "budget")
+    assert budget_status == "confirmed", budget.reason
+    assert "35,000" in budget.value.replace(",", "")
+    assert any(
+        entry.source == "reply" and entry.supported and "35,000" in entry.quote.replace(",", "")
+        for entry in budget.evidence
+    )
+
+    deadline_status, deadline = find(result, "launch_date")
+    assert deadline_status == "confirmed", deadline.reason
+    assert "25 days" in deadline.value.casefold()
+    assert any(entry.source == "reply" and entry.supported for entry in deadline.evidence)
+
+    feature_status, features = find(result, "core_features")
+    assert feature_status == "confirmed", features.reason
+    assert "admin panel" in features.value.casefold()
+    assert any(
+        entry.source == "reply" and entry.supported and "admin panel" in entry.quote.casefold()
+        for entry in features.evidence
+    )
+    assert not any(q.field in {"budget", "launch_date"} for q in result.questions)
