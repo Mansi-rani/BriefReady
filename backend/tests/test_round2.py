@@ -1091,6 +1091,33 @@ def test_english_client_keeps_existing_english_question_format():
 
 
 
+def test_test08_travel_agency_extracts_tour_packages_and_simple_style():
+    source = (
+        "I want a website for my travel agency. Customers should be able to view tour packages "
+        "and contact us. I want something simple."
+    )
+    result = analyse(source)
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed"
+    assert "website" in deliverable.value.casefold()
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    assert "tour packages" in features.value.casefold()
+    assert "contact us" in features.value.casefold()
+    assert any(
+        evidence.supported and "tour packages" in evidence.value.casefold()
+        for evidence in features.evidence
+    )
+
+    status, style = find(result, "design_style")
+    assert status == "confirmed", style.reason
+    assert "simple" in style.value.casefold()
+    assert any(evidence.supported and "simple" in evidence.value.casefold()
+               for evidence in style.evidence)
+
+
 def test_test07_hinglish_reply_confirms_budget_deadline_and_admin_panel():
     original = (
         "Mujhe apne boutique ke liye ek website chahiye. "
