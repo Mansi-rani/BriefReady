@@ -125,20 +125,20 @@
         const sentence = sentenceAt(source, match.index, match.index + match[0].length).trim();
         // Audit only the clause containing this candidate. A later "but I'm not
         // sure..." must not downgrade an earlier, independently requested feature.
-        const clause = (sentence.split(/\\s+but\\s+/i).find((part) =>
+        const clause = (sentence.split(/\s+but\s+/i).find((part) =>
           part.toLowerCase().includes(value.toLowerCase())) || sentence).trim();
         let issue = "";
         if (rule.context && !new RegExp(rule.context, "i").test(clause)) {
           issue = "The surrounding text does not establish this field.";
         } else if (field === "launch_date" && /^(?:soon|asap|as soon as possible|urgently)$/i.test(value)) {
           issue = "The client gave a vague timing preference, not a usable launch date.";
-        } else if (field === "design_style" && /\\b(?:not decided on|have not decided on|haven't decided on)\\s+(?:the\\s+)?design\\b/i.test(value)) {
+        } else if (field === "design_style" && /\b(?:not decided on|have not decided on|haven't decided on)\s+(?:the\s+)?design\b/i.test(value)) {
           issue = "The client has not decided on the design direction yet.";
-        } else if (!(field === "content_owner" && /\\b(?:already have|currently have|existing)\\b/i.test(clause)) &&
-          /\\b(?:maybe|perhaps|might|not sure|no|without|remove|cancel|exclude|don't|undecided|either)\\b/i.test(clause)) {
+        } else if (!(field === "content_owner" && /\b(?:already have|currently have|existing)\b/i.test(clause)) &&
+          /\b(?:maybe|perhaps|might|not sure|no|without|remove|cancel|exclude|don't|undecided|either)\b/i.test(clause)) {
           issue = "This specific requirement is tentative or negated.";
         } else if (sentence.endsWith("?") ||
-          /^\\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\\b/i.test(clause)) {
+          /^\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b/i.test(clause)) {
           issue = "This is a question, not a confirmed client requirement.";
         } else if (field === "design_style" && !styleReference.test(value)) {
           issue = "A style adjective needs a concrete reference or brand guidelines.";
@@ -175,7 +175,7 @@
       const reason = conflict ? "Different values were mentioned. Confirm which one applies." : (issues[0] || "");
       const paymentChoice = field === "core_features" &&
         found.some((match) => /payment/i.test(match[0])) &&
-        /payments?[\\s\\S]{0,120}\\b(?:or|versus)\\b[\\s\\S]{0,80}WhatsApp|WhatsApp[\\s\\S]{0,100}\\b(?:or|versus)\\b[\\s\\S]{0,80}website/i.test(source);
+        /payments?[\s\S]{0,120}\b(?:or|versus)\b[\s\S]{0,80}WhatsApp|WhatsApp[\s\S]{0,100}\b(?:or|versus)\b[\s\S]{0,80}website/i.test(source);
       const question = conflict && field === "launch_date"
         ? "Which launch window should we use: " + values.join(" or ") + "?"
         : (paymentChoice ? "Should payments be processed on the website or through WhatsApp?" : (reason ? rule.question : ""));
@@ -348,8 +348,8 @@
       : [...groups.unclear, ...groups.missing];
     const questions = questionItems.map((item) => ({ field: item.field, text: item.question, priority: item.priority }));
     const owner = latest.content_owner;
-    if (owner?.state === "confirmed" && /\\blogo\\b/i.test(owner.item.value) &&
-        !/\\b(?:copy|content|photos?|images?|descriptions?)\\b/i.test(sources.join(" "))) {
+    if (owner?.state === "confirmed" && /\blogo\b/i.test(owner.item.value) &&
+        !/\b(?:copy|content|photos?|images?|descriptions?)\b/i.test(sources.join(" "))) {
       questions.push({
         field: "content_owner",
         text: "Will you provide the product photos and descriptions, or should we create them?",
