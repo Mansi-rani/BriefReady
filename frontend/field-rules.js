@@ -35,11 +35,18 @@
       "pattern": "(?:(?:around|about|approximately|up to|under|at most)\\s+)?(?:\\bbetween\\s+(?:[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)\\s+and\\s+(?:(?:[$£€₹]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|(?:[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)(?:\\s*(?:to|[-–—])\\s*(?:(?:[$£€₹]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?)?)",
       "context": "\\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\\b"
     },
+    "existing_assets": {
+      "label": "Existing assets",
+      "question": "Which existing assets do you already have?",
+      "priority": 2,
+      "pattern": "\\b(?:we|I)\\s+(?:already\\s+)?have\\s+(?:a\\s+)?(?:company\\s+)?(?:logo|brand guidelines|brand assets)\\b",
+      "context": ""
+    },
     "content_owner": {
       "label": "Content ownership",
-      "question": "Who will supply the copy, images, and brand assets?",
+      "question": "Who will supply the copy, images, and product descriptions?",
       "priority": 2,
-      "pattern": "\\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\\s+(?:will|shall|must|should|can|need to|are to)\\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\\s+[^,.;!?]+|\\b(?:we|our team|I)\\s+expect\\s+(?:your|the)\\s+team\\s+to\\s+(?:write|create|prepare|produce|provide)\\s+[^,.;!?]+|\\b(?:we|I)\\s+(?:already\\s+)?have\\s+(?:a\\s+)?(?:company\\s+)?logo\\b",
+      "pattern": "\\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\\s+(?:will|shall|must|should|can|need to|are to)\\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\\s+[^,.;!?]+|\\b(?:we|our team|I)\\s+expect\\s+(?:your|the)\\s+team\\s+to\\s+(?:write|create|prepare|produce|provide)\\s+[^,.;!?]+",
       "context": ""
     },
     "page_count": {
@@ -74,7 +81,7 @@
       "label": "Payment channel",
       "question": "Should payments be processed on the website or through WhatsApp?",
       "priority": 1,
-      "pattern": "\\b(?:website|WhatsApp)\\s+or\\s+(?:through\\s+)?(?:WhatsApp|the\\s+website|website)\\b",
+      "pattern": "\\b(?:website|WhatsApp)\\s+or\\s+(?:through\\s+)?(?:WhatsApp|the\\s+website|website)\\b|\\bpayments?\\s+(?:should\\s+be\\s+)?(?:processed|made|taken)\\s+(?:on|through|via)\\s+(?:the\\s+)?(?:website|WhatsApp)\\b",
       "context": ""
     }
   },
@@ -109,6 +116,7 @@
   },
   "optional_fields": [
     "scope",
-    "payment_channel"
+    "payment_channel",
+    "existing_assets"
   ]
 };
