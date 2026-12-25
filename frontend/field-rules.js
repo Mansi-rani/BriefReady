@@ -5,14 +5,14 @@ globalThis.BriefReadyRules = {
       "label": "Deliverable",
       "question": "What exactly should we deliver?",
       "priority": 1,
-      "pattern": "\\b(?:(?:modern|responsive|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\\s+){0,3}(?:website|web site|web app(?:lication)?|web portal|landing page|online store|mobile app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit)\\b",
+      "pattern": "\\b(?:(?:modern|responsive|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\\s+){0,3}(?:website|web site|web app(?:lication)?|web portal|landing page|online store|MVP(?:\\s+(?:web|mobile)\\s+app)?|mobile app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit)\\b",
       "context": ""
     },
     "core_features": {
       "label": "Core features",
       "question": "Which features or assets are required for the first release?",
       "priority": 1,
-      "pattern": "\\b(?:online ordering|online payments?|payment processing|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|inventory management|customer accounts?|file uploads?)\\b",
+      "pattern": "\\b(?:online ordering|online payments?|payment processing|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|inventory management|customer login|restaurant listings|(?:basic\\s+)?order tracking|(?:UPI\\s+)?payment integration|customer accounts?|file uploads?)\\b",
       "context": ""
     },
     "design_style": {
