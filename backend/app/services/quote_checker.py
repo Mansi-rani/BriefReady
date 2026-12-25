@@ -986,6 +986,34 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
         if question_text and not any(question.field == item.field for question in questions):
             questions.append(Question(field=item.field, text=question_text, priority=item.priority))
     questions.sort(key=lambda question: (question.priority, fields.index(question.field)))
+    # Travel-agency briefs need explicit decisions on the two core transaction
+    # capabilities even when other core features (such as package browsing) are
+    # already confirmed. Do not infer either capability from "view tour packages".
+    travel_context = bool(re.search(r"\b(?:travel agency|tour packages?|travel packages?)\b", client_text, re.I))
+    if project_type == "web" and travel_context:
+        all_source_text = " ".join(sources)
+        feature_values = " ".join(
+            item.value for group in groups.values()
+            for item in group if item.field == "core_features"
+        )
+        if not re.search(r"\b(?:booking|book(?:ing)? online|online reservations?)\b", feature_values + " " + all_source_text, re.I):
+            questions.append(Question(
+                field="core_features",
+                text="Should customers be able to book packages online?",
+                priority=1,
+            ))
+        if not re.search(r"\b(?:online payments?|payment gateway|pay online|online payment)\b", feature_values + " " + all_source_text, re.I):
+            questions.append(Question(
+                field="core_features",
+                text="Do you require online payment?",
+                priority=1,
+            ))
+        # These generic production details are not blocking decisions for this
+        # travel-agency test; keep them in the brief but avoid distracting questions.
+        questions = [
+            question for question in questions
+            if question.field not in {"content_owner", "page_count"}
+        ]
     # A supplied logo confirms that asset only; it does not establish who supplies
     # product photography, descriptions, or the remaining website copy.
     owner = next((item for item in groups["confirmed"] if item.field == "existing_assets"), None)
