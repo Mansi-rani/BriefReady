@@ -190,7 +190,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             return False, "The duration or date is not clearly linked to the launch deadline."
     if field != "scope" and value_is_negated(statement, candidate.value):
         return False, "The surrounding statement is negated or excludes this value."
-    existing_asset = field == "content_owner" and bool(re.search(
+    existing_asset = field == "existing_assets" and bool(re.search(
         r"\b(?:already have|currently have|existing)\b", statement, re.I
     ))
     if not existing_asset and re.search(
@@ -409,7 +409,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 and TENTATIVE.search(entry.statement)
                 and re.search(r"\b(?:later|in the future|future release|phase two|phase 2)\b", entry.statement, re.I)
             )
-            existing_asset = field == "content_owner" and bool(re.search(
+            existing_asset = field == "existing_assets" and bool(re.search(
                 r"\b(?:already have|currently have|existing)\b", entry.statement, re.I
             ))
             reference_context = bool(not existing_asset and re.search(
@@ -781,7 +781,7 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
     questions.sort(key=lambda question: (question.priority, fields.index(question.field)))
     # A supplied logo confirms that asset only; it does not establish who supplies
     # product photography, descriptions, or the remaining website copy.
-    owner = next((item for item in groups["confirmed"] if item.field == "content_owner"), None)
+    owner = next((item for item in groups["confirmed"] if item.field == "existing_assets"), None)
     if owner and re.search(r"\blogo\b", owner.value, re.I):
         has_content_plan = any(
             re.search(r"\b(?:copy|content|photos?|images?|descriptions?)\b", source, re.I)
