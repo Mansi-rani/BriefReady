@@ -30,7 +30,7 @@ def quote_span(source: str, quote: str):
     if normalize(quote) == "borrow books":
         coordinated = re.search(r"\\bborrow\\s+or\\s+reserve\\s+books?\\b", source, re.I)
         if coordinated:
-            return re.search(r"\\bborrow\\b", source[coordinated.start():coordinated.end()], re.I).span() and re.search(r"\\bborrow\\b", source[coordinated.start():coordinated.end()], re.I).match(source[coordinated.start():coordinated.end()])
+            return re.compile(r"\\bborrow\\b", re.I).search(source, coordinated.start(), coordinated.end())
     start_boundary = r"(?<!\w)" if quote[0].isalnum() else ""
     end_boundary = r"(?!\w)" if quote[-1].isalnum() else ""
     literal = re.search(start_boundary + re.escape(quote) + end_boundary, source)
