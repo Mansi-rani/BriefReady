@@ -254,7 +254,7 @@ function fieldCard(item, group) {
     featureEvidence.append(element("div", "field-reason", "Requirement-level evidence"));
     const currentFeatures = [];
     const featureTokens = (value) => new Set(
-      String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\\s+/).filter(Boolean)
+      String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).filter(Boolean)
     );
     item.evidence.forEach((entry) => {
       const feature = String(entry.value || "").trim();
