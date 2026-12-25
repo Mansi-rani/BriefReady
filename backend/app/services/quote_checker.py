@@ -442,12 +442,10 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             for match in re.finditer(RULES[field].pattern, source, re.I):
                 start, end = match.span()
                 statement = statement_at(source, start, end)
-                if not NEGATIVE.search(statement):
+                # Uncertainty is not an explicit exclusion.
+                if re.search(r"\bnot sure\b", statement, re.I):
                     continue
-                if match.group().casefold() in {"payment", "payments"} and re.search(
-                    r"\\bnot sure\\b[\\s\\S]{0,100}\\bpayments?\\b[\\s\\S]{0,100}\\b(?:website|WhatsApp)\\b[\\s\\S]{0,60}\\bor\\b",
-                    statement, re.I,
-                ):
+                if not NEGATIVE.search(statement):
                     continue
                 value = match.group()
                 if not any(normalize(item.value) == normalize(value)
