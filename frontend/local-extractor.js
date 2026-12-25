@@ -53,6 +53,21 @@
   };
 
   function matches(field, text) {
+    if (field === "budget") {
+      // Match amounts only when they are attached to an explicit budget/cost
+      // label. This avoids losing currency amounts because of generated-rule
+      // escaping differences between the Python and browser extractors.
+      const labelled = /\\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\\b[^.!?;\\n]{0,100}?((?:[$£€₹]\\s*|(?:USD|GBP|EUR|INR|Rs\\.?)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?(?:\\s*(?:to|[-–—]|and)\\s*(?:[$£€₹]\\s*|(?:USD|GBP|EUR|INR|Rs\\.?)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?)?)/gi;
+      const recovered = [];
+      for (const match of text.matchAll(labelled)) {
+        const value = match[1];
+        const offset = match.index + match[0].lastIndexOf(value);
+        const synthetic = [value];
+        synthetic.index = offset;
+        recovered.push(synthetic);
+      }
+      if (recovered.length) return recovered;
+    }
     const pattern = new RegExp(rules[field].pattern, "gi");
     return [...text.matchAll(pattern)].filter((match) => {
       if (field === "core_features" && /\bpayments?\b/i.test(match[0])) {
