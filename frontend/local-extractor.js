@@ -370,9 +370,9 @@
       ? [...groups.unclear, ...groups.missing].filter((item) => item.field === "deliverable")
       : [...groups.unclear, ...groups.missing];
     const questions = questionItems.map((item) => ({ field: item.field, text: item.question, priority: item.priority }));
-    const owner = latest.existing_assets;
-    if (owner?.state === "confirmed" && /\blogo\b/i.test(owner.item.value) &&
-        !/\b(?:copy|content|photos?|images?|descriptions?)\b/i.test(sources.join(" "))) {
+    const ownerSource = sources.join(" ");
+    if (/\b(?:already have|currently have|existing)\b[^.!?]{0,50}\blogo\b/i.test(ownerSource) &&
+        !/\b(?:copy|content|photos?|images?|descriptions?)\b/i.test(ownerSource)) {
       const existingQuestion = questions.find((question) => question.field === "content_owner");
       if (existingQuestion) {
         existingQuestion.text = "Will you provide the product photos and descriptions, or should we create them?";
