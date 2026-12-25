@@ -148,7 +148,15 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         undecided_statement = field == "launch_date" and bool(re.search(
             r"\b(?:not decided|haven't decided|have not decided)\b", statement, re.I
         ))
-        if tentative_before or tentative_after or undecided_statement:
+        tentative_list = bool(
+            field == "core_features"
+            and re.search(
+                r"\b(?:may|might|could|possibly)\s+(?:include|use|support|offer|provide|accept)\b"
+                r".{0,160}\b(?:not sure|not decided|haven't decided|have not decided|undecided)\b",
+                statement, re.I,
+            )
+        )
+        if tentative_before or tentative_after or undecided_statement or tentative_list:
             return False, "This specific requirement is tentative."
     if field == "launch_date":
         if re.search(r"\b(?:not|never|must not|should not)\b.{0,50}\b(?:launch|go live|release)\b.{0,25}\bbefore\b", statement, re.I):
@@ -364,7 +372,10 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 and TENTATIVE.search(entry.statement)
                 and re.search(r"\b(?:later|in the future|future release|phase two|phase 2)\b", entry.statement, re.I)
             )
-            reference_context = bool(re.search(
+            existing_asset = field == "content_owner" and bool(re.search(
+                r"\b(?:already have|currently have|existing)\b", entry.statement, re.I
+            ))
+            reference_context = bool(not existing_asset and re.search(
                 r"\b(?:for example|for instance|competitor|reference (?:store|site|website)|"
                 r"used to|already have|currently have|existing|previous|old|last year|last month)\b",
                 entry.statement, re.I,
