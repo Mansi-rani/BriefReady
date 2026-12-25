@@ -105,6 +105,11 @@
     return values.join("; ");
   }
 
+  function sameFeature(first, second) {
+    const clean = (value) => normalize(value).replace(/^(?:a|an|the)\\s+/, "");
+    return clean(first) === clean(second);
+  }
+
   function comparable(field, value) {
     value = normalize(value).replace(/,/g, "").replace(/[ ,;:]+$/g, "");
     const words = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twelve: "12" };
@@ -199,7 +204,7 @@
         ? "Which launch window should we use: " + values.join(" or ") + "?"
         : (reason ? rule.question : "");
       results[field] = { state: conflict || issues.length ? "unclear" : "confirmed", item: {
-        field, label: rule.label, value: field === "design_style" ? values.join(" and ") : values.join("; "), evidence, reason, question,
+        field, label: rule.label, value: field === "design_style" ? values.join(" and ") : field === "core_features" ? mergeFeatureValues("", values.join("; ")) : values.join("; "), evidence, reason, question,
         priority: rule.priority, reviewed: false, conflict, required: !optional_fields.includes(field),
         verification: evidence.length && evidence.every((entry) => entry.supported) ? "supported" : "unsupported",
       } };
@@ -305,7 +310,7 @@
           const oldValue = comparable(field, previous.item.value);
           const newValue = comparable(field, entry.item.value);
           const same = oldValue === newValue;
-          const explicit = /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
+          const explicit = /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|extend(?:ed|s)?)/i.test(text);
           const oldEvidence = previous.item.evidence || [];
           const newEvidence = entry.item.evidence || [];
           const mergeEvidence = (first, second) => {
