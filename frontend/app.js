@@ -250,13 +250,35 @@ function fieldCard(item, group) {
   // A feature field can contain both confirmed and tentative items. Keep the
   // overall field Unclear, but show the evidence status of each atomic feature.
   if (item.field === "core_features" && item.evidence.some((entry) => typeof entry.supported === "boolean" && entry.value)) {
-    const seenFeatures = new Set();
     const featureEvidence = element("div", "feature-evidence");
     featureEvidence.append(element("div", "field-reason", "Requirement-level evidence"));
+    const currentFeatures = [];
+    const featureTokens = (value) => new Set(
+      String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\\s+/).filter(Boolean)
+    );
     item.evidence.forEach((entry) => {
       const feature = String(entry.value || "").trim();
-      if (!feature || seenFeatures.has(feature.toLowerCase()) || typeof entry.supported !== "boolean") return;
-      seenFeatures.add(feature.toLowerCase());
+      if (!feature || entry.active === false || typeof entry.supported !== "boolean") return;
+      const tokens = featureTokens(feature);
+      const matchIndex = currentFeatures.findIndex((candidate) => {
+        const existing = featureTokens(candidate.value);
+        const shared = [...existing].filter((word) => tokens.has(word)).length;
+        return shared >= 2 && ([...existing].every((word) => tokens.has(word)) ||
+          [...tokens].every((word) => existing.has(word)));
+      });
+      if (matchIndex < 0) currentFeatures.push(entry);
+      else {
+        const existing = currentFeatures[matchIndex];
+        // Keep the most specific wording for an equivalent requirement
+        // (e.g. "order tracking" -> "basic order tracking").
+        if (tokens.size > featureTokens(existing.value).size ||
+            (tokens.size === featureTokens(existing.value).size && entry.supported && !existing.supported)) {
+          currentFeatures[matchIndex] = entry;
+        }
+      }
+    });
+    currentFeatures.forEach((entry) => {
+      const feature = String(entry.value || "").trim();
       const displayFeature = /^(?:payment|payments)$/i.test(feature)
         ? "Payment channel (website or WhatsApp)" : feature;
       const row = element("div", "feature-evidence-row");
@@ -267,7 +289,7 @@ function fieldCard(item, group) {
       );
       featureEvidence.append(row);
     });
-    if (seenFeatures.size) content.append(featureEvidence);
+    if (currentFeatures.length) content.append(featureEvidence);
   }
   if (item.reason) content.append(element("div", "field-reason", item.reason));
   const supportStates = item.evidence.filter((entry) => entry.active !== false).map((entry) => entry.supported).filter((value) => typeof value === "boolean");
