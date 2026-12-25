@@ -1126,6 +1126,35 @@ def test_test08_travel_agency_extracts_tour_packages_and_simple_style():
                    for text in question_texts)
 
 
+def test_test08_travel_agency_reply_preserves_features_and_marks_partial_answers():
+    original = (
+        "I want a website for my travel agency. Customers should be able to view tour packages "
+        "and contact us. I want something simple."
+    )
+    reply = (
+        "Yes, booking should be available. I am not sure about online payment. "
+        "I haven't decided the budget yet. We need the website sometime next month."
+    )
+    result = analyse(original, reply)
+
+    booking = [entry for entry in find(result, "core_features")[1].evidence
+               if "booking" in entry.value.casefold()]
+    assert booking and any(entry.source == "reply" and entry.supported for entry in booking)
+
+    status, features = find(result, "core_features")
+    assert status == "unclear"
+    assert "view tour packages" in features.value.casefold()
+    assert "contact us" in features.value.casefold()
+    assert any("not sure about online payment" in entry.statement.casefold()
+               and not entry.supported for entry in features.evidence)
+
+    assert find(result, "budget")[0] == "missing"
+    deadline_status, deadline = find(result, "launch_date")
+    assert deadline_status == "unclear"
+    assert "sometime next month" in deadline.value.casefold()
+    assert any(entry.source == "reply" and not entry.supported for entry in deadline.evidence)
+
+
 def test_test07_hinglish_reply_confirms_budget_deadline_and_admin_panel():
     original = (
         "Mujhe apne boutique ke liye ek website chahiye. "
