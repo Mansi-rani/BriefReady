@@ -119,7 +119,16 @@
     const results = {};
     for (const field of fields) {
       const rule = ruleFor(field, project);
-      const found = matches(field, source).slice(0, 100);
+      let found = matches(field, source).slice(0, 100);
+      if (field === "payment_channel") {
+        const explicit = source.match(/payments?\s+(?:should\s+be\s+)?(?:processed|made|taken)\s+(?:on|through|via)\s+(?:the\s+)?(website|WhatsApp)\b/i);
+        if (explicit && !/\bnot sure\b/i.test(sentenceAt(source, explicit.index, explicit.index + explicit[0].length))) {
+          const synthetic = ["", explicit[1]];
+          synthetic[0] = explicit[1];
+          synthetic.index = explicit.index;
+          found = [synthetic];
+        }
+      }
       if (!found.length) continue;
       const evidence = [], values = [], issues = [];
       for (const match of found) {
