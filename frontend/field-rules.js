@@ -81,7 +81,7 @@
       "label": "Deferred scope",
       "question": "Which specific advanced features should be postponed to the next version?",
       "priority": 1,
-      "pattern": "\\\\badvanced features\\\\b",
+      "pattern": "\\badvanced features\\b",
       "context": ""
     },
     "scope": {
