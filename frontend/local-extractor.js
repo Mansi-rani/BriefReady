@@ -171,6 +171,16 @@
           const quotes = [...previous.item.evidence, ...entry.item.evidence];
           entry.item.evidence = quotes.filter((quote, index) => quotes.findIndex((q) => q.quote === quote.quote && q.source === quote.source) === index);
         } else if (field === "deliverable" && entry.state === "confirmed" && previous) {
+          const isMvpModifier = /^mvp(?: (?:web|mobile) app)?$/i.test(normalize(entry.item.value));
+          if (isMvpModifier && previous.state === "confirmed") {
+            // MVP describes the first release scope; it does not replace the named product.
+            entry.item.value = /\\bmvp\\b/i.test(previous.item.value) ? previous.item.value : previous.item.value + " MVP";
+            entry.item.evidence = [...previous.item.evidence, ...entry.item.evidence];
+            entry.item.conflict = false;
+            entry.item.verification = "supported";
+            entry.item.reason = "";
+            entry.item.question = "";
+          } else {
           const oldWords = normalize(previous.item.value).split(" ");
           const newWords = normalize(entry.item.value).split(" ");
           const oldIsMoreSpecific = oldWords.length >= newWords.length && newWords.every((word) => oldWords.includes(word));
@@ -222,6 +232,7 @@
               entry.item.reason = "The source contains conflicting deliverable statements. Ask the client which applies.";
               entry.item.question = "Which deliverable should we use?";
             }
+          }
           }
         } else if (previous) {
           const additive = ["core_features", "content_owner"].includes(field);
