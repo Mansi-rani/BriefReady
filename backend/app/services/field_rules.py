@@ -22,7 +22,7 @@ RULES = {
     "target_audience": FieldRule("Target customers", "Who are your target customers?", 2,
         r"\b(?:target customers?|target audience|customers? aged [^,.;!?]+|students|parents|children|tourists|business owners|professionals|local residents)\b"),
     "business_goal": FieldRule("Business goal", "What problem should the digital solution solve?", 1,
-        r"\b(?:more online orders|increase online orders|more customers|better sales|increase sales|grow sales|more bookings|increase bookings|generate more leads)\b"),
+        r"\b(?:more online orders|increase online orders|online orders|more bookings|increase bookings|generate more leads)\b"),
     "deliverable": FieldRule("Deliverable", "What exactly should we deliver?", 1,
         r"\b(?:(?:modern|responsive|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\s+){0,3}(?:dental clinic site|clinic website|clinic site|website|web site|web app(?:lication)?|web portal|landing page|online store|admin dashboard|MVP(?:\s+(?:web|mobile)\s+app)?|mobile app(?:lication)?|(?:(?!(?:i|we|you|they|he|she|want|need|would|could|should|please|the|a|an|to|for|and|or|with|our|my|your|their|this|that)\b)[a-z][a-z0-9-]*\s+){1,3}app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit)\b"),
     "core_features": FieldRule("Core features", "Which features or assets are required for the first release?", 1,
