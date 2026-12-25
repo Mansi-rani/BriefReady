@@ -228,6 +228,9 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             return False, "The statement does not clearly request this requirement."
     if field == "design_style" and not STYLE_REFERENCE.search(candidate.value) and not re.search(
         r"\b(?:suggest|prefer|please use|follow|choose|go with)\b", statement, re.I
+    ) and not re.search(
+        r"\b(?:not decided on|have not decided on|haven't decided on)\s+(?:the\s+)?design\b",
+        candidate.value, re.I,
     ):
         return False, "A style adjective needs an explicit client preference or design reference."
     if field == "design_style" and re.search(r"\b(?:not decided on|have not decided on|haven't decided on)\s+(?:the\s+)?design\b", candidate.value, re.I):
