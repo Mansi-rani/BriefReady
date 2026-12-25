@@ -54,7 +54,7 @@ def test_portfolio_feature_list_recovers_request_context_when_extractor_quote_is
         Candidate(field="core_features", value="projects, skills and contact information",
                   quote="projects, skills and contact information."),
     ]
-    result = build_analysis(source, "", "web", candidates, [])
+    result = build_analysis(source, "", "web", candidates, [], {})
     status, features = find(result, "core_features")
     assert status == "confirmed", features.reason
     assert all(value in features.value for value in (
