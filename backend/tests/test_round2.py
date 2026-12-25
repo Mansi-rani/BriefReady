@@ -701,6 +701,26 @@ def test_test04_reply_loop_confirms_mvp_deadline_and_preserves_feature_qualifier
     assert {"deliverable", "launch_date", "core_features", "budget", "content_owner"} <= history_fields
 
 
+
+@pytest.mark.parametrize("project_type", ["web", "mobile"])
+def test_domain_qualified_application_is_confirmed_as_deliverable(project_type):
+    text = "I want a food delivery application. It should have customer login and restaurant listings."
+    extractor = LocalExtractor()
+    result = build_analysis(
+        text, "", project_type,
+        extractor.extract(text, project_type), [], {},
+    )
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed", deliverable.reason
+    assert "food delivery application" in deliverable.value.casefold()
+    assert any(
+        evidence.supported and "food delivery application" in evidence.quote.casefold()
+        for evidence in deliverable.evidence
+    )
+    assert not any(question.field == "deliverable" for question in result.questions)
+
+
 def test_test04_initial_budget_conflict_always_generates_direct_client_question():
     client = (
         "I want a food delivery application. It should have customer login, restaurant listings, "
