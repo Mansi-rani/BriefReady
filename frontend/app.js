@@ -238,12 +238,35 @@ function fieldCard(item, group) {
   if (state.response.analysis.changed_fields.includes(item.field)) card.classList.add("changed");
   const top = element("div", "field-top");
   const content = element("div");
-  const name = element("div", "field-name", item.label);
+  const displayLabel = item.field === "content_owner" && /\\blogo\\b/i.test(item.value) &&
+    !/\\b(?:copy|content|photos?|images?|descriptions?|assets?)\\b/i.test(item.value)
+    ? "Existing logo" : item.label;
+  const name = element("div", "field-name", displayLabel);
   if (item.required === false) name.append(element("span", "optional-label", " · Optional"));
   if (item.reviewed) name.append(element("span", "new-label", "· Reviewed"));
   else if (state.response.analysis.changed_fields.includes(item.field)) name.append(element("span", "new-label", "· Updated"));
   content.append(name);
   if (item.value) content.append(element("div", "field-value", item.value));
+  // A feature field can contain both confirmed and tentative items. Keep the
+  // overall field Unclear, but show the evidence status of each atomic feature.
+  if (item.field === "core_features" && item.evidence.some((entry) => typeof entry.supported === "boolean" && entry.value)) {
+    const seenFeatures = new Set();
+    const featureEvidence = element("div", "feature-evidence");
+    featureEvidence.append(element("div", "field-reason", "Requirement-level evidence"));
+    item.evidence.forEach((entry) => {
+      const feature = String(entry.value || "").trim();
+      if (!feature || seenFeatures.has(feature.toLowerCase()) || typeof entry.supported !== "boolean") return;
+      seenFeatures.add(feature.toLowerCase());
+      const row = element("div", "feature-evidence-row");
+      row.append(
+        element("span", "feature-evidence-value", feature),
+        element("span", entry.supported ? "feature-evidence-supported" : "feature-evidence-pending",
+          entry.supported ? "Supported" : "Needs decision")
+      );
+      featureEvidence.append(row);
+    });
+    if (seenFeatures.size) content.append(featureEvidence);
+  }
   if (item.reason) content.append(element("div", "field-reason", item.reason));
   const supportStates = item.evidence.map((entry) => entry.supported).filter((value) => typeof value === "boolean");
   let verification = item.verification;
