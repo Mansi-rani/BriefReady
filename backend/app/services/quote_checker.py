@@ -132,7 +132,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         statement, re.I,
     ):
         return False, "This is a question, not a confirmed client requirement."
-    budget_approval_context = field == "budget" and bool(re.search(r"\\b(?:finance|financial)(?: department)?\\b.{0,70}\\b(?:approved|approval|budget)\\b|\\bapproved only\\b", statement, re.I))
+    budget_approval_context = field == "budget" and bool(re.search(r"\b(?:finance|financial)(?: department)?\b.{0,70}\b(?:approved|approval|budget)\b|\bapproved only\b", statement, re.I))
     if RULES[field].context and not re.search(RULES[field].context, statement, re.I) and not budget_approval_context:
         bare_launch_reply = (
             field == "launch_date"
@@ -387,7 +387,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             )
             for amount in amount_pattern.finditer(source):
                 statement = statement_at(source, amount.start(), amount.end())
-                budget_context = re.search(RULES["budget"].context, statement, re.I) or re.search(r"\\b(?:finance|financial)(?: department)?\\b.{0,70}\\b(?:approved|approval|budget)\\b|\\bapproved only\\b", statement, re.I)
+                budget_context = re.search(RULES["budget"].context, statement, re.I) or re.search(r"\b(?:finance|financial)(?: department)?\b.{0,70}\b(?:approved|approval|budget)\b|\bapproved only\b", statement, re.I)
                 if not budget_context:
                     continue
                 candidate = Candidate(field="budget", value=amount.group().strip(), quote=statement[:1000])
