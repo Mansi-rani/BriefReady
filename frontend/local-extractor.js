@@ -57,7 +57,7 @@
       // Match amounts only when they are attached to an explicit budget/cost
       // label. This avoids losing currency amounts because of generated-rule
       // escaping differences between the Python and browser extractors.
-      const labelled = /\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\b[^.!?;\n]{0,100}?((?:[$£€₹]\s*|(?:USD|GBP|EUR|INR|Rs\.?)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?(?:\s*(?:to|[-–—]|and)\s*(?:[$£€₹]\s*|(?:USD|GBP|EUR|INR|Rs\.?)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?)?)/gi;
+      const labelled = /\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max|finance(?: department)?|financial(?: department)?)\b[^.!?;\n]{0,100}?((?:[$£€₹]\s*|(?:USD|GBP|EUR|INR|Rs\.?)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?(?:\s*(?:to|[-–—]|and)\s*(?:[$£€₹]\s*|(?:USD|GBP|EUR|INR|Rs\.?)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?)?)/gi;
       const recovered = [];
       for (const match of text.matchAll(labelled)) {
         const value = match[1];
