@@ -339,7 +339,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                  allow_bare_launch_date: bool = False) -> dict:
     results = {}
     payment_channel_undecided = bool(re.search(
-        r"\\bnot sure\\b[\\s\\S]{0,180}\\bpayments?\\b[\\s\\S]{0,180}\\b(?:website|WhatsApp)\\b[\\s\\S]{0,100}\\bor\\b[\\s\\S]{0,100}\\b(?:website|WhatsApp)\\b",
+        r"\bnot sure\b[\s\S]{0,180}\bpayments?\b[\s\S]{0,180}\b(?:website|WhatsApp)\b[\s\S]{0,100}\bor\b[\s\S]{0,100}\b(?:website|WhatsApp)\b",
         source, re.I,
     ))
     for field in fields:
