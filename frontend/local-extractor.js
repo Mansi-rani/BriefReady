@@ -60,6 +60,11 @@
         const beforeMatch = text.slice(0, match.index);
         // "mobile app instead of a website" rejects website; it does not request both.
         if (/\b(?:instead of|rather than|replace)\s+(?:a|an|the)?\s*$/i.test(beforeMatch)) return false;
+        // A generic "application" in "food delivery application" is not a
+        // sufficiently specific deliverable. Require an explicit action directly
+        // before generic app/application wording, matching the backend guard.
+        if (["app", "application"].includes(normalize(match[0])) && normalize(text) !== normalize(match[0]) &&
+            !/\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$/i.test(beforeMatch)) return false;
         if (normalize(match[0]) === "logo" && normalize(text) !== "logo") {
           return /\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$/i.test(beforeMatch);
         }
@@ -73,6 +78,21 @@
     const left = Math.max(...marks.map((mark) => source.lastIndexOf(mark, start - 1))) + 1;
     const ends = marks.map((mark) => source.indexOf(mark, end)).filter((index) => index >= 0);
     return source.slice(left, ends.length ? Math.min(...ends) : source.length);
+  }
+
+  function mergeFeatureValues(previous, incoming) {
+    const values = previous.split("; ").map((value) => value.trim()).filter(Boolean);
+    for (const candidate of incoming.split("; ").map((value) => value.trim()).filter(Boolean)) {
+      const candidateWords = new Set(normalize(candidate).split(" "));
+      const index = values.findIndex((existing) => {
+        const existingWords = new Set(normalize(existing).split(" "));
+        return [...existingWords].every((word) => candidateWords.has(word)) ||
+          [...candidateWords].every((word) => existingWords.has(word));
+      });
+      if (index < 0) values.push(candidate);
+      else if (candidateWords.size > new Set(normalize(values[index]).split(" ")).size) values[index] = candidate;
+    }
+    return values.join("; ");
   }
 
   function comparable(field, value) {
@@ -145,7 +165,9 @@
       for (const [field, entry] of Object.entries(updates)) {
         const previous = latest[field];
         if (["core_features", "content_owner"].includes(field) && entry.state === "confirmed" && previous?.state === "confirmed") {
-          entry.item.value = [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
+          entry.item.value = field === "core_features"
+            ? mergeFeatureValues(previous.item.value, entry.item.value)
+            : [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
           const quotes = [...previous.item.evidence, ...entry.item.evidence];
           entry.item.evidence = quotes.filter((quote, index) => quotes.findIndex((q) => q.quote === quote.quote && q.source === quote.source) === index);
         } else if (field === "deliverable" && entry.state === "confirmed" && previous) {

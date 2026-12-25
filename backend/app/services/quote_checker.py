@@ -157,7 +157,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         prefix = statement[:position.start()] if position else ""
         suffix = statement[position.end():] if position else ""
         date_link = re.search(
-            r"\b(?:launch(?:ed)?|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release)"
+            r"\b(?:launch(?:ed)?|deadline|deliver(?:y|ed)?|due|finish|complete|go live|go-live|release)"
             r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|of|will|should|later|than))*\s*$",
             prefix, re.I)
         alternative = re.search(r"\bor\s*$", prefix, re.I)
@@ -286,13 +286,29 @@ def contradictory(field: str, evidence: list[Evidence]) -> bool:
     return False
 
 
-def conflict_question(field: str, values: list[str]) -> str:
-    values = list(dict.fromkeys(values))
-    if field == "launch_date":
-        return "Which launch window should we use: " + " or ".join(values) + "?"
-    if field == "budget":
-        return "Which budget should we use: " + " or ".join(values) + "?"
-    return RULES[field].question
+def conflict_question(field: str, values: list[str], project_type: ProjectType = "web") -> str:
+    """Build a field-aware question from the actual conflicting client evidence.
+
+    Values are always taken from the current brief, never from a test fixture or
+    request-specific phrase. The generic fallback keeps new fields usable too.
+    """
+    values = list(dict.fromkeys(value.strip() for value in values if value and value.strip()))
+    if len(values) < 2:
+        return rule_for(field, project_type).question
+    choices = " or ".join(values)
+    prompts = {
+        "deliverable": f"Which deliverable should we plan for: {choices}?",
+        "core_features": f"Which feature requirement should we follow: {choices}?",
+        "design_style": f"Which design direction should we follow: {choices}?",
+        "launch_date": f"Which launch date or deadline should we use: {choices}?",
+        "budget": f"Which budget should we use: {choices}?",
+        "content_owner": f"Who will be responsible for the content and assets: {choices}?",
+        "page_count": f"Which page count should we use: {choices}?",
+        "platform": f"Which platform scope should we plan for: {choices}?",
+        "usage": f"Which brand usage requirements should we include: {choices}?",
+        "scope": f"Which scope should we follow: {choices}?",
+    }
+    return prompts.get(field, f"Which {rule_for(field, project_type).label.lower()} should we use: {choices}?")
 
 
 def audit_source(candidates: list[Candidate], source: str, origin: str, fields: tuple,
@@ -423,7 +439,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             reason = "The cited statement directly supports this value."
         unclear = bool(conflict or issues)
         item = BriefField(field=field, label=rule.label, value="; ".join(values), evidence=evidence,
-                          reason=reason, question=conflict_question(field, values) if conflict else rule.question if unclear else "",
+                          reason=reason, question=conflict_question(field, values, project_type) if conflict else rule.question if unclear else "",
                           priority=rule.priority, conflict=conflict,
                           verification="unsupported" if unclear else "supported")
         results[field] = ("unclear" if unclear else "confirmed", item)
@@ -440,7 +456,7 @@ def merge_evidence(first: list[Evidence], second: list[Evidence]) -> list[Eviden
     return first + [item for item in second if item not in first]
 
 
-def merge_reply(field: str, previous, update):
+def merge_reply(field: str, previous, update, project_type: ProjectType = "web"):
     if not previous:
         return update
     old_status, old = previous
@@ -520,7 +536,7 @@ def merge_reply(field: str, previous, update):
             return ("unclear" if has_unresolved else "confirmed"), item.model_copy(update={
                 "verification": "unsupported" if has_unresolved else "supported",
                 "reason": "Some extracted requirements are still tentative." if has_unresolved else item.reason,
-                "question": rule_for(field, "mobile").question if has_unresolved else "",
+                "question": rule_for(field, project_type).question if has_unresolved else "",
             })
         return "unclear", new.model_copy(update={
             "value": "; ".join(tentative_values) or new.value,
@@ -583,7 +599,7 @@ def merge_reply(field: str, previous, update):
         return "unclear", old.model_copy(update={
             "value": "; ".join(values), "evidence": evidence, "conflict": True, "verification": "unsupported",
             "reason": "The source contains conflicting statements. Ask the client which applies.",
-            "question": conflict_question(field, values),
+            "question": conflict_question(field, values, project_type),
         })
     if status == "confirmed":
         return status, new.model_copy(update={"evidence": evidence})
@@ -619,7 +635,7 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
                                 allow_bare_launch_date=allow_bare_launch_date)
         for field, update in updates.items():
             before = latest.get(field)
-            after = merge_reply(field, before, update)
+            after = merge_reply(field, before, update, project_type)
             latest[field] = after
             if record(field, before, after, "reply", index):
                 changed.append(field)
@@ -669,9 +685,30 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
     deliverable_unresolved = any(item.field == "deliverable" for item in groups["unclear"] + groups["missing"])
     question_items = (groups["unclear"] + groups["missing"])
     if deliverable_unresolved:
-        question_items = [item for item in question_items if item.field == "deliverable"]
-    questions = [Question(field=item.field, text=item.question, priority=item.priority)
-                 for item in question_items if item.question]
+        # Hold back questions whose scope depends on knowing what is being built,
+        # but never hide an independent, high-impact budget conflict.
+        question_items = [
+            item for item in question_items
+            if item.field == "deliverable" or item.conflict
+        ]
+
+    # Every unresolved field must produce a usable client question. In particular,
+    # never let a detected conflict disappear merely because an extractor or merge
+    # path left BriefField.question blank.
+    questions = []
+    for item in question_items:
+        question_text = item.question.strip()
+        if item.conflict:
+            active_values = list(dict.fromkeys(
+                entry.value for entry in item.evidence
+                if entry.value and entry.active and not value_is_negated(entry.statement, entry.value)
+            ))
+            if len(active_values) >= 2:
+                question_text = conflict_question(item.field, active_values, project_type)
+        if not question_text:
+            question_text = rule_for(item.field, project_type).question
+        if question_text and not any(question.field == item.field for question in questions):
+            questions.append(Question(field=item.field, text=question_text, priority=item.priority))
     questions.sort(key=lambda question: (question.priority, fields.index(question.field)))
     counts = {status: sum(item.field in required for item in items) for status, items in groups.items()}
     return Analysis(readiness=Readiness(**counts, total=len(required),

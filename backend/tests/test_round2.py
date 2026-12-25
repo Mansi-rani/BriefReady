@@ -660,3 +660,125 @@ def test_tentative_payment_does_not_downgrade_separate_confirmed_features():
         evidence.value == "UPI" and not evidence.supported
         for evidence in features.evidence
     )
+
+def test_test04_reply_loop_confirms_mvp_deadline_and_preserves_feature_qualifiers():
+    client = (
+        "I want a food delivery application. It should have customer login, restaurant listings, "
+        "order tracking and payment integration. My budget is ₹1 lakh. "
+        "However, my finance department has approved only ₹60,000."
+    )
+    reply = (
+        "The final approved budget is ₹60,000. Please develop an MVP with customer login, "
+        "restaurant listings, basic order tracking and UPI payment integration. "
+        "We want the first version delivered within 45 days. "
+        "We will provide the restaurant details and food images."
+    )
+    result = analyse(client, reply)
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed", deliverable.reason
+    assert "MVP" in deliverable.value
+
+    status, deadline = find(result, "launch_date")
+    assert status == "confirmed", deadline.reason
+    assert "45 days" in deadline.value
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    values = {value.strip().casefold() for value in features.value.split(";")}
+    assert "customer login" in values
+    assert "restaurant listings" in values
+    assert "basic order tracking" in values
+    assert "upi payment integration" in values
+    assert "order tracking" not in values
+    assert "payment integration" not in values
+
+    assert find(result, "budget")[0] == "confirmed"
+    assert "₹60,000" in find(result, "budget")[1].value
+    assert find(result, "content_owner")[0] == "confirmed"
+
+    history_fields = {change.field for change in result.history}
+    assert {"deliverable", "launch_date", "core_features", "budget", "content_owner"} <= history_fields
+
+
+
+@pytest.mark.parametrize("project_type", ["web", "mobile"])
+def test_domain_qualified_application_is_confirmed_as_deliverable(project_type):
+    text = "I want a food delivery application. It should have customer login and restaurant listings."
+    extractor = LocalExtractor()
+    result = build_analysis(
+        text, "", project_type,
+        extractor.extract(text, project_type), [], {},
+    )
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed", deliverable.reason
+    assert "food delivery application" in deliverable.value.casefold()
+    assert any(
+        evidence.supported and "food delivery application" in evidence.quote.casefold()
+        for evidence in deliverable.evidence
+    )
+    assert not any(question.field == "deliverable" for question in result.questions)
+
+
+def test_test04_initial_budget_conflict_always_generates_direct_client_question():
+    client = (
+        "I want a food delivery application. It should have customer login, restaurant listings, "
+        "order tracking and payment integration. My budget is ₹1 lakh. "
+        "However, my finance department has approved only ₹60,000."
+    )
+    result = analyse(client)
+
+    status, budget = find(result, "budget")
+    assert status == "unclear"
+    assert budget.conflict
+    question = next((item for item in result.questions if item.field == "budget"), None)
+    assert question is not None, "An unclear budget conflict must generate a budget clarification question."
+    assert "₹1 lakh" in question.text
+    assert "₹60,000" in question.text
+    assert question.text.rstrip().endswith("?")
+
+
+@pytest.mark.parametrize(("field", "values", "project_type"), [
+    ("budget", ["₹1 lakh", "₹60,000"], "web"),
+    ("launch_date", ["30 days", "45 days"], "mobile"),
+    ("page_count", ["five pages", "eight pages"], "web"),
+    ("platform", ["Android", "iOS"], "mobile"),
+    ("deliverable", ["website", "mobile app"], "web"),
+    ("design_style", ["minimalist", "bold"], "branding"),
+    ("content_owner", ["client provides copy", "agency writes copy"], "web"),
+    ("usage", ["digital only", "print and packaging"], "branding"),
+    ("scope", ["basic MVP", "full platform"], "web"),
+])
+def test_conflict_questions_are_dynamic_for_any_field(field, values, project_type):
+    from app.services.quote_checker import conflict_question
+
+    question = conflict_question(field, values, project_type)
+    assert question.endswith("?")
+    assert all(value in question for value in values)
+    assert question.startswith(("Which", "Who", "What", "Where", "When", "How"))
+
+
+@pytest.mark.parametrize(("project_type", "deliverable", "confirmed_feature"), [
+    ("web", "website", "online ordering"),
+    ("mobile", "mobile app", "customer login"),
+    ("branding", "brand identity", "logo design"),
+])
+def test_tentative_feature_reply_uses_the_selected_project_type_question(
+    project_type, deliverable, confirmed_feature
+):
+    from app.services.field_rules import rule_for
+
+    extractor = LocalExtractor()
+    original = f"We need a {deliverable} with {confirmed_feature}."
+    reply = "We may include social media templates later."
+    result = build_analysis(
+        original, reply, project_type,
+        extractor.extract(original, project_type),
+        extractor.extract(reply, project_type),
+        {},
+    )
+
+    status, features = find(result, "core_features")
+    assert status == "unclear"
+    assert features.question == rule_for("core_features", project_type).question

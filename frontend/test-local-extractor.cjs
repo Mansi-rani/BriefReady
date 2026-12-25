@@ -131,3 +131,17 @@ const ambiguousType = globalThis.BriefReadyLocal.analyse({
   project_type: "web",
 });
 assert.equal(ambiguousType.project_type, "web");
+
+const test04Reply = globalThis.BriefReadyLocal.analyse({
+  client_text: "I want a food delivery application. It should have customer login, restaurant listings, order tracking and payment integration. My budget is ₹1 lakh. However, my finance department has approved only ₹60,000.",
+  project_type: "web",
+  reply_text: "The final approved budget is ₹60,000. Please develop an MVP with customer login, restaurant listings, basic order tracking and UPI payment integration. We want the first version delivered within 45 days. We will provide the restaurant details and food images.",
+}).analysis;
+assert.equal(test04Reply.confirmed.find((x) => x.field === "deliverable")?.value, "MVP");
+assert.match(test04Reply.confirmed.find((x) => x.field === "launch_date")?.value || "", /45 days/);
+const test04Features = test04Reply.confirmed.find((x) => x.field === "core_features")?.value || "";
+for (const expected of ["customer login", "restaurant listings", "basic order tracking", "UPI payment integration"]) {
+  assert.ok(test04Features.toLowerCase().includes(expected.toLowerCase()), "missing " + expected + ": " + test04Features);
+}
+assert.equal(test04Features.toLowerCase().includes("; order tracking"), false);
+assert.equal(test04Features.toLowerCase().includes("; payment integration"), false);

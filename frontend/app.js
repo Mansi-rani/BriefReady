@@ -342,6 +342,7 @@ function renderQuestions() {
   $("history-content").replaceChildren(...replies.map((reply) => element("div", "history-entry", reply)));
   const changes = state.response?.analysis.history || [];
   $("change-history").hidden = !changes.length;
+  $("change-history").open = changes.length > 0;
   $("change-content").replaceChildren(...changes.map((change) => {
     const source = change.source === "reply" ? `Reply ${(change.reply_index ?? 0) + 1}` : "Review";
     const row = element("div", "change-entry");
