@@ -12,7 +12,7 @@
       "label": "Core features",
       "question": "Which features or assets are required for the first release?",
       "priority": 1,
-      "pattern": "\\b(?:update projects|blog section|admin panel|publish articles|downloadable resume|home page|about page|projects page|contact page|home|about|projects?|contact information|contact (?:us|the business|the store)|contact|skills?|online shopping(?: option)?|shopping online|view products?|view (?:the )?products?|contact (?:us|the business|the store)|payment processing|online ordering|online payments?|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|product search|add items? to (?:their|the) cart|add (?:products?|items?) to (?:their|the) cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|search(?: for)? (?:products?|items?)|inventory management|manage inventory|customer accounts?|file uploads?|browse products?|product browsing|view products?|view (?:the )?products?|contact (?:us|the business|the store)|online shopping(?: option)?|shopping online|payments? (?:on|through|via) (?:the )?website|add (?:items? )?to (?:the )?cart|place orders?|order placement|track deliveries|delivery tracking|order status notifications?|order confirmation notifications?|update order status|manage delivery information|delivery information management|notifications?|product management|order management|manage products|manage orders|inventory|customer login|restaurant listings|(?:basic\\s+)?order tracking|(?:UPI\\s+)?payment integration|upi|cash on delivery|card payments?|debit cards?|credit cards?)\\b",
+      "pattern": "\\b(?:products aur prices update|update products|update prices|products update|products dekh sakein|products dekh sakte hain|product dekh sakein|online order kar sakein|online order|payment online|mobile mein bhi properly work|mobile support|mobile friendly|update projects|blog section|admin panel|publish articles|downloadable resume|home page|about page|projects page|contact page|home|about|projects?|contact information|contact (?:us|the business|the store)|contact|skills?|online shopping(?: option)?|shopping online|view products?|view (?:the )?products?|contact (?:us|the business|the store)|payment processing|online ordering|online payments?|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|product search|add items? to (?:their|the) cart|add (?:products?|items?) to (?:their|the) cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|search(?: for)? (?:products?|items?)|inventory management|manage inventory|customer accounts?|file uploads?|browse products?|product browsing|view products?|view (?:the )?products?|contact (?:us|the business|the store)|online shopping(?: option)?|shopping online|payments? (?:on|through|via) (?:the )?website|add (?:items? )?to (?:the )?cart|place orders?|order placement|track deliveries|delivery tracking|order status notifications?|order confirmation notifications?|update order status|manage delivery information|delivery information management|notifications?|product management|order management|manage products|manage orders|inventory|customer login|restaurant listings|(?:basic\\s+)?order tracking|(?:UPI\\s+)?payment integration|upi|cash on delivery|card payments?|debit cards?|credit cards?)\\b",
       "context": ""
     },
     "design_style": {
@@ -23,17 +23,18 @@
       "context": ""
     },
     "design_reference": {
-          "label": "Design reference",
-          "question": "Do you have a reference website or design example to share?",
-          "priority": 2,
-          "pattern": "https?://[^\\s,;]+",
-          "context": ""
+      "label": "Design reference",
+      "question": "Do you have a reference website or design example to share?",
+      "priority": 2,
+      "pattern": "https?://[^\\s,;]+",
+      "context": ""
     },
     "launch_date": {
       "label": "Launch date",
       "question": "What launch date or deadline should we plan for?",
       "priority": 1,
-      "pattern": "\\b(?:soon|ASAP|as soon as possible|urgently|(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?:business\\s+)?(?:days?|weeks?|months?)|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\\s+\\d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)\\b"
+      "pattern": "\\b(?:soon|ASAP|as soon as possible|urgently|(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?:business\\s+)?(?:days?|weeks?|months?)|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\\s+\\d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)\\b",
+      "context": "\\\\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by)\\\\b|\\\\b(?:website|project)\\\\b.{0,40}\\\\b(?:days?|din)\\\\b.{0,30}\\\\b(?:mein|me)\\\\s+chahiye\\\\b"
     },
     "budget": {
       "label": "Budget",
