@@ -114,8 +114,8 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         and (
             normalize(candidate.value) in {normalize(value) for value in explicit_values}
             or (
-                (candidate_words := set(re.findall(r"[^\\W_]+", normalize(candidate.value))))
-                and (source_words := set(re.findall(r"[^\\W_]+", normalize(" ".join(explicit_values)))))
+                (candidate_words := set(re.findall(r"[a-z0-9]+", normalize(candidate.value))))
+                and (source_words := set(re.findall(r"[a-z0-9]+", normalize(" ".join(explicit_values)))))
                 and candidate_words - {"and", "or"} <= source_words
             )
         )
@@ -425,7 +425,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             # quotes retain the original inclusion verb and complete clause.
             explicit_list = list(explicit_features(source))
             if explicit_list:
-                list_words = set(re.findall(r"[^\\W_]+", normalize(" ".join(explicit_list))))
+                list_words = set(re.findall(r"[a-z0-9]+", normalize(" ".join(explicit_list))))
                 list_words.discard("and")
                 list_words.discard("or")
                 matching = [
@@ -433,7 +433,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                     if not (
                         "," in candidate.value
                         and (
-                            (candidate_words := set(re.findall(r"[^\\W_]+", normalize(candidate.value))))
+                            (candidate_words := set(re.findall(r"[a-z0-9]+", normalize(candidate.value))))
                             and candidate_words <= (list_words | {"and", "or"})
                         )
                     )
