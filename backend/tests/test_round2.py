@@ -1250,3 +1250,31 @@ def test_vague_business_request_generates_complete_discovery_questions():
     assert {question.field for question in result.questions} == {
         "business_type", "deliverable", "target_audience", "business_goal", "budget"
     }
+
+def test_test10_vague_business_request_is_resolved_by_client_reply():
+    original = (
+        "I need something digital for my business. I want more customers, "
+        "better sales and a modern online presence. I don't know exactly "
+        "what should be built."
+    )
+    reply = (
+        "I own a small clothing store. I think a website would help customers "
+        "see our products. My main goal is to get more online orders. I have "
+        "a budget of ₹40,000, but I haven't decided the deadline."
+    )
+    initial = analyse(original)
+    assert {question.field for question in initial.questions} == {
+        "business_type", "deliverable", "target_audience", "business_goal", "budget"
+    }
+    result = analyse(original, reply)
+    assert find(result, "business_type")[0] == "confirmed"
+    assert "small clothing store" in find(result, "business_type")[1].value.casefold()
+    assert find(result, "deliverable")[0] == "confirmed"
+    assert find(result, "deliverable")[1].value.casefold() == "website"
+    assert find(result, "business_goal")[0] == "confirmed"
+    assert "more online orders" in find(result, "business_goal")[1].value.casefold()
+    assert find(result, "budget")[0] == "confirmed"
+    assert "40,000" in find(result, "budget")[1].value
+    assert find(result, "launch_date")[0] == "missing"
+    remaining = {question.field for question in result.questions}
+    assert remaining == {"target_audience", "launch_date"}

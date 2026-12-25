@@ -17,6 +17,12 @@ NUMBER = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)"
 MONEY_AMOUNT = r"(?:(?:n\s*|[$£€₹]\s*)\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?|\b(?:USD|GBP|EUR|INR|Rs\.?)\s*\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?|\b\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?\s*(?:INR|USD|GBP|EUR)\b)"
 RANGE_END = r"(?:(?:[$£€₹]|USD|GBP|EUR|INR)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?"
 RULES = {
+    "business_type": FieldRule("Business type", "What type of business do you operate?", 1,
+        r"\\b(?:(?:small|local|online)\\s+)?(?:clothing|fashion|grocery|bakery|restaurant|travel|retail|book|flower|jewellery|electronics|beauty|salon|fitness|education|healthcare)\\s+(?:store|shop|business|agency|studio|clinic)\\b"),
+    "target_audience": FieldRule("Target customers", "Who are your target customers?", 2,
+        r"\\b(?:target customers?|target audience|customers? aged [^,.;!?]+|students|parents|children|tourists|business owners|professionals|local residents)\\b"),
+    "business_goal": FieldRule("Business goal", "What problem should the digital solution solve?", 1,
+        r"\\b(?:more online orders|increase online orders|more customers|better sales|increase sales|grow sales|more bookings|increase bookings|generate more leads)\\b"),
     "deliverable": FieldRule("Deliverable", "What exactly should we deliver?", 1,
         r"\b(?:(?:modern|responsive|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\s+){0,3}(?:dental clinic site|clinic website|clinic site|website|web site|web app(?:lication)?|web portal|landing page|online store|admin dashboard|MVP(?:\s+(?:web|mobile)\s+app)?|mobile app(?:lication)?|(?:(?!(?:i|we|you|they|he|she|want|need|would|could|should|please|the|a|an|to|for|and|or|with|our|my|your|their|this|that)\b)[a-z][a-z0-9-]*\s+){1,3}app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit)\b"),
     "core_features": FieldRule("Core features", "Which features or assets are required for the first release?", 1,
@@ -56,7 +62,7 @@ TEMPLATES = {
     "mobile": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "platform"),
     "branding": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "usage"),
 }
-OPTIONAL_FIELDS = ("scope", "deferred_scope", "payment_channel", "existing_assets", "design_reference")
+OPTIONAL_FIELDS = ("business_type", "target_audience", "business_goal", "scope", "deferred_scope", "payment_channel", "existing_assets", "design_reference")
 
 PROJECT_COPY = {
     "mobile": {

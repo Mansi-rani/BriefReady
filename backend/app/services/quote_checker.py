@@ -275,7 +275,14 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         )
         if field == "core_features" and not feature_request and not included_with_deliverable and not explicit_feature:
             return False, "The statement describes a feature but does not request or require it."
-        if not request_word and not starts_as_item and not fragment and not explicit_feature:
+        suggested_solution = (
+            field == "deliverable"
+            and bool(re.search(
+                r"\\b(?:think|believe|feel)\\b.{0,45}\\b(?:website|web\\s+site|app|application|digital solution)\\b.{0,55}\\bhelp\\b",
+                statement, re.I,
+            ))
+        )
+        if not request_word and not starts_as_item and not fragment and not explicit_feature and not suggested_solution:
             return False, "The statement does not clearly request this requirement."
     if field == "design_style" and not STYLE_REFERENCE.search(candidate.value) and not re.search(
         r"\b(?:suggest|prefer|please use|follow|choose|go with)\b", statement, re.I
@@ -1030,7 +1037,7 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
         if field in latest:
             status, item = latest[field]
             groups[status].append(item.model_copy(update={"required": field in required}))
-        elif field in required or field in {"design_reference", "deferred_scope"}:
+        elif field in required or field in {"design_reference", "deferred_scope", "business_type", "target_audience", "business_goal"}:
             groups["missing"].append(
                 missing_field(field, project_type).model_copy(update={"required": field in required})
             )
@@ -1087,24 +1094,37 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
     all_source_text = " ".join(sources)
     vague_business_request = (
         project_type == "web"
-        and not any(item.field == "deliverable" for item in groups["confirmed"])
         and bool(re.search(
-            r"\b(?:something digital|digital solution|online presence)\b",
-            all_source_text, re.I,
+            r"\\b(?:something digital|digital solution|online presence)\\b",
+            client_text, re.I,
         ))
         and bool(re.search(
-            r"\b(?:more customers|better sales|increase sales|grow sales|more orders)\b",
-            all_source_text, re.I,
+            r"\\b(?:more customers|better sales|increase sales|grow sales|more orders)\\b",
+            client_text, re.I,
         ))
     )
     if vague_business_request:
-        questions = [
-            Question(field="business_type", text="What type of business do you operate?", priority=1),
-            Question(field="deliverable", text="Are you looking for a website, mobile application or another digital solution?", priority=1),
-            Question(field="target_audience", text="Who are your target customers?", priority=1),
-            Question(field="business_goal", text="What problem should the digital solution solve?", priority=1),
-            Question(field="budget", text="Do you have an estimated budget or deadline?", priority=1),
+        def unresolved(field):
+            return field not in latest or latest[field][0] != "confirmed"
+
+        questions = []
+        discovery = [
+            ("business_type", "What type of business do you operate?"),
+            ("deliverable", "Are you looking for a website, mobile application or another digital solution?"),
+            ("target_audience", "Who are your target customers?"),
+            ("business_goal", "What problem should the digital solution solve?"),
         ]
+        for field, prompt in discovery:
+            if unresolved(field):
+                questions.append(Question(field=field, text=prompt, priority=1))
+        budget_missing = unresolved("budget")
+        deadline_missing = unresolved("launch_date")
+        if budget_missing and deadline_missing:
+            questions.append(Question(field="budget", text="Do you have an estimated budget or deadline?", priority=1))
+        elif budget_missing:
+            questions.append(Question(field="budget", text="Do you have an estimated budget?", priority=1))
+        elif deadline_missing:
+            questions.append(Question(field="launch_date", text="Have you decided on an estimated deadline?", priority=1))
     travel_context = bool(re.search(r"\b(?:travel agency|tour packages?|travel packages?)\b", client_text, re.I))
     if project_type == "web" and travel_context:
         all_source_text = " ".join(sources)
