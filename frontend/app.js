@@ -10,7 +10,7 @@ const workspaceStore = (() => {
   } catch (_) { return null; }
 })();
 const state = { response: null, reviewed: {}, evidence: {}, reviewedAt: {}, tab: "all", busy: false, localSaveEnabled: false,
-  editing: null, sample: false, savedDraft: null, lastRequest: null };
+  editing: null, sample: false, savedDraft: null, lastRequest: null, analysisFailed: false };
 const groups = ["confirmed", "unclear", "missing"];
 const groupNames = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
 let toastTimer;
@@ -73,6 +73,7 @@ function restoreWorkspace() {
   if (state.lastRequest) {
     $("api-error").textContent = "A previous analysis did not finish before this page was closed. Retry to complete it.";
   }
+  state.analysisFailed = !!state.lastRequest;
   if (state.response) render();
   updateControls();
   $("workspace-save-status").textContent = "Restored";
@@ -199,14 +200,15 @@ function validateAnalysisResponse(result) {
 function updateControls() {
   const stale = isStale();
   const analysis = state.response?.analysis;
+  const failed = state.analysisFailed;
   $("char-count").textContent = `${$("client-text").value.length.toLocaleString()} / 12,000`;
   $("stale-notice").hidden = !stale;
   $("analyse-button").disabled = state.busy || !$("client-text").value.trim();
   $("load-example").disabled = state.busy;
-  $("copy-brief").disabled = state.busy || !analysis || stale;
-  $("copy-questions").disabled = state.busy || !analysis?.questions.length || stale;
-  $("reply-button").disabled = state.busy || !analysis || stale || !$("reply-text").value.trim();
-  document.querySelectorAll(".edit-button").forEach((button) => { button.disabled = state.busy || stale; });
+  $("copy-brief").disabled = state.busy || failed || !analysis || stale;
+  $("copy-questions").disabled = state.busy || failed || !analysis?.questions.length || stale;
+  $("reply-button").disabled = state.busy || failed || !analysis || stale || !$("reply-text").value.trim();
+  document.querySelectorAll(".edit-button").forEach((button) => { button.disabled = state.busy || failed || stale; });
 }
 
 function setBusy(busy) {
@@ -311,7 +313,11 @@ function fieldCard(item, group) {
 function renderReview() {
   const container = $("review-content");
   container.replaceChildren();
-  $("review-source").hidden = !state.response;
+  $("review-source").hidden = !state.response || state.analysisFailed;
+  if (state.analysisFailed) {
+    container.append(element("div", "empty-state", "The latest analysis failed. The previous result is hidden until a retry succeeds."));
+    return;
+  }
   if (!state.response) {
     container.append(element("div", "empty-state", "Analyse a request to see its brief."));
     return;
@@ -381,8 +387,9 @@ function renderReview() {
 function renderQuestions() {
   const list = $("questions");
   list.replaceChildren();
-  const questions = state.response?.analysis.questions || [];
-  if (!state.response) list.append(element("p", "muted", "Questions appear after analysis."));
+  const questions = state.analysisFailed ? [] : (state.response?.analysis.questions || []);
+  if (state.analysisFailed) list.append(element("p", "muted", "Questions are hidden because the latest analysis failed. Retry to refresh the brief."));
+  else if (!state.response) list.append(element("p", "muted", "Questions appear after analysis."));
   else if (!questions.length) list.append(element("p", "muted", "No outstanding questions. Review the brief before sharing."));
   questions.forEach((question, index) => {
     const row = element("div", "question");
@@ -505,6 +512,7 @@ async function analyse(body, isReply = false) {
       state.tab = "all";
     }
     state.response = result;
+    state.analysisFailed = false;
     // Reflect backend's inferred template so the selector, brief, and next reply stay in sync.
     $("project-type").value = result.project_type;
     state.sample = false;
@@ -520,8 +528,10 @@ async function analyse(body, isReply = false) {
     persistWorkspace();
     toast(isReply ? "Brief updated from the client reply." : "Request analysed.");
   } catch (error) {
+    state.analysisFailed = true;
     $("api-error").textContent = error.message || "Could not reach the API. Please retry.";
     $("api-notice").hidden = false;
+    render();
     if (error instanceof TypeError || /reach the analysis service|too long/.test(error.message)) showDisconnected();
     $("api-notice").scrollIntoView({ behavior: "smooth", block: "nearest" });
     persistWorkspace();
@@ -648,9 +658,7 @@ $("connection-retry").addEventListener("click", async () => {
   $("connection-retry").disabled = false;
 });
 $("retry-analysis").addEventListener("click", () => {
-  if (state.lastRequest && !state.busy) {
-    $(state.lastRequest.isReply ? "reply-form" : "request-form").requestSubmit();
-  }
+  if (state.lastRequest && !state.busy) analyse(state.lastRequest.body, state.lastRequest.isReply);
 });
 $("view-sample").addEventListener("click", loadExample);
 $("restore-draft").addEventListener("click", restoreDraft);
