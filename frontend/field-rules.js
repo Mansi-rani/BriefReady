@@ -5,7 +5,7 @@ globalThis.BriefReadyRules = {
       "label": "Deliverable",
       "question": "What exactly should we deliver?",
       "priority": 1,
-      "pattern": "\\b(?:(?:modern|responsive|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\\s+){0,3}(?:website|web site|web app(?:lication)?|web portal|landing page|online store|MVP(?:\\s+(?:web|mobile)\\s+app)?|mobile app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit)\\b",
+      "pattern": "\\b(?:(?:modern|responsive|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\\s+){0,3}(?:website|web site|web app(?:lication)?|web portal|landing page|online store|MVP(?:\\s+(?:web|mobile)\\s+app)?|mobile app(?:lication)?|(?:[a-z][a-z0-9-]*\\s+){1,3}app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit)\\b",
       "context": ""
     },
     "core_features": {
