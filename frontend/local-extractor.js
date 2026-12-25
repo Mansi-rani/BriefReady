@@ -60,7 +60,7 @@
       const labelled = /\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|finance(?: department)?|financial(?: department)?)\b[^.!?;\n]{0,100}?((?:[$£€₹]\s*|(?:USD|GBP|EUR|INR|Rs\.?)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?(?:\s*(?:to|[-–—]|and)\s*(?:[$£€₹]\s*|(?:USD|GBP|EUR|INR|Rs\.?)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?)?)/gi;
       const recovered = [];
       for (const match of text.matchAll(labelled)) {
-        const value = /\\bbetween\\b/i.test(match[0]) ? "between " + match[1] : match[1];
+        const value = /\bbetween\b/i.test(match[0]) ? "between " + match[1] : match[1];
         const offset = match.index + match[0].lastIndexOf(value);
         const synthetic = [value];
         synthetic.index = offset;
