@@ -55,6 +55,8 @@
   function matches(field, text) {
     const pattern = new RegExp(rules[field].pattern, "gi");
     return [...text.matchAll(pattern)].filter((match) => {
+      if (field === "core_features" && /^(?:payment|payments)$/i.test(match[0]) &&
+          /^\s+(?:methods?|options?)\b/i.test(text.slice(match.index + match[0].length))) return false;
       if (field === "deliverable" && /^(?:website|web site)$/i.test(match[0])) {
         const clause = sentenceAt(text, match.index, match.index + match[0].length);
         if (/\\b(?:payment|payments|pay|WhatsApp)\\b/i.test(clause)) return false;
