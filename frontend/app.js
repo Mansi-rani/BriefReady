@@ -320,6 +320,11 @@ function renderReview() {
   $("source-full").textContent = state.response.client_text;
   const analysis = state.response.analysis;
   const { confirmed, total, unclear, missing, percentage } = analysis.readiness;
+  // Readiness counts required fields only; tabs and field cards also include optional fields.
+  // Show optional unresolved counts so the two views cannot appear contradictory.
+  const optionalCounts = Object.fromEntries(groups.map((group) => [
+    group, analysis[group].filter((item) => item.required === false).length,
+  ]));
   const meter = element("div", "readiness");
   const top = element("div", "readiness-top");
   const text = element("div");
@@ -333,8 +338,17 @@ function renderReview() {
   segments.setAttribute("aria-valuemax", String(total));
   segments.setAttribute("aria-valuenow", String(confirmed));
   for (let i = 0; i < total; i++) segments.append(element("i", i < confirmed ? "filled" : ""));
-  meter.append(top, segments, element("div", "readiness-breakdown",
-    `${confirmed} confirmed · ${unclear} unclear · ${missing} missing`));
+  const breakdown = [
+    `${confirmed} required confirmed`,
+    `${unclear} required unclear`,
+    `${missing} required missing`,
+  ];
+  const optionalParts = [];
+  if (optionalCounts.confirmed) optionalParts.push(`${optionalCounts.confirmed} confirmed`);
+  if (optionalCounts.unclear) optionalParts.push(`${optionalCounts.unclear} unclear`);
+  if (optionalCounts.missing) optionalParts.push(`${optionalCounts.missing} missing`);
+  if (optionalParts.length) breakdown.push(`${optionalParts.join(" · ")} optional`);
+  meter.append(top, segments, element("div", "readiness-breakdown", breakdown.join(" · ")));
   container.append(meter);
 
   const tabs = element("div", "tabs");
