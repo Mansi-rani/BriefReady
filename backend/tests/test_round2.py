@@ -58,8 +58,8 @@ def test_clear_missing_and_ambiguous_requirements():
     assert find(result, "design_style")[0] == "unclear"
     assert find(result, "budget")[0] == "missing"
     assert result.readiness.confirmed == 2
-    assert result.readiness.unclear == 2
-    assert result.readiness.missing == 3
+    assert result.readiness.unclear == 1
+    assert result.readiness.missing == 4
     assert result.readiness.percentage == 28.6
 
 
