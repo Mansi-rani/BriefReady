@@ -83,7 +83,15 @@ def value_is_negated(statement: str, value: str) -> bool:
     # A negative elsewhere earlier in the clause must not contaminate a
     # later independent mention (for example, "don't need accounts for our website").
     # Only treat a negation as applying before the value when it is locally adjacent.
-    negative_before_value = re.search(
+    # Explicit first-person exclusions often coordinate several objects:
+    # "I do not want users to create accounts or log in." Apply the exclusion
+    # to each matching feature in that coordinated phrase.
+    negative_intent_before_value = bool(re.search(
+        r"\b(?:do|does|did)\s+not\s+(?:want|need|wish|require)\b[^.!?;]{0,100}$",
+        prefix,
+        re.I,
+    ))
+    negative_before_value = negative_intent_before_value or re.search(
         r"\b(?:do(?:es)?\s+not|not|no|without|remove|cancel|exclude|excludes|excluded|excluding|"
         r"don['’]t|doesn['’]t|won['’]t)\b(?:\s+[\w'-]+|\s*[$£€₹]){0,8}\s*$",
         prefix,
