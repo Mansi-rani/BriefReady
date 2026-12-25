@@ -1112,7 +1112,7 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
             ("business_type", "What type of business do you operate?"),
             ("deliverable", "Are you looking for a website, mobile application or another digital solution?"),
             ("target_audience", "Who are your target customers?"),
-            ("business_goal", "What problem should the digital solution solve?"),
+            ("business_goal", "What is the main goal you want the digital solution to achieve?"),
         ]
         for field, prompt in discovery:
             if unresolved(field):
