@@ -245,3 +245,24 @@ assert.equal(deferredScope.value.toLowerCase(), "advanced features");
 assert.ok(deferredScope.evidence.some((entry) => entry.supported));
 assert.ok(deferredScopeReply.questions.some((x) => x.field === "deferred_scope" && /which specific advanced features/i.test(x.text)));
 
+
+
+const test06 = globalThis.BriefReadyLocal.analyse({
+  client_text: "I need a portfolio website with Home, About, Projects and Contact pages. It should include a downloadable resume. The deadline is 20 days.",
+  project_type: "web",
+  reply_text: "I now want a blog section and an admin panel to publish articles and update projects. I can extend the deadline to 30 days."
+}).analysis;
+const test06Features = test06.confirmed.find((x) => x.field === "core_features");
+assert.ok(test06Features, "Test 06 features should remain confirmed");
+for (const feature of ["home", "about", "projects", "contact", "downloadable resume", "blog section", "admin panel", "publish articles", "update projects"]) {
+  assert.ok(test06Features.value.toLowerCase().includes(feature), `Test 06 missing feature: ${feature}`);
+}
+assert.equal((test06Features.value.toLowerCase().match(/downloadable resume/g) || []).length, 1,
+  "Test 06 should not duplicate the downloadable resume");
+const test06Deadline = test06.confirmed.find((x) => x.field === "launch_date");
+assert.ok(test06Deadline && /30 days/i.test(test06Deadline.value),
+  "Test 06 should use the client's extended 30-day deadline");
+assert.ok(test06Deadline.evidence.some((x) => /20 days/i.test(x.quote) && x.active === false),
+  "Test 06 should preserve the original 20-day deadline as inactive history");
+assert.ok(test06Deadline.evidence.some((x) => /30 days/i.test(x.quote) && x.active !== false),
+  "Test 06 should cite the new 30-day deadline");
