@@ -164,6 +164,8 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         if tentative_before or tentative_after or undecided_statement or tentative_list:
             return False, "This specific requirement is tentative."
     if field == "launch_date":
+        if re.fullmatch(r"(?:soon|asap|as soon as possible|urgently)", candidate.value.strip(), re.I):
+            return False, "The client gave a vague timing preference, not a usable launch date."
         if re.search(r"\b(?:not|never|must not|should not)\b.{0,50}\b(?:launch|go live|release)\b.{0,25}\bbefore\b", statement, re.I):
             return False, "This is a restriction on launching before the date, not an agreed launch date."
         position = quote_span(statement, candidate.value)
@@ -214,6 +216,8 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             return False, "The statement describes a feature but does not request or require it."
         if not request_word and not starts_as_item and not fragment:
             return False, "The statement does not clearly request this requirement."
+    if field == "design_style" and re.search(r"\b(?:not decided on|have not decided on|haven't decided on)\s+(?:the\s+)?design\b", candidate.value, re.I):
+        return True, "The client explicitly says the design direction is undecided."
     if field == "design_style" and not STYLE_REFERENCE.search(candidate.value):
         return False, "A style adjective needs a concrete reference or brand guidelines."
     return True, "The cited statement directly supports this value."
@@ -402,6 +406,11 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                     values = [value for value in values
                               if not set(normalize(value).split()) < candidate_words]
                 values.append(candidate.value)
+            if field == "design_style" and re.search(
+                r"\b(?:not decided on|have not decided on|haven't decided on)\s+(?:the\s+)?design\b",
+                candidate.value, re.I
+            ):
+                issues.append("The client has not decided on the design direction yet.")
             if not valid:
                 # A separately excluded platform (for example, "iOS bilkul nahi")
                 # must not downgrade another explicitly requested platform.
@@ -748,6 +757,21 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
         if question_text and not any(question.field == item.field for question in questions):
             questions.append(Question(field=item.field, text=question_text, priority=item.priority))
     questions.sort(key=lambda question: (question.priority, fields.index(question.field)))
+    # A supplied logo confirms that asset only; it does not establish who supplies
+    # product photography, descriptions, or the remaining website copy.
+    owner = next((item for item in groups["confirmed"] if item.field == "content_owner"), None)
+    if owner and re.search(r"\blogo\b", owner.value, re.I):
+        has_content_plan = any(
+            re.search(r"\b(?:copy|content|photos?|images?|descriptions?)\b", source, re.I)
+            for source in sources
+        )
+        if not has_content_plan and not any(q.field == "content_owner" for q in questions):
+            questions.append(Question(
+                field="content_owner",
+                text="Will you provide the product photos and descriptions, or should we create them?",
+                priority=rule_for("content_owner", project_type).priority,
+            ))
+            questions.sort(key=lambda question: (question.priority, fields.index(question.field)))
     counts = {status: sum(item.field in required for item in items) for status, items in groups.items()}
     return Analysis(readiness=Readiness(**counts, total=len(required),
                                        percentage=round(100 * counts["confirmed"] / len(required), 1)),
