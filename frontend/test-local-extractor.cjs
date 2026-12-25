@@ -173,4 +173,9 @@ assert.equal(ambiguousClothing.unclear.some((x) => x.field === "launch_date"), t
 assert.doesNotMatch(clothingFeatures.value, /WhatsApp/i);
 assert.ok(clothingFeatures.evidence.some((x) => /view products/i.test(x.value) && x.supported));
 assert.ok(clothingFeatures.evidence.some((x) => /contact us/i.test(x.value) && x.supported));
-assert.ok(clothingFeatures.evidence.some((x) => /^payments?$/i.test(x.value) && !x.supported));
+assert.equal(clothingFeatures.value.toLowerCase().includes("payments"), false);
+const paymentChannel = ambiguousClothing.unclear.find((x) => x.field === "payment_channel");
+assert.ok(paymentChannel, "payment route should be a separate optional decision");
+assert.match(paymentChannel.value, /website or through WhatsApp/i);
+assert.equal(paymentChannel.required, false);
+assert.match(paymentChannel.question, /website or through WhatsApp/i);
