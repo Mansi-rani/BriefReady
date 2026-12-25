@@ -283,7 +283,7 @@
           const newDeliverableWords = normalize(entry.item.value).split(" ");
           const hasSupersededEvidence = previous.item.evidence.some((item) => item.active === false);
           const explicitlyResolves = (hasSupersededEvidence || previous.item.conflict) &&
-            /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
+            /(?:actually|final(?:ly|ized)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
           if (replacesPrior) {
             // An explicit "X instead of Y" is a replacement, not an unresolved conflict.
             // Keep the client's new choice active and mark the superseded evidence inactive.
@@ -321,7 +321,7 @@
           const oldValue = comparable(field, previous.item.value);
           const newValue = comparable(field, entry.item.value);
           const same = oldValue === newValue;
-          const explicit = /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|extend(?:ed|s)?)/i.test(text);
+          const explicit = /(?:actually|final(?:ly|ized)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|extend(?:ed|s)?)/i.test(text);
           const oldEvidence = previous.item.evidence || [];
           const newEvidence = entry.item.evidence || [];
           const mergeEvidence = (first, second) => {
