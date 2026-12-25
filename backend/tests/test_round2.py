@@ -801,7 +801,7 @@ def test_ambiguous_clothing_website_extracts_clear_requirements_and_isolates_pay
                for entry in deliverable.evidence)
 
     status, features = find(result, "core_features")
-    assert status == "unclear", features.reason
+    assert status == "confirmed", features.reason
     feature_values = features.value.casefold()
     assert "view products" in feature_values
     assert "contact us" in feature_values
