@@ -103,7 +103,10 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         return False, "The proposed value is not present in its cited quote."
     matches = list(field_matches(field, candidate.value))
     exact_field = any(normalize(match.group()) == normalize(candidate.value) for match in matches) or (
-        field == "payment_channel" and any(quote_span(match.group(), candidate.value) for match in matches)
+        field == "payment_channel" and (
+            candidate.value.casefold() in {"website", "whatsapp"}
+            and bool(re.search(r"\bpayments?\b", span.group(), re.I))
+        )
     )
     explicit_feature = field == "core_features" and normalize(candidate.value) in {
         normalize(value) for value in explicit_features(statement_at(source, span.start(), span.end()))
