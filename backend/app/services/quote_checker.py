@@ -388,6 +388,8 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
         rule = rule_for(field, project_type)
         evidence, values, issues = [], [], []
         for candidate in matching:
+            if field == "budget":
+                candidate = candidate.model_copy(update={"value": candidate.value.strip(" ,;:")})
             # In "X instead of Y", Y is explicitly rejected, not a second requested deliverable.
             if field == "deliverable":
                 replaced = re.search(
