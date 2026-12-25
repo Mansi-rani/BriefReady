@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
-from .schemas import AnalyseRequest, AnalyseResponse, ReviewRequest, ReviewResponse
+from .schemas import AnalyseRequest, AnalyseResponse, Candidate, ReviewRequest, ReviewResponse
 from .services.ai_extractor import ExtractionError, LocalExtractor, create_extractor
 from .services.field_rules import project_fields
 from .services.quote_checker import build_analysis
@@ -49,6 +49,26 @@ def infer_project_type(sources: list[str], selected: str) -> str:
     return current
 
 
+def add_explicit_deadline_extension(source: str, candidates: list[Candidate]) -> list[Candidate]:
+    """Keep explicit deadline changes even when an AI extractor omits the duration."""
+    match = re.search(
+        r"\b(?:extend(?:ed|s|ing)?|move|moved|push|pushed)\b.{0,80}"
+        r"\b(?:deadline|launch|delivery)\b.{0,35}\b(?:to|by|until)\s+"
+        r"((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)"
+        r"\s+(?:business\s+)?(?:days?|weeks?|months?))\b",
+        source, re.I,
+    )
+    if not match:
+        return candidates
+    value = match.group(1)
+    if any(item.field == "launch_date" and item.value.casefold() == value.casefold()
+           for item in candidates):
+        return candidates
+    # The full source is a literal quote; the evidence checker narrows it to the
+    # sentence containing the duration before validating the deadline context.
+    return [*candidates, Candidate(field="launch_date", value=value, quote=source)]
+
+
 def analyse_request(payload: AnalyseRequest, extractor, engine: str) -> AnalyseResponse:
     sources = [payload.client_text, *payload.prior_replies]
     if payload.reply_text:
@@ -73,6 +93,11 @@ def analyse_request(payload: AnalyseRequest, extractor, engine: str) -> AnalyseR
     else:
         candidates = [extractor.extract(text, effective_project) for text in sources]
     client_candidates = candidates[0]
+    # Replies can change an already-confirmed deadline. Add a deterministic
+    # candidate for explicit extensions even if the configured AI extractor
+    # overlooks the new duration.
+    for index in range(1, len(candidates)):
+        candidates[index] = add_explicit_deadline_extension(sources[index], candidates[index])
     reply_candidates = candidates[-1] if payload.reply_text else []
     prior_replies = list(zip(payload.prior_replies, candidates[1:1 + len(payload.prior_replies)]))
     analysis = build_analysis(payload.client_text, payload.reply_text, effective_project,

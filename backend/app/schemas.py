@@ -6,8 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ProjectType = Literal["web", "mobile", "branding"]
 FieldName = Literal[
+    "business_type", "target_audience", "business_goal",
     "deliverable", "core_features", "design_style", "launch_date", "budget",
-    "content_owner", "page_count", "platform", "usage", "scope",
+    "content_owner", "existing_assets", "page_count", "platform", "usage", "scope", "deferred_scope", "payment_channel", "design_reference",
 ]
 
 

@@ -26,6 +26,79 @@ def find(analysis, field):
     raise AssertionError(f"Missing field {field}")
 
 
+def test_portfolio_include_my_features_are_confirmed_with_source_evidence():
+    source = (
+        "I need a modern and attractive portfolio website. "
+        "It should look premium, be professional and impress visitors. "
+        "Include my projects, skills and contact information."
+    )
+    result = analyse(source)
+    status, features = find(result, "core_features")
+    assert status == "confirmed"
+    assert all(value in features.value for value in ("projects", "skills", "contact information"))
+    assert features.verification == "supported"
+    assert not features.question
+
+
+
+def test_portfolio_feature_list_recovers_request_context_when_extractor_quote_is_fragment():
+    source = (
+        "I need a modern and attractive portfolio website. "
+        "It should look premium, be professional and impress visitors. "
+        "Include my projects, skills and contact information."
+    )
+    # Simulate an AI extractor that cites only the noun list and omits "Include my".
+    candidates = [
+        Candidate(field="deliverable", value="portfolio website",
+                  quote="I need a modern and attractive portfolio website."),
+        Candidate(field="core_features", value="projects, skills and contact information",
+                  quote="projects, skills and contact information."),
+    ]
+    result = build_analysis(source, "", "web", candidates, [], {})
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    assert all(value in features.value for value in (
+        "projects", "skills", "contact information"
+    ))
+    assert all(
+        item.supported and "Include my" in item.quote
+        for item in features.evidence if item.active
+    )
+
+
+def test_test05_portfolio_reply_confirms_design_and_keeps_reference_missing():
+    original = (
+        "I need a modern and attractive portfolio website. "
+        "It should look premium, be professional and impress visitors. "
+        "Include my projects, skills and contact information."
+    )
+    reply = (
+        "I prefer a minimalist design with a dark theme, purple highlights "
+        "and smooth animations. I will share a reference website later."
+    )
+    result = analyse(original, reply)
+
+    assert find(result, "deliverable")[0] == "confirmed"
+    status, features = find(result, "core_features")
+    assert status == "confirmed"
+    assert all(value in features.value for value in (
+        "projects", "skills", "contact information"
+    ))
+
+    style_status, style = find(result, "design_style")
+    assert style_status == "confirmed"
+    assert all(value in style.value.casefold() for value in (
+        "minimalist", "dark theme", "purple highlights", "smooth animations"
+    ))
+    assert all(
+        entry.source == "reply" and entry.supported
+        for entry in style.evidence if entry.active
+    )
+
+    reference_status, reference = find(result, "design_reference")
+    assert reference_status == "missing"
+    assert reference.verification == "missing"
+
 def test_grocery_reference_and_exclusion_do_not_contaminate_requested_brief():
     text = (
         "I need a grocery shopping website with product search, a shopping cart and online payments. "
@@ -579,7 +652,7 @@ def test_mobile_grocery_request_and_reply_handles_tentative_payments_and_exclusi
     assert "June 2027" in launch.value
 
     status, features = field_status("core_features")
-    assert status == "confirmed", features.reason
+    assert status == "confirmed", f"{features.reason}; evidence={[(e.value, e.supported, e.active, e.statement) for e in features.evidence]}"
     expected = (
         "browse products", "search for items", "add products to their cart",
         "place orders", "track deliveries", "upi", "cash on delivery",
@@ -673,11 +746,15 @@ def test_test04_reply_loop_confirms_mvp_deadline_and_preserves_feature_qualifier
         "We want the first version delivered within 45 days. "
         "We will provide the restaurant details and food images."
     )
-    result = analyse(client, reply)
+    # Exercise the same API orchestration used by the deployed app, not only
+    # the lower-level merge function. This catches omissions by AI extractors.
+    request = main.AnalyseRequest(client_text=client, project_type="web", reply_text=reply)
+    result = main.analyse_request(request, LocalExtractor(), "local").analysis
 
     status, deliverable = find(result, "deliverable")
     assert status == "confirmed", deliverable.reason
     assert "MVP" in deliverable.value
+    assert "food delivery application" in deliverable.value.casefold()
 
     status, deadline = find(result, "launch_date")
     assert status == "confirmed", deadline.reason
@@ -782,3 +859,422 @@ def test_tentative_feature_reply_uses_the_selected_project_type_question(
     status, features = find(result, "core_features")
     assert status == "unclear"
     assert features.question == rule_for("core_features", project_type).question
+
+
+def test_ambiguous_clothing_website_extracts_clear_requirements_and_isolates_payment_uncertainty():
+    text = (
+        "I need a website for my clothing business. Customers should be able to view products "
+        "and contact us. I also want an online shopping option, but I am not sure whether "
+        "payments should happen on the website or through WhatsApp. I need it soon, and my "
+        "budget is around ₹50,000. I already have a logo, but I have not decided on the design."
+    )
+    result = analyse(text)
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed", deliverable.reason
+    assert deliverable.value.casefold() == "website"
+    assert any(entry.supported and "website for my clothing business" in entry.statement.casefold()
+               for entry in deliverable.evidence)
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    feature_values = features.value.casefold()
+    assert "view products" in feature_values
+    assert "contact us" in feature_values
+    assert "online shopping" in feature_values
+    assert any(entry.supported and "view products" in entry.value.casefold() for entry in features.evidence)
+    assert any(entry.supported and "online shopping" in entry.value.casefold() for entry in features.evidence)
+
+    status, budget = find(result, "budget")
+    assert status == "confirmed" and "₹50,000" in budget.value
+    status, owner = find(result, "existing_assets")
+    assert status == "confirmed" and "logo" in owner.value.casefold()
+    assert find(result, "launch_date")[0] == "unclear"
+    assert "vague timing" in find(result, "launch_date")[1].reason.casefold()
+    assert find(result, "design_style")[0] == "unclear"
+    assert find(result, "design_style")[1].evidence[0].supported
+    assert find(result, "page_count")[0] == "missing"
+    feature_evidence = find(result, "core_features")[1].evidence
+    assert any(item.value.casefold() == "view products" and item.supported for item in feature_evidence)
+    assert any(item.value.casefold() == "contact us" and item.supported for item in feature_evidence)
+    assert not any(item.value.casefold() == "payments" for item in feature_evidence)
+    assert "payments" not in find(result, "core_features")[1].value.casefold()
+    payment_status, payment_channel = find(result, "payment_channel")
+    assert payment_status == "unclear"
+    assert "website or through WhatsApp" in payment_channel.value
+    assert payment_channel.evidence and payment_channel.evidence[0].supported
+    assert payment_channel.question == "Should payments be processed on the website or through WhatsApp?"
+    payment_questions = [q for q in result.questions if "payment" in q.text.casefold()]
+    assert len(payment_questions) == 1
+    assert payment_questions[0].field == "payment_channel"
+    assert "payments" not in features.value.casefold()
+    assert any("product photos" in q.text.casefold() for q in result.questions)
+
+
+def test_clothing_reply_resolves_payment_design_and_keeps_assets_separate():
+    client = (
+        "I need a website for my clothing business. Customers should be able to view products "
+        "and contact us. I also want an online shopping option, but I am not sure whether "
+        "payments should happen on the website or through WhatsApp. I have not decided on the "
+        "design yet. I need it soon, and my budget is around ₹50,000. I already have a logo, "
+        "but I will provide product photos."
+    )
+    reply = (
+        "We want to launch within 1 month. Payments should be processed through the website, "
+        "but customers should also be able to place orders through WhatsApp. The website should "
+        "have 5 pages: Home, About Us, Products, Contact and Cart. I will provide all product "
+        "photos and descriptions. Please suggest a modern and simple design. Our budget is "
+        "around ₹50,000, and we can increase it slightly if required."
+    )
+    result = analyse(client, reply)
+    assert find(result, "payment_channel")[0] == "confirmed"
+    assert find(result, "payment_channel")[1].value.casefold() == "website"
+    assert find(result, "design_style")[0] == "confirmed"
+    assert "modern" in find(result, "design_style")[1].value.casefold()
+    assert find(result, "existing_assets")[0] == "confirmed"
+    assert "logo" in find(result, "existing_assets")[1].value.casefold()
+    assert find(result, "content_owner")[0] == "confirmed"
+    assert "descriptions" in find(result, "content_owner")[1].value.casefold()
+    assert not any("payment" in q.text.casefold() for q in result.questions)
+    assert not any("design" in q.text.casefold() for q in result.questions)
+    assert find(result, "budget")[1].value.rstrip().endswith(",") is False
+
+def test_food_delivery_reply_tracks_deferred_scope_without_removing_v1_features():
+    original = (
+        "I want a food delivery application. It should have customer login, restaurant listings, "
+        "order tracking and payment integration. My budget is ₹1 lakh. "
+        "However, my finance department has approved only ₹60,000."
+    )
+    reply = (
+        "Our final approved budget is ₹60,000. All four features are required, "
+        "but we can postpone advanced features until the next version."
+    )
+    result = analyse(original, reply)
+
+    assert find(result, "budget")[0] == "confirmed"
+    assert find(result, "budget")[1].value == "₹60,000"
+    feature_status, features = find(result, "core_features")
+    assert feature_status == "confirmed", features.reason
+    for feature in ("customer login", "restaurant listings", "order tracking", "payment integration"):
+        assert feature in features.value.casefold()
+    deferred_status, deferred = find(result, "deferred_scope")
+    assert deferred_status == "unclear"
+    assert deferred.value.casefold() == "advanced features"
+    assert deferred.evidence and deferred.evidence[0].supported
+    assert "not identified which features" in deferred.reason
+    assert any(question.field == "deferred_scope" and "Which specific advanced features" in question.text
+               for question in result.questions)
+    assert not any(word in deferred.value.casefold() for word in (
+        "customer login", "restaurant listings", "order tracking", "payment integration"
+    ))
+
+
+
+def test_test06_midway_portfolio_changes_add_blog_admin_and_preserve_history():
+    client = (
+        "I need a portfolio website with Home, About, Projects and Contact pages. "
+        "It should include a downloadable resume. The deadline is 20 days."
+    )
+    reply = (
+        "I now want a blog section and an admin panel to publish articles and update projects. "
+        "I can extend the deadline to 30 days."
+    )
+    result = analyse(client, reply)
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed"
+    assert "portfolio website" in deliverable.value.casefold()
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    feature_text = features.value.casefold()
+    for expected in (
+        "home", "about", "projects", "contact",
+        "downloadable resume", "blog section", "admin panel",
+        "publish articles", "update projects",
+    ):
+        assert expected in feature_text, (expected, features.value)
+
+    status, deadline = find(result, "launch_date")
+    assert status == "confirmed", deadline.reason
+    assert "30 days" in deadline.value
+    assert any(
+        item.source == "client" and "20 days" in item.value and not item.active
+        for item in deadline.evidence
+    )
+    assert any(
+        item.source == "reply" and "30 days" in item.value and item.active
+        for item in deadline.evidence
+    )
+
+    # The original portfolio scope remains in the audit trail, not as a current
+    # competing requirement after the client adds the new capabilities.
+    feature_history = [change for change in result.history if change.field == "core_features"]
+    deadline_history = [change for change in result.history if change.field == "launch_date"]
+    assert feature_history, "Original and newly added feature scope must be recorded."
+    assert deadline_history, "The 20-to-30-day deadline change must be recorded."
+    assert any("20 days" in item.value for item in deadline.evidence)
+
+
+def test_test07_hinglish_boutique_request_and_reply_resolve_all_expected_fields():
+    client = (
+        "Mujhe apne boutique ke liye ek website chahiye. "
+        "Customers products dekh sakein aur online order kar sakein. "
+        "Payment online bhi hona chahiye. "
+        "Website mobile mein bhi properly work karni chahiye. "
+        "Budget abhi decide nahi kiya hai."
+    )
+    reply = (
+        "Budget n35,000 hai. Website 25 days mein chahiye. "
+        "Haan, mujhe admin panel bhi chahiye jisse main products aur prices update kar sakun."
+    )
+    extractor = LocalExtractor()
+    request = main.AnalyseRequest(client_text=client, reply_text=reply)
+    result = main.analyse_request(request, extractor, "local").analysis
+
+    assert find(result, "deliverable")[0] == "confirmed"
+    assert "website" in find(result, "deliverable")[1].value.casefold()
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    feature_text = features.value.casefold()
+    for expected in (
+        "products dekh sakein",
+        "online order kar sakein",
+        "payment online",
+        "mobile mein bhi properly work",
+        "admin panel",
+        "products aur prices update",
+    ):
+        assert expected in feature_text, (expected, features.value)
+
+    budget_status, budget = find(result, "budget")
+    assert budget_status == "confirmed", budget.reason
+    assert "35,000" in budget.value
+
+    deadline_status, deadline = find(result, "launch_date")
+    assert deadline_status == "confirmed", deadline.reason
+    assert "25 days" in deadline.value
+
+    assert any(change.field == "budget" and change.previous_status == "missing"
+               for change in result.history)
+    assert any(change.field == "launch_date" and change.previous_status == "missing"
+               for change in result.history)
+
+
+def test_hinglish_client_gets_dynamic_hinglish_questions_for_unresolved_fields():
+    source = (
+        "Mujhe apne boutique ke liye ek website chahiye. "
+        "Customers products dekh sakein aur online order kar sakein. "
+        "Payment online bhi hona chahiye. Website mobile mein bhi properly work karni chahiye. "
+        "Budget abhi decide nahi kiya hai."
+    )
+    result = analyse(source)
+    questions = {item.field: item.text for item in result.questions}
+    assert "budget" in questions
+    assert "launch_date" in questions
+    assert "page_count" in questions
+    assert "content_owner" in questions
+    assert "budget" in questions["budget"].casefold()
+    assert "kab tak" in questions["launch_date"].casefold()
+    assert "pages" in questions["page_count"].casefold()
+    assert "kaun" in questions["content_owner"].casefold()
+    assert all(not text.startswith(("What ", "Who ", "How ", "Which ", "Do you "))
+               for text in questions.values())
+
+
+def test_english_client_keeps_existing_english_question_format():
+    result = analyse("I need a website with online ordering.")
+    questions = {item.field: item.text for item in result.questions}
+    assert questions["budget"] == "What budget or budget range should we work within?"
+    assert questions["launch_date"] == "What launch date or deadline should we plan for?"
+
+
+
+def test_test08_travel_agency_extracts_tour_packages_and_simple_style():
+    source = (
+        "I want a website for my travel agency. Customers should be able to view tour packages "
+        "and contact us. I want something simple."
+    )
+    result = analyse(source)
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed"
+    assert "website" in deliverable.value.casefold()
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    assert "tour packages" in features.value.casefold()
+    assert "contact us" in features.value.casefold()
+    assert any(
+        evidence.supported and "tour packages" in evidence.value.casefold()
+        for evidence in features.evidence
+    )
+
+    status, style = find(result, "design_style")
+    assert status == "confirmed", style.reason
+    assert "simple" in style.value.casefold()
+    assert any(evidence.supported and "simple" in evidence.value.casefold()
+               for evidence in style.evidence)
+
+    question_texts = [question.text for question in result.questions]
+    assert "Should customers be able to book packages online?" in question_texts
+    assert "Do you require online payment?" in question_texts
+    assert "What budget or budget range should we work within?" in question_texts
+    assert "What launch date or deadline should we plan for?" in question_texts
+    assert not any("content" in text.casefold() or "how many pages" in text.casefold()
+                   for text in question_texts)
+
+
+def test_test08_travel_agency_reply_preserves_features_and_marks_partial_answers():
+    original = (
+        "I want a website for my travel agency. Customers should be able to view tour packages "
+        "and contact us. I want something simple."
+    )
+    reply = (
+        "Yes, booking should be available. I am not sure about online payment. "
+        "I haven't decided the budget yet. We need the website sometime next month."
+    )
+    result = analyse(original, reply)
+
+    booking = [entry for entry in find(result, "core_features")[1].evidence
+               if "booking" in entry.value.casefold()]
+    assert booking and any(entry.source == "reply" and entry.supported for entry in booking)
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", (features.reason, [(e.value, e.supported, e.statement, e.source) for e in features.evidence])
+    assert "view tour packages" in features.value.casefold()
+    assert "contact us" in features.value.casefold()
+    assert "booking" in features.value.casefold()
+    assert features.verification == "supported"
+    assert not any("online payment" in entry.value.casefold() for entry in features.evidence)
+    assert any("online payment" in question.text.casefold() for question in result.questions)
+    feature_changes = [change for change in result.history if change.field == "core_features"]
+    assert not any(change.previous_status == "confirmed" and change.status == "unclear"
+                   for change in feature_changes)
+
+    assert find(result, "budget")[0] == "missing"
+    deadline_status, deadline = find(result, "launch_date")
+    assert deadline_status == "unclear"
+    assert "sometime next month" in deadline.value.casefold()
+    assert any(entry.source == "reply" and not entry.supported for entry in deadline.evidence)
+
+
+def test_test07_hinglish_reply_confirms_budget_deadline_and_admin_panel():
+    original = (
+        "Mujhe apne boutique ke liye ek website chahiye. "
+        "Customers products dekh sakein aur online order kar sakein. "
+        "Payment online bhi hona chahiye. "
+        "Website mobile mein bhi properly work karni chahiye. "
+        "Budget abhi decide nahi kiya hai."
+    )
+    reply = (
+        "Budget ₹35,000 hai. Website 25 days mein chahiye. "
+        "Haan, mujhe admin panel bhi chahiye jisse main products aur "
+        "prices update kar sakun."
+    )
+    result = analyse(original, reply)
+
+    for field in ("deliverable", "core_features"):
+        assert find(result, field)[0] == "confirmed"
+
+    budget_status, budget = find(result, "budget")
+    assert budget_status == "confirmed", budget.reason
+    assert "35000" in budget.value.replace(",", "")
+    assert any(
+        entry.source == "reply" and entry.supported and "35000" in entry.quote.replace(",", "")
+        for entry in budget.evidence
+    )
+
+    deadline_status, deadline = find(result, "launch_date")
+    assert deadline_status == "confirmed", deadline.reason
+    assert "25 days" in deadline.value.casefold()
+    assert any(entry.source == "reply" and entry.supported for entry in deadline.evidence)
+
+    feature_status, features = find(result, "core_features")
+    assert feature_status == "confirmed", features.reason
+    assert "admin panel" in features.value.casefold()
+    assert any(
+        entry.source == "reply" and entry.supported and "admin panel" in entry.quote.casefold()
+        for entry in features.evidence
+    )
+    assert not any(q.field in {"budget", "launch_date"} for q in result.questions)
+
+
+def test_library_reply_keeps_browse_public_and_requires_account_for_transactions():
+    original = (
+        "I need a website for my library. Users should be able to create accounts "
+        "and borrow books online. I do not want users to create accounts or log in. "
+        "They should also be able to reserve books."
+    )
+    reply = (
+        "Users should be able to browse without logging in, but they must create "
+        "an account to borrow or reserve books"
+    )
+    result = analyse(original, reply)
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    values = features.value.casefold()
+    assert "browse without logging in" in values
+    # The reply extractor normalizes the action to "borrow books"; original
+    # "borrow books online" wording remains in the retained client evidence.
+    assert "borrow books" in values
+    assert any(
+        item.source == "client" and "borrow books online" in item.quote.casefold()
+        for item in features.evidence
+    )
+    assert "reserve books" in values
+    assert "must create an account to borrow or reserve books" in values
+    assert not any(question.field == "core_features" for question in result.questions)
+    assert any(change.field == "core_features" and change.status == "confirmed"
+               for change in result.history)
+
+
+def test_vague_business_request_generates_complete_discovery_questions():
+    source = (
+        "I need something digital for my business. I want more customers, "
+        "better sales and a modern online presence. I don't know exactly "
+        "what should be built."
+    )
+    result = analyse(source)
+    status, style = find(result, "design_style")
+    assert status == "missing"
+    assert style.value == ""
+    assert [question.text for question in result.questions] == [
+        "What type of business do you operate?",
+        "Are you looking for a website, mobile application or another digital solution?",
+        "Who are your target customers?",
+        "What is the main goal you want the digital solution to achieve?",
+        "Do you have an estimated budget or deadline?",
+    ]
+    assert {question.field for question in result.questions} == {
+        "business_type", "deliverable", "target_audience", "business_goal", "budget"
+    }
+
+def test_test10_vague_business_request_is_resolved_by_client_reply():
+    original = (
+        "I need something digital for my business. I want more customers, "
+        "better sales and a modern online presence. I don't know exactly "
+        "what should be built."
+    )
+    reply = (
+        "I own a small clothing store. I think a website would help customers "
+        "see our products. My main goal is to get more online orders. I have "
+        "a budget of ₹40,000, but I haven't decided the deadline."
+    )
+    initial = analyse(original)
+    assert {question.field for question in initial.questions} == {
+        "business_type", "deliverable", "target_audience", "business_goal", "budget"
+    }
+    result = analyse(original, reply)
+    assert find(result, "business_type")[0] == "confirmed"
+    assert "small clothing store" in find(result, "business_type")[1].value.casefold()
+    assert find(result, "deliverable")[0] == "confirmed"
+    assert find(result, "deliverable")[1].value.casefold() == "website"
+    assert find(result, "business_goal")[0] == "confirmed"
+    assert "more online orders" in find(result, "business_goal")[1].value.casefold()
+    assert find(result, "budget")[0] == "confirmed"
+    assert "40,000" in find(result, "budget")[1].value
+    assert find(result, "launch_date")[0] == "missing"
+    remaining = {question.field for question in result.questions}
+    assert remaining == {"target_audience", "launch_date"}

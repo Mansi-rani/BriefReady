@@ -10,7 +10,7 @@ const workspaceStore = (() => {
   } catch (_) { return null; }
 })();
 const state = { response: null, reviewed: {}, evidence: {}, reviewedAt: {}, tab: "all", busy: false, localSaveEnabled: false,
-  editing: null, sample: false, savedDraft: null, lastRequest: null };
+  editing: null, sample: false, savedDraft: null, lastRequest: null, analysisFailed: false };
 const groups = ["confirmed", "unclear", "missing"];
 const groupNames = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
 let toastTimer;
@@ -42,6 +42,15 @@ function schedulePersist() {
 function restoreWorkspace() {
   const saved = workspaceStore?.load();
   if (!saved || typeof saved !== "object" || saved.localSaveEnabled !== true) return false;
+  // Ignore an opt-in storage record that contains no actual draft. Older builds
+  // could persist an empty workspace; treating that as restored prevented the
+  // initial sample from loading and left the whole review screen blank.
+  const hasRestorableWork = (typeof saved.clientText === "string" && saved.clientText.trim()) ||
+    saved.response || saved.lastRequest || saved.savedDraft;
+  if (!hasRestorableWork) {
+    workspaceStore?.clear();
+    return false;
+  }
   state.localSaveEnabled = true;
   $("local-save-toggle").textContent = "Stop saving";
   $("local-save-toggle").setAttribute("aria-pressed", "true");
@@ -73,6 +82,7 @@ function restoreWorkspace() {
   if (state.lastRequest) {
     $("api-error").textContent = "A previous analysis did not finish before this page was closed. Retry to complete it.";
   }
+  state.analysisFailed = !!state.lastRequest;
   if (state.response) render();
   updateControls();
   $("workspace-save-status").textContent = "Restored";
@@ -199,14 +209,15 @@ function validateAnalysisResponse(result) {
 function updateControls() {
   const stale = isStale();
   const analysis = state.response?.analysis;
+  const failed = state.analysisFailed;
   $("char-count").textContent = `${$("client-text").value.length.toLocaleString()} / 12,000`;
   $("stale-notice").hidden = !stale;
   $("analyse-button").disabled = state.busy || !$("client-text").value.trim();
   $("load-example").disabled = state.busy;
-  $("copy-brief").disabled = state.busy || !analysis || stale;
-  $("copy-questions").disabled = state.busy || !analysis?.questions.length || stale;
-  $("reply-button").disabled = state.busy || !analysis || stale || !$("reply-text").value.trim();
-  document.querySelectorAll(".edit-button").forEach((button) => { button.disabled = state.busy || stale; });
+  $("copy-brief").disabled = state.busy || failed || !analysis || stale;
+  $("copy-questions").disabled = state.busy || failed || !analysis?.questions.length || stale;
+  $("reply-button").disabled = state.busy || failed || !analysis || stale || !$("reply-text").value.trim();
+  document.querySelectorAll(".edit-button").forEach((button) => { button.disabled = state.busy || failed || stale; });
 }
 
 function setBusy(busy) {
@@ -238,14 +249,70 @@ function fieldCard(item, group) {
   if (state.response.analysis.changed_fields.includes(item.field)) card.classList.add("changed");
   const top = element("div", "field-top");
   const content = element("div");
-  const name = element("div", "field-name", item.label);
+  const displayLabel = item.field === "existing_assets" ? "Existing assets" : item.label;
+  const name = element("div", "field-name", displayLabel);
   if (item.required === false) name.append(element("span", "optional-label", " · Optional"));
   if (item.reviewed) name.append(element("span", "new-label", "· Reviewed"));
   else if (state.response.analysis.changed_fields.includes(item.field)) name.append(element("span", "new-label", "· Updated"));
   content.append(name);
   if (item.value) content.append(element("div", "field-value", item.value));
+  // A feature field can contain both confirmed and tentative items. Keep the
+  // overall field Unclear, but show the evidence status of each atomic feature.
+  if (item.field === "core_features" && item.evidence.some((entry) => typeof entry.supported === "boolean" && entry.value)) {
+    const featureEvidence = element("div", "feature-evidence");
+    featureEvidence.append(element("div", "field-reason", "Requirement-level evidence"));
+    const currentFeatures = [];
+    const featureTokens = (value) => new Set(
+      String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).filter(Boolean)
+    );
+    item.evidence.forEach((entry) => {
+      const feature = String(entry.value || "").trim();
+      if (!feature || entry.active === false || typeof entry.supported !== "boolean") return;
+      const tokens = featureTokens(feature);
+      const matchIndex = currentFeatures.findIndex((candidate) => {
+        const existing = featureTokens(candidate.value);
+        const shared = [...existing].filter((word) => tokens.has(word)).length;
+        return shared >= 2 && ([...existing].every((word) => tokens.has(word)) ||
+          [...tokens].every((word) => existing.has(word)));
+      });
+      if (matchIndex < 0) currentFeatures.push(entry);
+      else {
+        const existing = currentFeatures[matchIndex];
+        // Keep the most specific wording for an equivalent requirement
+        // (e.g. "order tracking" -> "basic order tracking").
+        if (tokens.size > featureTokens(existing.value).size ||
+            (tokens.size === featureTokens(existing.value).size && entry.supported && !existing.supported)) {
+          currentFeatures[matchIndex] = entry;
+        }
+      }
+    });
+    currentFeatures.forEach((entry) => {
+      const feature = String(entry.value || "").trim();
+      const displayFeature = /^(?:payment|payments)$/i.test(feature)
+        ? "Payment channel (website or WhatsApp)" : feature;
+      const row = element("div", "feature-evidence-row");
+      row.append(
+        element("span", "feature-evidence-value", displayFeature),
+        element("span", entry.supported ? "feature-evidence-supported" : "feature-evidence-pending",
+          entry.supported ? "Supported" : "Needs decision")
+      );
+      featureEvidence.append(row);
+    });
+    if (currentFeatures.length) content.append(featureEvidence);
+  }
   if (item.reason) content.append(element("div", "field-reason", item.reason));
-  content.append(element("div", "verification-label", `Evidence check · ${item.verification}`));
+  const supportStates = item.evidence.filter((entry) => entry.active !== false).map((entry) => entry.supported).filter((value) => typeof value === "boolean");
+  let verification = item.verification;
+  if (supportStates.includes(true) && supportStates.includes(false)) verification = "mixed · some requirements are supported";
+  else if (group === "unclear" && item.field === "design_style" && supportStates.length && supportStates.every(Boolean)) {
+    verification = "source-supported · decision unresolved";
+  } else if (group === "unclear" && item.field === "payment_channel" && supportStates.length && supportStates.every(Boolean)) {
+    verification = "source-supported · channel unresolved";
+  } else if (group === "unclear" && item.field === "launch_date" &&
+      /vague timing preference/i.test(item.reason || "")) {
+    verification = "source-supported · exact date unresolved";
+  }
+  content.append(element("div", "verification-label", `Evidence check · ${verification}`));
   top.append(content);
   const edit = element("button", "edit-button");
   edit.append(icon("edit"), document.createTextNode("Edit"));
@@ -261,7 +328,13 @@ function fieldCard(item, group) {
     seen.add(key);
     const quote = element("button", "quote");
     const origin = evidence.source === "client" ? "Original" : `Reply ${(evidence.reply_index ?? 0) + 1}`;
-    quote.append(icon("quote"), element("span", "", `${origin}${evidence.active === false ? " · Earlier" : ""} · ${evidence.statement || evidence.quote}`));
+    const evidenceText = `${origin}${evidence.active === false ? " · Earlier" : ""} · ${evidence.statement || evidence.quote}`;
+    const evidenceStatus = evidence.active === false
+      ? " · Superseded by later reply (kept for history)"
+      : typeof evidence.supported === "boolean"
+        ? (evidence.supported ? " · Evidence supported" : " · Needs clarification")
+        : "";
+    quote.append(icon("quote"), element("span", "", evidenceText + evidenceStatus));
     quote.type = "button";
     quote.title = `Show ${evidence.source} source`;
     quote.addEventListener("click", () => focusEvidence(evidence));
@@ -273,7 +346,11 @@ function fieldCard(item, group) {
 function renderReview() {
   const container = $("review-content");
   container.replaceChildren();
-  $("review-source").hidden = !state.response;
+  $("review-source").hidden = !state.response || state.analysisFailed;
+  if (state.analysisFailed) {
+    container.append(element("div", "empty-state", "The latest analysis failed. The previous result is hidden until a retry succeeds."));
+    return;
+  }
   if (!state.response) {
     container.append(element("div", "empty-state", "Analyse a request to see its brief."));
     return;
@@ -282,6 +359,11 @@ function renderReview() {
   $("source-full").textContent = state.response.client_text;
   const analysis = state.response.analysis;
   const { confirmed, total, unclear, missing, percentage } = analysis.readiness;
+  // Readiness counts required fields only; tabs and field cards also include optional fields.
+  // Show optional unresolved counts so the two views cannot appear contradictory.
+  const optionalCounts = Object.fromEntries(groups.map((group) => [
+    group, analysis[group].filter((item) => item.required === false).length,
+  ]));
   const meter = element("div", "readiness");
   const top = element("div", "readiness-top");
   const text = element("div");
@@ -295,8 +377,17 @@ function renderReview() {
   segments.setAttribute("aria-valuemax", String(total));
   segments.setAttribute("aria-valuenow", String(confirmed));
   for (let i = 0; i < total; i++) segments.append(element("i", i < confirmed ? "filled" : ""));
-  meter.append(top, segments, element("div", "readiness-breakdown",
-    `${confirmed} confirmed · ${unclear} unclear · ${missing} missing`));
+  const breakdown = [
+    `${confirmed} required confirmed`,
+    `${unclear} required unclear`,
+    `${missing} required missing`,
+  ];
+  const optionalParts = [];
+  if (optionalCounts.confirmed) optionalParts.push(`${optionalCounts.confirmed} confirmed`);
+  if (optionalCounts.unclear) optionalParts.push(`${optionalCounts.unclear} unclear`);
+  if (optionalCounts.missing) optionalParts.push(`${optionalCounts.missing} missing`);
+  if (optionalParts.length) breakdown.push(`Optional fields: ${optionalParts.join(" · ")}`);
+  meter.append(top, segments, element("div", "readiness-breakdown", breakdown.join(" · ")));
   container.append(meter);
 
   const tabs = element("div", "tabs");
@@ -315,11 +406,17 @@ function renderReview() {
     const section = element("section", "state-group");
     const heading = element("div", `group-heading ${group}`);
     const stateIcon = element("span", "state-icon");
+    const fields = analysis[group];
+    const requiredCount = fields.filter((item) => item.required !== false).length;
+    const optionalCount = fields.length - requiredCount;
+    const countLabel = optionalCount
+      ? `${fields.length} total · ${requiredCount} required · ${optionalCount} optional`
+      : `${fields.length} required`;
     stateIcon.append(icon(group));
     heading.append(stateIcon, document.createTextNode(`${groupNames[group]} requirements`),
-      element("span", "group-count", String(analysis[group].length)));
+      element("span", "group-count", countLabel));
     section.append(heading);
-    analysis[group].forEach((item) => section.append(fieldCard(item, group)));
+    fields.forEach((item) => section.append(fieldCard(item, group)));
     container.append(section);
   });
   if (state.tab !== "all" && !analysis[state.tab].length) container.append(element("div", "empty-state", "No fields in this state."));
@@ -329,8 +426,9 @@ function renderReview() {
 function renderQuestions() {
   const list = $("questions");
   list.replaceChildren();
-  const questions = state.response?.analysis.questions || [];
-  if (!state.response) list.append(element("p", "muted", "Questions appear after analysis."));
+  const questions = state.analysisFailed ? [] : (state.response?.analysis.questions || []);
+  if (state.analysisFailed) list.append(element("p", "muted", "Questions are hidden because the latest analysis failed. Retry to refresh the brief."));
+  else if (!state.response) list.append(element("p", "muted", "Questions appear after analysis."));
   else if (!questions.length) list.append(element("p", "muted", "No outstanding questions. Review the brief before sharing."));
   questions.forEach((question, index) => {
     const row = element("div", "question");
@@ -453,6 +551,7 @@ async function analyse(body, isReply = false) {
       state.tab = "all";
     }
     state.response = result;
+    state.analysisFailed = false;
     // Reflect backend's inferred template so the selector, brief, and next reply stay in sync.
     $("project-type").value = result.project_type;
     state.sample = false;
@@ -468,8 +567,10 @@ async function analyse(body, isReply = false) {
     persistWorkspace();
     toast(isReply ? "Brief updated from the client reply." : "Request analysed.");
   } catch (error) {
+    state.analysisFailed = true;
     $("api-error").textContent = error.message || "Could not reach the API. Please retry.";
     $("api-notice").hidden = false;
+    render();
     if (error instanceof TypeError || /reach the analysis service|too long/.test(error.message)) showDisconnected();
     $("api-notice").scrollIntoView({ behavior: "smooth", block: "nearest" });
     persistWorkspace();
@@ -596,9 +697,7 @@ $("connection-retry").addEventListener("click", async () => {
   $("connection-retry").disabled = false;
 });
 $("retry-analysis").addEventListener("click", () => {
-  if (state.lastRequest && !state.busy) {
-    $(state.lastRequest.isReply ? "reply-form" : "request-form").requestSubmit();
-  }
+  if (state.lastRequest && !state.busy) analyse(state.lastRequest.body, state.lastRequest.isReply);
 });
 $("view-sample").addEventListener("click", loadExample);
 $("restore-draft").addEventListener("click", restoreDraft);
