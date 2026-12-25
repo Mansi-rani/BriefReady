@@ -60,8 +60,10 @@
       const labelled = /\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|finance(?: department)?|financial(?: department)?)\b[^.!?;\n]{0,100}?((?:[$£€₹]\s*|(?:USD|GBP|EUR|INR|Rs\.?)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?(?:\s*(?:to|[-–—]|and)\s*(?:[$£€₹]\s*|(?:USD|GBP|EUR|INR|Rs\.?)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?)?)/gi;
       const recovered = [];
       for (const match of text.matchAll(labelled)) {
-        const value = /\bbetween\b/i.test(match[0]) ? "between " + match[1] : match[1];
-        const offset = match.index + match[0].lastIndexOf(value);
+        const offset = match.index + match[0].lastIndexOf(match[1]);
+        const prefix = match[0].slice(0, match[0].lastIndexOf(match[1]));
+        const qualifier = /\baround\s*$/i.test(prefix) ? "around " : /\babout\s*$/i.test(prefix) ? "about " : /\bapproximately\s*$/i.test(prefix) ? "approximately " : /\bbetween\s*$/i.test(prefix) ? "between " : "";
+        const value = qualifier + match[1];
         const synthetic = [value];
         synthetic.index = offset;
         recovered.push(synthetic);
