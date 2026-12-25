@@ -160,7 +160,9 @@
       for (const [field, entry] of Object.entries(updates)) {
         const previous = latest[field];
         if (["core_features", "content_owner"].includes(field) && entry.state === "confirmed" && previous?.state === "confirmed") {
-          entry.item.value = field === "core_features"\n            ? mergeFeatureValues(previous.item.value, entry.item.value)\n            : [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
+          entry.item.value = field === "core_features"
+            ? mergeFeatureValues(previous.item.value, entry.item.value)
+            : [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
           const quotes = [...previous.item.evidence, ...entry.item.evidence];
           entry.item.evidence = quotes.filter((quote, index) => quotes.findIndex((q) => q.quote === quote.quote && q.source === quote.source) === index);
         } else if (field === "deliverable" && entry.state === "confirmed" && previous) {
