@@ -149,7 +149,8 @@
       const conflict = deliverableConflict ||
         (["launch_date", "budget", "page_count"].includes(field) && distinctValues.length > 1);
       const reason = conflict ? "Different values were mentioned. Confirm which one applies." : (issues[0] || "");
-      const question = conflict && field === "launch_date" ? `Which launch window should we use: ${values.join(" or ")}?` : (reason ? rule.question : "");
+      const paymentChoice = field === "core_features" && found.some((match) => /payment|WhatsApp/i.test(sentenceAt(source, match.index, match.index + match[0].length))) && /(?:payment|WhatsApp)[\s\S]{0,100}\bor\b/i.test(source);
+      const question = conflict && field === "launch_date" ? \`Which launch window should we use: \${values.join(" or ")}?\` : (paymentChoice && issues.length ? "Should payments be processed on the website or through WhatsApp?" : (reason ? rule.question : ""));
       results[field] = { state: conflict || issues.length ? "unclear" : "confirmed", item: {
         field, label: rule.label, value: values.join("; "), evidence, reason, question, priority: rule.priority, reviewed: false, conflict,
         verification: conflict || issues.length ? "unsupported" : "supported",
