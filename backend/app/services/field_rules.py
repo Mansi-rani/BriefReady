@@ -27,7 +27,7 @@ RULES = {
         r"https?://[^\s,;]+"),
     "launch_date": FieldRule("Launch date", "What launch date or deadline should we plan for?", 1,
         rf"\b(?:(?:soon|ASAP|as soon as possible|urgently|{NUMBER}[- ](?:business[- ])?(?:days?|weeks?|months?))|\d{{4}}-\d{{2}}-\d{{2}}|\d{{1,2}}(?:st|nd|rd|th)?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\s+\d{{4}})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+(?:\d{{1,2}}(?:st|nd|rd|th)?(?:,?\s+\d{{4}})?|\d{{4}})(?:st|nd|rd|th)?(?:,?\s+\d{{4}})?)\b",
-        r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by|need it (?:soon|urgently)|as soon as possible)\b"),
+        r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by|need it (?:soon|urgently)|as soon as possible)\b|\b(?:website|project)\b.{0,40}\b(?:days?|din)\b.{0,30}\b(?:mein|me)\s+chahiye\b"),
     "budget": FieldRule("Budget", "What budget or budget range should we work within?", 1,
         rf"(?:(?:around|about|approximately|up to|under|at most)\s+)?(?:\bbetween\s+{MONEY_AMOUNT}\s+and\s+{RANGE_END}|{MONEY_AMOUNT}(?:\s*(?:to|[-–—])\s*{RANGE_END})?)",
         r"\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\b"),
