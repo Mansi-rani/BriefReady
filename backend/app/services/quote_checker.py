@@ -223,13 +223,11 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             return False, "The statement does not clearly request this requirement."
     if field == "design_style" and re.search(r"\b(?:not decided on|have not decided on|haven't decided on)\s+(?:the\s+)?design\b", candidate.value, re.I):
         return True, "The client explicitly says the design direction is undecided."
-    if field == "design_style" and not STYLE_REFERENCE.search(candidate.value):
-        return False, "A style adjective needs a concrete reference or brand guidelines."
     return True, "The cited statement directly supports this value."
 
 
 def comparable(field: str, value: str) -> str:
-    value = normalize(value).replace(",", "")
+    value = normalize(value).replace(",", "").strip(" ,;:")
     words = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
              "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "twelve": "12"}
     if field in {"launch_date", "page_count"}:
