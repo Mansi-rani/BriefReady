@@ -669,7 +669,12 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
     deliverable_unresolved = any(item.field == "deliverable" for item in groups["unclear"] + groups["missing"])
     question_items = (groups["unclear"] + groups["missing"])
     if deliverable_unresolved:
-        question_items = [item for item in question_items if item.field == "deliverable"]
+        # Hold back questions whose scope depends on knowing what is being built,
+        # but never hide an independent, high-impact budget conflict.
+        question_items = [
+            item for item in question_items
+            if item.field == "deliverable" or (item.field == "budget" and item.conflict)
+        ]
 
     # Every unresolved field must produce a usable client question. In particular,
     # never let a detected conflict disappear merely because an extractor or merge
