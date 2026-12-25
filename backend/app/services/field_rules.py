@@ -83,7 +83,7 @@ def project_fields(project_type):
 
 STYLE_REFERENCE = re.compile(r"https?://[^\s,;]+|\b(?:brand|design) guidelines\b", re.I)
 CONTENT_WORDS = re.compile(r"\b(?:content|copy|text|photos?|photography|images?|assets?|logo|branding|menu|descriptions?)\b", re.I)
-FEATURE_LIST = re.compile(r"\b(?:(?:features?|functionality)\s*(?:will include|includes?|are|:)|include(?:s|d)?(?:\s+my)?|must include|should include)\s*([^.;!?\n]+)", re.I)
+FEATURE_LIST = re.compile(r"\b(?:(?:features?|functionality)\s*(?:will include|includes?|are|:)|include(?:\s+(?:my|our))?|must include|should include)\s*([^.;!?\n]+)", re.I)
 
 
 def explicit_features(text: str):
