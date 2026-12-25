@@ -12,7 +12,7 @@ globalThis.BriefReadyRules = {
       "label": "Core features",
       "question": "Which features or assets are required for the first release?",
       "priority": 1,
-      "pattern": "undefined",
+      "pattern": "\\b(?:online shopping(?: option)?|shopping online|view products?|view (?:the )?products?|contact (?:us|the business|the store)|online shopping(?: option)?|shopping online|view products?|view (?:the )?products?|contact (?:us|the business|the store)|payments?|WhatsApp(?: payments?)?|payment processing|online ordering|online payments?||real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|inventory management|customer login|restaurant listings|(?:basic\\s+)?order tracking|(?:UPI\\s+)?payment integration|customer accounts?|file uploads?)\\b",
       "context": ""
     },
     "design_style": {
@@ -39,7 +39,7 @@ globalThis.BriefReadyRules = {
       "label": "Content ownership",
       "question": "Who will supply the copy, images, and brand assets?",
       "priority": 2,
-      "pattern": "undefined",
+      "pattern": "\\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\\s+(?:will|shall|must|should|can|need to|are to)\\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\\s+[^,.;!?]+|\\b(?:we|our team|I)\\s+expect\\s+(?:your|the)\\s+team\\s+to\\s+(?:write|create|prepare|produce|provide)\\s+[^,.;!?]+|\\b(?:we|I)\\s+(?:already\\s+)?have\\s+(?:a\\s+)?(?:company\\s+)?logo\\b",
       "context": ""
     },
     "page_count": {
