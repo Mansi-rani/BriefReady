@@ -386,7 +386,7 @@ function renderReview() {
   if (optionalCounts.confirmed) optionalParts.push(`${optionalCounts.confirmed} confirmed`);
   if (optionalCounts.unclear) optionalParts.push(`${optionalCounts.unclear} unclear`);
   if (optionalCounts.missing) optionalParts.push(`${optionalCounts.missing} missing`);
-  if (optionalParts.length) breakdown.push(`${optionalParts.join(" · ")} optional`);
+  if (optionalParts.length) breakdown.push(`Optional fields: ${optionalParts.join(" · ")}`);
   meter.append(top, segments, element("div", "readiness-breakdown", breakdown.join(" · ")));
   container.append(meter);
 
