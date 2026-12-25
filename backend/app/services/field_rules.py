@@ -87,10 +87,16 @@ FEATURE_LIST = re.compile(r"\b(?:(?:features?|functionality)\s*(?:will include|i
 
 
 def explicit_features(text: str):
-    """Yield named features from an explicitly labelled feature list."""
+    """Yield clean feature names from an explicitly requested feature list.
+
+    Stop at a contrastive clause (for example, "..., but we have not decided
+    yet") so uncertainty commentary is not mistaken for another feature.
+    """
     for match in FEATURE_LIST.finditer(text):
-        for value in re.split(r",\s*|\s+and\s+", match.group(1)):
+        list_text = re.split(r"\s+but\s+", match.group(1), maxsplit=1, flags=re.I)[0]
+        for value in re.split(r",\s*|\s+and\s+", list_text):
             value = re.sub(r"^(?:my|our|the)\s+", "", value.strip(), flags=re.I)
+            value = value.strip(" .,:;")
             if 1 < len(value) <= 120:
                 yield value
 
