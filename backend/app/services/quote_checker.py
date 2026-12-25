@@ -353,7 +353,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             matching = [
                 candidate for candidate in matching
                 if not (
-                    candidate.value.casefold() in {"payment", "payments"}
+                    re.search(r"\bpayments?\b", candidate.value, re.I)
                     and payment_channel_undecided
                 )
             ]
