@@ -376,6 +376,21 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
     ))
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
+        if field == "budget":
+            # Recover a clearly labelled amount even when an upstream extractor
+            # omits it or returns a fragment whose quote loses the budget context.
+            amount_pattern = re.compile(
+                r"(?:[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|"
+                r"\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|"
+                r"\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)", re.I
+            )
+            for amount in amount_pattern.finditer(source):
+                statement = statement_at(source, amount.start(), amount.end())
+                if not re.search(RULES["budget"].context, statement, re.I):
+                    continue
+                candidate = Candidate(field="budget", value=amount.group().strip(), quote=statement[:1000])
+                if not any(normalize(item.value) == normalize(candidate.value) and item.quote == candidate.quote for item in matching):
+                    matching.append(candidate)
         if field == "deliverable":
             # A reference website mentioned as something the client will share
             # is not an additional deliverable in the project brief.
