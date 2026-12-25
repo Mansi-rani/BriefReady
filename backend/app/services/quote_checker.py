@@ -385,6 +385,10 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                     re.search(r"\bpayments?\b", candidate.value, re.I)
                     and payment_channel_undecided
                 )
+                and not re.fullmatch(
+                    r"(?:(?:but|and)\s+)?(?:we|they|i)\s+(?:have|haven't|has|hasn't)\s+not\s+decided(?:\s+yet)?",
+                    candidate.value.strip(), re.I,
+                )
             ]
         # Preserve explicitly excluded named features even if an upstream extractor
         # omits negative-only mentions. They must be surfaced for human scope review.
