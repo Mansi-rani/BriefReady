@@ -153,7 +153,7 @@
           /^\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b/i.test(clause)) {
           issue = "This is a question, not a confirmed client requirement.";
         } else if (field === "design_style" && !styleReference.test(value) &&
-          !/\b(?:suggest|prefer|want|please use|follow|choose|go with|should be|make it)\b/i.test(clause)) {
+          !/\b(?:suggest|prefer|please use|follow|choose|go with)\b/i.test(clause)) {
           issue = "A style adjective needs an explicit client preference or design reference.";
         }
 
@@ -370,14 +370,19 @@
       ? [...groups.unclear, ...groups.missing].filter((item) => item.field === "deliverable")
       : [...groups.unclear, ...groups.missing];
     const questions = questionItems.map((item) => ({ field: item.field, text: item.question, priority: item.priority }));
-    const owner = latest.content_owner;
+    const owner = latest.existing_assets;
     if (owner?.state === "confirmed" && /\blogo\b/i.test(owner.item.value) &&
         !/\b(?:copy|content|photos?|images?|descriptions?)\b/i.test(sources.join(" "))) {
-      questions.push({
-        field: "content_owner",
-        text: "Will you provide the product photos and descriptions, or should we create them?",
-        priority: ruleFor("content_owner", project).priority,
-      });
+      const existingQuestion = questions.find((question) => question.field === "content_owner");
+      if (existingQuestion) {
+        existingQuestion.text = "Will you provide the product photos and descriptions, or should we create them?";
+      } else {
+        questions.push({
+          field: "content_owner",
+          text: "Will you provide the product photos and descriptions, or should we create them?",
+          priority: ruleFor("content_owner", project).priority,
+        });
+      }
     }
     questions.sort((a, b) => a.priority - b.priority || fields.indexOf(a.field) - fields.indexOf(b.field));
     return { request_id: globalThis.crypto?.randomUUID?.() || `local-${Date.now()}`, project_type: project,
