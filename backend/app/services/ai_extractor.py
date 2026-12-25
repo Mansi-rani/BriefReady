@@ -55,7 +55,7 @@ class LocalExtractor:
         # Split the coordinated library action into independently auditable features.
         # Keep the full client sentence as the quote so the shared login qualifier
         # and the client's exact wording remain available to the evidence checker.
-        coordinated_borrow = re.search(r"\\bborrow\\s+or\\s+reserve\\s+books?\\b", source, re.I)
+        coordinated_borrow = re.search(r"\bborrow\s+or\s+reserve\s+books?\b", source, re.I)
         if coordinated_borrow:
             statement = statement_at(source, coordinated_borrow.start(), coordinated_borrow.end())
             candidate = Candidate(field="core_features", value="borrow books", quote=statement)
