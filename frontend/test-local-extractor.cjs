@@ -165,7 +165,7 @@ assert.match(clothingFeatures.value.toLowerCase(), /view products/);
 assert.match(clothingFeatures.value.toLowerCase(), /contact us/);
 assert.match(clothingFeatures.value.toLowerCase(), /online shopping/);
 assert.equal(ambiguousClothing.confirmed.find((x) => x.field === "budget")?.value, "around ₹50,000");
-assert.ok(ambiguousClothing.confirmed.some((x) => x.field === "content_owner" && /logo/i.test(x.value)));
+assert.ok(ambiguousClothing.confirmed.some((x) => x.field === "existing_assets" && /logo/i.test(x.value)));
 assert.ok(ambiguousClothing.questions.some((x) => /payment|shopping/i.test(x.text)));
 assert.ok(ambiguousClothing.questions.some((x) => /product photos and descriptions/i.test(x.text)));
 assert.equal(ambiguousClothing.missing.some((x) => x.field === "launch_date"), false);
