@@ -193,7 +193,7 @@
         ? "Which launch window should we use: " + values.join(" or ") + "?"
         : (reason ? rule.question : "");
       results[field] = { state: conflict || issues.length ? "unclear" : "confirmed", item: {
-        field, label: rule.label, value: values.join("; "), evidence, reason, question,
+        field, label: rule.label, value: field === "design_style" ? values.join(" and ") : values.join("; "), evidence, reason, question,
         priority: rule.priority, reviewed: false, conflict, required: !optional_fields.includes(field),
         verification: evidence.length && evidence.every((entry) => entry.supported) ? "supported" : "unsupported",
       } };
@@ -211,7 +211,7 @@
       const updates = audit(text, "reply", fields, project);
       for (const [field, entry] of Object.entries(updates)) {
         const previous = latest[field];
-        if (["payment_channel", "design_style"].includes(field) && entry.state === "confirmed" && previous?.state === "unclear") {
+        if (["payment_channel", "design_style", "launch_date"].includes(field) && entry.state === "confirmed" && previous?.state === "unclear") {
           entry.item.evidence = [
             ...previous.item.evidence.map((item) => ({ ...item, active: false })),
             ...entry.item.evidence,
