@@ -343,19 +343,20 @@ def contradictory(field: str, evidence: list[Evidence]) -> bool:
 
 
 def is_hinglish(text: str) -> bool:
-    """Detect conversational Hinglish without treating ordinary English as Hinglish."""
-    if re.search(r"[\\u0900-\\u097f]", text):
+    """Detect conversational Hinglish without treating English numbers as Hindi."""
+    if re.search(r"[\u0900-\u097f]", text):
         return True
-    tokens = re.findall(r"[a-z]+", text.casefold())
+    tokens = set(re.findall(r"[a-z]+", text.casefold()))
     markers = {
-        "mujhe", "aap", "aapka", "aapki", "apne", "ke", "liye", "kya",
-        "hai", "hain", "ho", "hoga", "hogi", "hona", "chahiye", "mein",
-        "me", "aur", "sakein", "sakte", "sakti", "karna", "karun",
-        "karein", "kab", "kitna", "kitne", "kaun", "abhi", "nahi",
-        "bhi", "iska", "iske", "kaise", "tak", "wala", "wali",
+        "mujhe", "aap", "aapka", "aapki", "apne", "kya", "hai", "hain",
+        "hoga", "hogi", "hona", "chahiye", "mein", "aur", "sakein",
+        "sakte", "sakti", "karna", "karun", "karein", "kab", "kitna",
+        "kitne", "kaun", "abhi", "nahi", "bhi", "iska", "iske",
+        "kaise", "wala", "wali",
     }
-    return sum(token in markers for token in tokens) >= 2
-
+    # Require two distinct Hindi/Hinglish markers to avoid false positives
+    # from short English words such as "me", "he", or "be".
+    return len(tokens & markers) >= 2
 
 def hinglish_question(field: str, question: str, values: list[str] | None = None,
                       project_type: ProjectType = "web") -> str:
