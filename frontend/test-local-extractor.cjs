@@ -216,3 +216,27 @@ assert.ok(portfolioReply.missing.some((x) => x.field === "design_reference"),
   "a promised reference website must remain missing until a URL or reference is supplied");
 assert.equal(portfolioReply.questions.some((x) => /projects|skills|contact information|design style|dark theme/i.test(x.text)), false,
   "do not ask again for requirements or design preferences already supplied");
+
+
+// Portfolio design preferences should resolve from the client's later reply,
+// while a promised-but-not-yet-shared reference remains missing.
+const portfolioInitial = globalThis.BriefReadyLocal.analyse({
+  client_text: "I need a modern and attractive portfolio website. It should look premium, be professional and impress visitors. Include my projects, skills and contact information.",
+  project_type: "web",
+}).analysis;
+assert.equal(portfolioInitial.confirmed.find((x) => x.field === "deliverable")?.value, "portfolio website");
+assert.match(portfolioInitial.confirmed.find((x) => x.field === "core_features")?.value || "", /projects.*skills.*contact information/i);
+assert.equal(portfolioInitial.unclear.some((x) => x.field === "design_style"), true);
+assert.equal(portfolioInitial.missing.some((x) => x.field === "design_reference"), true);
+assert.ok(portfolioInitial.questions.some((x) => x.field === "design_style" && /minimalist.*colourful.*corporate/i.test(x.text)));
+
+const portfolioReply = globalThis.BriefReadyLocal.analyse({
+  client_text: "I need a modern and attractive portfolio website. It should look premium, be professional and impress visitors. Include my projects, skills and contact information.",
+  project_type: "web",
+  reply_text: "I prefer a minimalist design with a dark theme, purple highlights and smooth animations. I will share a reference website later.",
+}).analysis;
+assert.equal(portfolioReply.confirmed.find((x) => x.field === "design_style")?.value.toLowerCase().includes("minimalist"), true);
+assert.match(portfolioReply.confirmed.find((x) => x.field === "design_style")?.value || "", /dark theme.*purple highlights.*smooth animations/i);
+assert.equal(portfolioReply.missing.some((x) => x.field === "design_reference"), true);
+assert.equal(portfolioReply.confirmed.some((x) => x.field === "deliverable" && /portfolio website/i.test(x.value)), true);
+assert.ok(portfolioReply.confirmed.find((x) => x.field === "core_features")?.value.match(/projects.*skills.*contact information/i));
