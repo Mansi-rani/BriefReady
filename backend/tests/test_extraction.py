@@ -48,6 +48,36 @@ def test_tentative_and_negated_statements_are_unclear():
     assert {item.field for item in analysis.unclear} == {"deliverable", "core_features"}
 
 
+def test_library_contradiction_is_preserved_then_resolved_by_reply():
+    initial = (
+        "I need a website for my library. Users should be able to create accounts and borrow books online. "
+        "I do not want users to create accounts or log in. They should also be able to reserve books."
+    )
+    reply = "Users should be able to browse without logging in, but they must create an account to borrow or reserve books."
+    extractor = LocalExtractor()
+    first = build_analysis(initial, "", "web", extractor.extract(initial, "web"), [], {})
+    feature_conflict = next(item for item in first.unclear if item.field == "core_features")
+    assert feature_conflict.conflict
+    assert any("create accounts" in entry.value.lower() and entry.supported for entry in feature_conflict.evidence)
+    assert any("create accounts" in entry.value.lower() and not entry.supported for entry in feature_conflict.evidence)
+    assert sum(question.field == "core_features" for question in first.questions) >= 3
+
+    resolved = build_analysis(
+        initial, reply, "web", extractor.extract(initial, "web"), extractor.extract(reply, "web"), {}
+    )
+    feature = next(item for item in resolved.confirmed if item.field == "core_features")
+    assert not feature.conflict
+    assert any("browse without logging in" in entry.value.lower() and entry.supported for entry in feature.evidence)
+    assert any("borrow books" in entry.value.lower() and entry.source == "reply" and entry.supported for entry in feature.evidence)
+    assert any("reserve books" in entry.value.lower() and entry.source == "reply" and entry.supported for entry in feature.evidence)
+    assert any(
+        change.field == "core_features" and change.previous_status == "unclear"
+        and change.status == "confirmed" for change in resolved.history
+    )
+    assert any(entry.source == "client" and not entry.active for entry in feature.evidence)
+    assert not any(question.field == "core_features" for question in resolved.questions)
+
+
 def test_reply_resolves_conflict_and_preserves_source():
     analysis = analyse("We need a website. Launch in two weeks; launch in two months.", "Launch in two months.")
     date = next(item for item in analysis.confirmed if item.field == "launch_date")
