@@ -127,7 +127,7 @@
       const rule = ruleFor(field, project);
       let found = matches(field, source).slice(0, 100);
       if (field === "launch_date") {
-        const extension = source.match(/\b(?:extend|extended|move|moved|push|pushed)\b.{0,55}\b(?:deadline|launch|delivery)\b[\s\\S]{0,35}?((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(?:business\s+)?(?:days?|weeks?|months?))\b|\b(?:deadline|launch|delivery)\b.{0,35}\b(?:extend|extended|move|moved|push|pushed)\b[\s\\S]{0,35}?((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(?:business\s+)?(?:days?|weeks?|months?))\b/i);
+        const extension = source.match(/\b(?:extend|extended|move|moved|push|pushed)\b.{0,55}\b(?:deadline|launch|delivery)\b[\s\S]{0,35}?((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(?:business\s+)?(?:days?|weeks?|months?))\b|\b(?:deadline|launch|delivery)\b.{0,35}\b(?:extend|extended|move|moved|push|pushed)\b[\s\S]{0,35}?((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(?:business\s+)?(?:days?|weeks?|months?))\b/i);
         const extendedValue = extension && (extension[1] || extension[2]);
         if (extendedValue) {
           const start = source.indexOf(extendedValue);
