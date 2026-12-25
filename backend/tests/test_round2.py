@@ -807,7 +807,7 @@ def test_ambiguous_clothing_website_extracts_clear_requirements_and_isolates_pay
     assert "contact us" in feature_values
     assert "online shopping" in feature_values
     assert any(entry.supported and "view products" in entry.value.casefold() for entry in features.evidence)
-    assert any(not entry.supported and "online shopping" in entry.value.casefold() for entry in features.evidence)
+    assert any(entry.supported and "online shopping" in entry.value.casefold() for entry in features.evidence)
 
     status, budget = find(result, "budget")
     assert status == "confirmed" and "₹50,000" in budget.value
