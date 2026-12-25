@@ -361,6 +361,9 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 if payment_channel_undecided and match.group().casefold() in {"payment", "payments"}:
                     continue
                 statement = statement_at(source, match.start(), match.end())
+                # "Not sure" expresses uncertainty, not an explicit feature exclusion.
+                if re.search(r"\bnot sure\b", statement, re.I):
+                    continue
                 if NEGATIVE.search(statement):
                     # Always add a canonical clause-level candidate. Extractors may
                     # return the same value with a broader quote, which can obscure
