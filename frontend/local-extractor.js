@@ -59,7 +59,7 @@
           /^\s+(?:methods?|options?)\b/i.test(text.slice(match.index + match[0].length))) return false;
       if (field === "deliverable" && /^(?:website|web site)$/i.test(match[0])) {
         const clause = sentenceAt(text, match.index, match.index + match[0].length);
-        if (/\\b(?:payment|payments|pay|WhatsApp)\\b/i.test(clause)) return false;
+        if (/\b(?:payment|payments|pay|WhatsApp)\b/i.test(clause)) return false;
       }
       if (field === "core_features" && /WhatsApp/i.test(match[0])) return false;
       if (field === "content_owner" && !contentWords.test(match[0])) return false;
