@@ -356,19 +356,20 @@
     }
     const groups = { confirmed: [], unclear: [], missing: [] }, changed = [];
     for (const field of fields) {
-      if (!latest[field] && optional_fields.includes(field)) continue;
+      if (!latest[field] && optional_fields.includes(field) && field !== "design_reference") continue;
       const rule = ruleFor(field, project);
       const entry = latest[field] || { state: "missing", item: { field, label: rule.label, value: "", evidence: [],
-        reason: "Not specified in the source.", question: rule.question, priority: rule.priority, reviewed: false, conflict: false, verification: "missing" } };
+        reason: "Not specified in the source.", question: rule.question, priority: rule.priority, reviewed: false, conflict: false, verification: "missing", required: !optional_fields.includes(field) } };
       groups[entry.state].push(entry.item);
       if ((reply || prior.length || Object.keys(body.reviewed_fields || {}).length) && entry.state === "confirmed" &&
           (!initial[field] || initial[field].state !== "confirmed" || initial[field].item.value !== entry.item.value)) changed.push(field);
     }
     const deliverableUnresolved = groups.unclear.some((item) => item.field === "deliverable") ||
       groups.missing.some((item) => item.field === "deliverable");
+    const unresolved = [...groups.unclear, ...groups.missing].filter((item) => item.required !== false);
     const questionItems = deliverableUnresolved
-      ? [...groups.unclear, ...groups.missing].filter((item) => item.field === "deliverable")
-      : [...groups.unclear, ...groups.missing];
+      ? unresolved.filter((item) => item.field === "deliverable")
+      : unresolved;
     const questions = questionItems.map((item) => ({ field: item.field, text: item.question, priority: item.priority }));
     const ownerSource = sources.join(" ");
     if (/\b(?:already have|currently have|existing)\b[^.!?]{0,50}\blogo\b/i.test(ownerSource) &&
