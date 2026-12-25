@@ -102,7 +102,9 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
     if not value_in_quote:
         return False, "The proposed value is not present in its cited quote."
     matches = list(field_matches(field, candidate.value))
-    exact_field = any(normalize(match.group()) == normalize(candidate.value) for match in matches)
+    exact_field = any(normalize(match.group()) == normalize(candidate.value) for match in matches) or (
+        field == "payment_channel" and any(quote_span(match.group(), candidate.value) for match in matches)
+    )
     explicit_feature = field == "core_features" and normalize(candidate.value) in {
         normalize(value) for value in explicit_features(statement_at(source, span.start(), span.end()))
     }
@@ -347,6 +349,13 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
     ))
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
+        if field == "payment_channel":
+            explicit = re.search(
+                r"payments?\s+(?:should\s+be\s+)?(?:processed|made|taken)\s+(?:on|through|via)\s+(?:the\s+)?(website|WhatsApp)\b",
+                source, re.I,
+            )
+            if explicit and not re.search(r"\bnot sure\b", statement_at(source, explicit.start(), explicit.end()), re.I):
+                matching = [Candidate(field=field, value=explicit.group(1), quote=statement_at(source, explicit.start(), explicit.end()))]
         if field == "core_features":
             matching = [
                 candidate for candidate in matching
