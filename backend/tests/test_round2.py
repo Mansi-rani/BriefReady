@@ -737,3 +737,28 @@ def test_conflict_questions_are_dynamic_for_any_field(field, values, project_typ
     assert question.endswith("?")
     assert all(value in question for value in values)
     assert question.startswith(("Which", "Who", "What", "Where", "When", "How"))
+
+
+@pytest.mark.parametrize(("project_type", "deliverable", "confirmed_feature"), [
+    ("web", "website", "online ordering"),
+    ("mobile", "mobile app", "customer login"),
+    ("branding", "brand identity", "logo design"),
+])
+def test_tentative_feature_reply_uses_the_selected_project_type_question(
+    project_type, deliverable, confirmed_feature
+):
+    from app.services.field_rules import rule_for
+
+    extractor = LocalExtractor()
+    original = f"We need a {deliverable} with {confirmed_feature}."
+    reply = "We may include social media templates later."
+    result = build_analysis(
+        original, reply, project_type,
+        extractor.extract(original, project_type),
+        extractor.extract(reply, project_type),
+        {},
+    )
+
+    status, features = find(result, "core_features")
+    assert status == "unclear"
+    assert features.question == rule_for("core_features", project_type).question
