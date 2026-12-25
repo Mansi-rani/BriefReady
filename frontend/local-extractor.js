@@ -169,7 +169,7 @@
             /\bnot sure\b[\s\S]{0,180}\bpayments?\b[\s\S]{0,180}\b(?:website|WhatsApp)\b[\s\S]{0,100}\bor\b/i.test(sentence);
           evidence.push({
             quote: sentence, statement: sentence, value, source: origin,
-            supported: !issue || (field === "design_style" && /not decided|haven't decided/i.test(value)) || paymentChoiceIsSourceSupported,
+            supported: !issue || field === "deferred_scope" || (field === "design_style" && /not decided|haven't decided/i.test(value)) || paymentChoiceIsSourceSupported,
           });
         }
         if (!values.includes(value)) {
