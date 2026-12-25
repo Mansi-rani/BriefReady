@@ -77,6 +77,13 @@
       "pattern": "\\b(?:packaging|print materials|digital marketing|social media|website and print|retail signage|signage|product labels)\\b",
       "context": "\\b(?:for|used|usage|across|on|in)\\b"
     },
+    "deferred_scope": {
+      "label": "Deferred scope",
+      "question": "Which specific advanced features should be postponed to the next version?",
+      "priority": 1,
+      "pattern": "\\\\badvanced features\\\\b",
+      "context": ""
+    },
     "scope": {
       "label": "Scope",
       "question": "Which work is included in and excluded from the scope?",
@@ -123,6 +130,7 @@
   },
   "optional_fields": [
     "scope",
+    "deferred_scope",
     "payment_channel",
     "existing_assets",
     "design_reference"
