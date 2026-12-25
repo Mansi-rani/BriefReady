@@ -66,7 +66,7 @@
         synthetic.index = offset;
         recovered.push(synthetic);
       }
-      if (recovered.length) return recovered;
+      return recovered;
     }
     const pattern = new RegExp(rules[field].pattern, "gi");
     return [...text.matchAll(pattern)].filter((match) => {
