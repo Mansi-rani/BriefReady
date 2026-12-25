@@ -390,6 +390,27 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                     candidate.value.strip(), re.I,
                 )
             ]
+        if field == "core_features":
+            # Rebuild evidence for explicitly requested list items from the full
+            # inclusion clause. Some AI extractors cite only the noun list, which
+            # strips the verb ("Include my") needed to verify each feature.
+            for value in explicit_features(source):
+                for feature_span in re.finditer(re.escape(value), source, re.I):
+                    statement = statement_at(source, feature_span.start(), feature_span.end())
+                    if not re.search(r"\b(?:include|includes|included|must include|should include)\b", statement, re.I):
+                        continue
+                    candidate = Candidate(
+                        field="core_features",
+                        value=feature_span.group(),
+                        quote=statement[:1000],
+                    )
+                    if not any(
+                        item.field == candidate.field
+                        and normalize(item.value) == normalize(candidate.value)
+                        and item.quote == candidate.quote
+                        for item in matching
+                    ):
+                        matching.append(candidate)
         # Preserve explicitly excluded named features even if an upstream extractor
         # omits negative-only mentions. They must be surfaced for human scope review.
         if field == "core_features":
