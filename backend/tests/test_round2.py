@@ -783,3 +783,38 @@ def test_tentative_feature_reply_uses_the_selected_project_type_question(
     status, features = find(result, "core_features")
     assert status == "unclear"
     assert features.question == rule_for("core_features", project_type).question
+
+
+def test_ambiguous_clothing_website_extracts_clear_requirements_and_isolates_payment_uncertainty():
+    text = (
+        "I need a website for my clothing business. Customers should be able to view products "
+        "and contact us. I also want an online shopping option, but I am not sure whether "
+        "payments should happen on the website or through WhatsApp. I need it soon, and my "
+        "budget is around ₹50,000. I already have a logo, but I have not decided on the design."
+    )
+    result = analyse(text)
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed", deliverable.reason
+    assert deliverable.value.casefold() == "website"
+    assert any(entry.supported and "website for my clothing business" in entry.statement.casefold()
+               for entry in deliverable.evidence)
+
+    status, features = find(result, "core_features")
+    assert status == "unclear", features.reason
+    feature_values = features.value.casefold()
+    assert "view products" in feature_values
+    assert "contact us" in feature_values
+    assert "online shopping" in feature_values
+    assert any(entry.supported and "view products" in entry.value.casefold() for entry in features.evidence)
+    assert any(not entry.supported and "online shopping" in entry.value.casefold() for entry in features.evidence)
+
+    status, budget = find(result, "budget")
+    assert status == "confirmed" and "₹50,000" in budget.value
+    status, owner = find(result, "content_owner")
+    assert status == "confirmed" and "logo" in owner.value.casefold()
+    assert find(result, "launch_date")[0] == "missing"
+    assert find(result, "design_style")[0] == "unclear"
+    assert find(result, "page_count")[0] == "missing"
+    assert {"deliverable", "core_features", "budget", "content_owner"} <= {q.field for q in result.questions} | {item.field for item in result.confirmed}
+    assert any("payment" in q.text.casefold() or "shopping" in q.text.casefold() for q in result.questions)
