@@ -45,6 +45,8 @@ RULES = {
     "scope": FieldRule("Scope", "Which work is included in and excluded from the scope?", 1,
         r"\bscope\s+(?:includes?|excludes?|is limited to|covers?)\s+[^.;!?\n]+",
         r"\bscope\b"),
+    "deferred_scope": FieldRule("Deferred scope", "Which specific advanced features should be postponed to the next version?", 1,
+        r"\badvanced features\b"),
     "payment_channel": FieldRule("Payment channel", "Should payments be processed on the website or through WhatsApp?", 1,
         r"\b(?:website|WhatsApp)\s+or\s+(?:through\s+)?(?:WhatsApp|the\s+website|website)\b|\bpayments?\s+(?:should\s+be\s+)?(?:processed|made|taken)\s+(?:on|through|via)\s+(?:the\s+)?(?:website|WhatsApp)\b"),
 }
