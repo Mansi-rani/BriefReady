@@ -42,6 +42,15 @@ function schedulePersist() {
 function restoreWorkspace() {
   const saved = workspaceStore?.load();
   if (!saved || typeof saved !== "object" || saved.localSaveEnabled !== true) return false;
+  // Ignore an opt-in storage record that contains no actual draft. Older builds
+  // could persist an empty workspace; treating that as restored prevented the
+  // initial sample from loading and left the whole review screen blank.
+  const hasRestorableWork = (typeof saved.clientText === "string" && saved.clientText.trim()) ||
+    saved.response || saved.lastRequest || saved.savedDraft;
+  if (!hasRestorableWork) {
+    workspaceStore?.clear();
+    return false;
+  }
   state.localSaveEnabled = true;
   $("local-save-toggle").textContent = "Stop saving";
   $("local-save-toggle").setAttribute("aria-pressed", "true");
