@@ -75,6 +75,21 @@
     return source.slice(left, ends.length ? Math.min(...ends) : source.length);
   }
 
+  function mergeFeatureValues(previous, incoming) {
+    const values = previous.split("; ").map((value) => value.trim()).filter(Boolean);
+    for (const candidate of incoming.split("; ").map((value) => value.trim()).filter(Boolean)) {
+      const candidateWords = new Set(normalize(candidate).split(" "));
+      const index = values.findIndex((existing) => {
+        const existingWords = new Set(normalize(existing).split(" "));
+        return [...existingWords].every((word) => candidateWords.has(word)) ||
+          [...candidateWords].every((word) => existingWords.has(word));
+      });
+      if (index < 0) values.push(candidate);
+      else if (candidateWords.size > new Set(normalize(values[index]).split(" ")).size) values[index] = candidate;
+    }
+    return values.join("; ");
+  }
+
   function comparable(field, value) {
     value = normalize(value).replace(/,/g, "");
     const words = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twelve: "12" };
@@ -145,7 +160,7 @@
       for (const [field, entry] of Object.entries(updates)) {
         const previous = latest[field];
         if (["core_features", "content_owner"].includes(field) && entry.state === "confirmed" && previous?.state === "confirmed") {
-          entry.item.value = [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
+          entry.item.value = field === "core_features"\n            ? mergeFeatureValues(previous.item.value, entry.item.value)\n            : [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
           const quotes = [...previous.item.evidence, ...entry.item.evidence];
           entry.item.evidence = quotes.filter((quote, index) => quotes.findIndex((q) => q.quote === quote.quote && q.source === quote.source) === index);
         } else if (field === "deliverable" && entry.state === "confirmed" && previous) {
