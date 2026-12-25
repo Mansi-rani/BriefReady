@@ -178,7 +178,13 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             return False, "The duration or date is not clearly linked to the launch deadline."
     if field != "scope" and value_is_negated(statement, candidate.value):
         return False, "The surrounding statement is negated or excludes this value."
-    if re.search(r"\b(?:for example|for instance|competitor|used to|already have|currently have|existing|previous|old|last year|last month)\b", statement, re.I):
+    existing_asset = field == "content_owner" and bool(re.search(
+        r"\b(?:already have|currently have|existing)\b", statement, re.I
+    ))
+    if not existing_asset and re.search(
+        r"\b(?:for example|for instance|competitor|used to|already have|currently have|existing|previous|old|last year|last month)\b",
+        statement, re.I,
+    ):
         return False, "The statement describes an example or an existing situation."
     if field in {"deliverable", "core_features", "platform"}:
         value_span = quote_span(statement, candidate.value)
