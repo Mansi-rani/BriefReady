@@ -338,6 +338,10 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                  reply_index: int | None = None, project_type: ProjectType = "web",
                  allow_bare_launch_date: bool = False) -> dict:
     results = {}
+    payment_channel_undecided = bool(re.search(
+        r"\\bnot sure\\b[\\s\\S]{0,180}\\bpayments?\\b[\\s\\S]{0,180}\\b(?:website|WhatsApp)\\b[\\s\\S]{0,100}\\bor\\b[\\s\\S]{0,100}\\b(?:website|WhatsApp)\\b",
+        source, re.I,
+    ))
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
         if field == "core_features":
@@ -345,10 +349,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 candidate for candidate in matching
                 if not (
                     candidate.value.casefold() in {"payment", "payments"}
-                    and re.search(
-                        r"\bnot sure\b[\s\S]{0,100}\bpayments?\b[\s\S]{0,100}\b(?:website|WhatsApp)\b[\s\S]{0,60}\bor\b",
-                        candidate.quote, re.I,
-                    )
+                    and payment_channel_undecided
                 )
             ]
         # Preserve explicitly excluded named features even if an upstream extractor
@@ -357,10 +358,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             for match in re.finditer(RULES[field].pattern, source, re.I):
                 # A payment-route choice is a separate decision, not a requested feature.
                 clause = statement_at(source, match.start(), match.end())
-                if match.group().casefold() in {"payment", "payments"} and re.search(
-                    r"\bnot sure\b[\s\S]{0,100}\bpayments?\b[\s\S]{0,100}\b(?:website|WhatsApp)\b[\s\S]{0,60}\bor\b",
-                    clause, re.I,
-                ):
+                if payment_channel_undecided and match.group().casefold() in {"payment", "payments"}:
                     continue
                 statement = statement_at(source, match.start(), match.end())
                 if NEGATIVE.search(statement):
