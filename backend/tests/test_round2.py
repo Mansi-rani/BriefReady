@@ -1199,3 +1199,26 @@ def test_test07_hinglish_reply_confirms_budget_deadline_and_admin_panel():
         for entry in features.evidence
     )
     assert not any(q.field in {"budget", "launch_date"} for q in result.questions)
+
+
+def test_library_reply_keeps_browse_public_and_requires_account_for_transactions():
+    original = (
+        "I need a website for my library. Users should be able to create accounts "
+        "and borrow books online. I do not want users to create accounts or log in. "
+        "They should also be able to reserve books."
+    )
+    reply = (
+        "Users should be able to browse without logging in, but they must create "
+        "an account to borrow or reserve books"
+    )
+    result = analyse(original, reply)
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    values = features.value.casefold()
+    assert "browse without logging in" in values
+    assert "borrow books online" in values
+    assert "reserve books" in values
+    assert "must create an account to borrow or reserve books" in values
+    assert not any(question.field == "core_features" for question in result.questions)
+    assert any(change.field == "core_features" and change.status == "confirmed"
+               for change in result.history)
