@@ -109,7 +109,7 @@
     value = normalize(value).replace(/,/g, "").replace(/[ ,;:]+$/g, "");
     const words = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twelve: "12" };
     if (["launch_date", "page_count"].includes(field)) {
-      for (const [word, number] of Object.entries(words)) value = value.replace(new RegExp(`\\b${word}\\b`, "g"), number);
+      for (const [word, number] of Object.entries(words)) value = value.replace(new RegExp(`\b${word}\b`, "g"), number);
     }
     if (field === "budget") value = value.replace(/(\d+(?:\.\d+)?)k\b/g, (_, n) => String(Math.trunc(Number(n) * 1000))).replace(/ /g, "");
     return value;
@@ -216,7 +216,7 @@
       for (const [field, entry] of Object.entries(updates)) {
         const previous = latest[field];
         if (field === "payment_channel" && entry.state === "confirmed") {
-          const selectedChannel = entry.item.value.match(/\\b(website|WhatsApp)\\b/i);
+          const selectedChannel = entry.item.value.match(/\b(website|WhatsApp)\b/i);
           if (selectedChannel) entry.item.value = selectedChannel[1];
         }
         if (["payment_channel", "design_style", "launch_date"].includes(field) && entry.state === "confirmed" && previous?.state === "unclear") {
