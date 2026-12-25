@@ -182,3 +182,16 @@ assert.match(paymentChannel.question, /website or through WhatsApp/i);
 assert.equal(paymentChannel.evidence[0].supported, true);
 assert.equal(ambiguousClothing.questions.filter((x) => /payment/i.test(x.text)).length, 1);
 assert.equal(ambiguousClothing.questions.find((x) => /payment/i.test(x.text)).field, "payment_channel");
+
+
+const clothingReplyResolution = globalThis.BriefReadyLocal.analyse({
+  client_text: "I need a website for my clothing business. Customers should be able to view products and contact us. I also want an online shopping option, but I am not sure whether payments should happen on the website or through WhatsApp. I have not decided on the design yet. I need it soon, and my budget is around ₹50,000. I already have a logo, but I will provide product photos.",
+  project_type: "web",
+  reply_text: "We want to launch within 1 month. Payments should be processed through the website, but customers should also be able to place orders through WhatsApp. The website should have 5 pages: Home, About Us, Products, Contact and Cart. I will provide all product photos and descriptions. Please suggest a modern and simple design. Our budget is around ₹50,000, and we can increase it slightly if required."
+}).analysis;
+assert.equal(clothingReplyResolution.confirmed.find((x) => x.field === "payment_channel")?.value, "website");
+assert.ok(clothingReplyResolution.confirmed.some((x) => x.field === "design_style" && /modern/i.test(x.value)));
+assert.ok(clothingReplyResolution.confirmed.some((x) => x.field === "existing_assets" && /logo/i.test(x.value)));
+assert.ok(clothingReplyResolution.confirmed.some((x) => x.field === "content_owner" && /descriptions/i.test(x.value)));
+assert.equal(clothingReplyResolution.questions.some((x) => /payment|design/i.test(x.text)), false);
+assert.equal(clothingReplyResolution.confirmed.find((x) => x.field === "budget")?.value.endsWith(","), false);
