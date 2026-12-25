@@ -238,9 +238,7 @@ function fieldCard(item, group) {
   if (state.response.analysis.changed_fields.includes(item.field)) card.classList.add("changed");
   const top = element("div", "field-top");
   const content = element("div");
-  const displayLabel = item.field === "content_owner" && /\blogo\b/i.test(item.value) &&
-    !/\b(?:copy|content|photos?|images?|descriptions?|assets?)\b/i.test(item.value)
-    ? "Existing logo" : item.label;
+  const displayLabel = item.field === "existing_assets" ? "Existing assets" : item.label;
   const name = element("div", "field-name", displayLabel);
   if (item.required === false) name.append(element("span", "optional-label", " · Optional"));
   if (item.reviewed) name.append(element("span", "new-label", "· Reviewed"));
