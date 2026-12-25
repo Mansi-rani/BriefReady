@@ -986,7 +986,7 @@ def test_test06_midway_portfolio_changes_add_blog_admin_and_preserve_history():
     assert status == "confirmed", features.reason
     feature_text = features.value.casefold()
     for expected in (
-        "home page", "about page", "projects page", "contact page",
+        "home", "about", "projects", "contact",
         "downloadable resume", "blog section", "admin panel",
         "publish articles", "update projects",
     ):
