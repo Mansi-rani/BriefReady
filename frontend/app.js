@@ -275,6 +275,8 @@ function fieldCard(item, group) {
   if (supportStates.includes(true) && supportStates.includes(false)) verification = "mixed · some requirements are supported";
   else if (group === "unclear" && item.field === "design_style" && supportStates.length && supportStates.every(Boolean)) {
     verification = "source-supported · decision unresolved";
+  } else if (group === "unclear" && item.field === "payment_channel" && supportStates.length && supportStates.every(Boolean)) {
+    verification = "source-supported · channel unresolved";
   } else if (group === "unclear" && item.field === "launch_date" &&
       /vague timing preference/i.test(item.reason || "")) {
     verification = "source-supported · exact date unresolved";
