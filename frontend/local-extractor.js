@@ -366,7 +366,7 @@
     }
     const deliverableUnresolved = groups.unclear.some((item) => item.field === "deliverable") ||
       groups.missing.some((item) => item.field === "deliverable");
-    const unresolved = [...groups.unclear, ...groups.missing].filter((item) => item.required !== false);
+    const unresolved = [...groups.unclear, ...groups.missing.filter((item) => item.required !== false)];
     const questionItems = deliverableUnresolved
       ? unresolved.filter((item) => item.field === "deliverable")
       : unresolved;
