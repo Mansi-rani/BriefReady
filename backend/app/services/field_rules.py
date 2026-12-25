@@ -30,7 +30,7 @@ RULES = {
         r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by|need it (?:soon|urgently)|as soon as possible)\b|\b(?:website|project)\b.{0,40}\b(?:days?|din)\b.{0,30}\b(?:mein|me)\s+chahiye\b"),
     "budget": FieldRule("Budget", "What budget or budget range should we work within?", 1,
         rf"(?:(?:around|about|approximately|up to|under|at most)\s+)?(?:\bbetween\s+{MONEY_AMOUNT}\s+and\s+{RANGE_END}|{MONEY_AMOUNT}(?:\s*(?:to|[-–—])\s*{RANGE_END})?)",
-        r"\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\b"),
+        r"\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap)\b"),
     "content_owner": FieldRule("Content ownership", "Who will supply the copy, images, and product descriptions?", 2,
         r"\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\s+(?:will|shall|must|should|can|need to|are to)\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\s+[^,.;!?]+|\b(?:content|copy|text|photos?|images?|assets?)\s+(?:I|we|hum|client|agency)\s+(?:will\s+)?(?:provide|supply|write|create|produce|deliver|handle)(?:\s+kar(?:enge|unga|ungi))?\b|\b(?:we|our team|I)\s+expect\s+(?:your|the)\s+team\s+to\s+(?:write|create|prepare|produce|provide)\s+[^,.;!?]+"),
     "existing_assets": FieldRule("Existing assets", "Which existing assets do you already have?", 2,
