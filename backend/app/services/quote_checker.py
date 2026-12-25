@@ -188,7 +188,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
                 return True, "The source explicitly identifies the payment options but leaves the choice unresolved."
             return False, "This specific requirement is tentative."
     if field == "launch_date":
-        if re.fullmatch(r"(?:soon|asap|as soon as possible|urgently)", candidate.value.strip(), re.I):
+        if re.fullmatch(r"(?:soon|asap|as soon as possible|urgently|sometime next month)", candidate.value.strip(), re.I):
             return False, "The client gave a vague timing preference, not a usable launch date."
         if re.search(r"\b(?:not|never|must not|should not)\b.{0,50}\b(?:launch|go live|release)\b.{0,25}\bbefore\b", statement, re.I):
             return False, "This is a restriction on launching before the date, not an agreed launch date."
