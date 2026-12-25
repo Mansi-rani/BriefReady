@@ -55,9 +55,9 @@
   function matches(field, text) {
     const pattern = new RegExp(rules[field].pattern, "gi");
     return [...text.matchAll(pattern)].filter((match) => {
-      if (field === "core_features" && /^(?:payment|payments)$/i.test(match[0])) {
+      if (field === "core_features" && /\bpayments?\b/i.test(match[0])) {
         const clause = sentenceAt(text, match.index, match.index + match[0].length);
-        if (/\bnot sure\b[\s\S]{0,100}\bpayments?\b[\s\S]{0,100}\b(?:website|WhatsApp)\b[\s\S]{0,60}\bor\b/i.test(clause)) return false;
+        if (/\bnot sure\b[\s\S]{0,180}\bpayments?\b[\s\S]{0,180}\b(?:website|WhatsApp)\b[\s\S]{0,100}\bor\b/i.test(clause)) return false;
         if (/^\s+(?:methods?|options?)\b/i.test(text.slice(match.index + match[0].length))) return false;
       }
       if (field === "deliverable" && /^(?:website|web site)$/i.test(match[0])) {
@@ -148,9 +148,11 @@
         }
         if (issue && !issues.includes(issue)) issues.push(issue);
         if (!evidence.some((entry) => entry.value === value && entry.quote === sentence)) {
+          const paymentChoiceIsSourceSupported = field === "payment_channel" &&
+            /\bnot sure\b[\s\S]{0,180}\bpayments?\b[\s\S]{0,180}\b(?:website|WhatsApp)\b[\s\S]{0,100}\bor\b/i.test(sentence);
           evidence.push({
             quote: sentence, statement: sentence, value, source: origin,
-            supported: !issue || (field === "design_style" && /not decided|haven't decided/i.test(value)),
+            supported: !issue || (field === "design_style" && /not decided|haven't decided/i.test(value)) || paymentChoiceIsSourceSupported,
           });
         }
         if (!values.includes(value)) {
@@ -176,16 +178,13 @@
       const conflict = deliverableConflict ||
         (["launch_date", "budget", "page_count"].includes(field) && distinctValues.length > 1);
       const reason = conflict ? "Different values were mentioned. Confirm which one applies." : (issues[0] || "");
-      const paymentChoice = field === "core_features" &&
-        found.some((match) => /payment/i.test(match[0])) &&
-        /payments?[\s\S]{0,120}\b(?:or|versus)\b[\s\S]{0,80}WhatsApp|WhatsApp[\s\S]{0,100}\b(?:or|versus)\b[\s\S]{0,80}website/i.test(source);
       const question = conflict && field === "launch_date"
         ? "Which launch window should we use: " + values.join(" or ") + "?"
-        : (paymentChoice ? "Should payments be processed on the website or through WhatsApp?" : (reason ? rule.question : ""));
+        : (reason ? rule.question : "");
       results[field] = { state: conflict || issues.length ? "unclear" : "confirmed", item: {
         field, label: rule.label, value: values.join("; "), evidence, reason, question,
         priority: rule.priority, reviewed: false, conflict, required: !optional_fields.includes(field),
-        verification: conflict || issues.length ? "unsupported" : "supported",
+        verification: evidence.length && evidence.every((entry) => entry.supported) ? "supported" : "unsupported",
       } };
     }
     return results;
