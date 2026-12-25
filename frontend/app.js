@@ -320,9 +320,11 @@ function fieldCard(item, group) {
     const quote = element("button", "quote");
     const origin = evidence.source === "client" ? "Original" : `Reply ${(evidence.reply_index ?? 0) + 1}`;
     const evidenceText = `${origin}${evidence.active === false ? " · Earlier" : ""} · ${evidence.statement || evidence.quote}`;
-    const evidenceStatus = typeof evidence.supported === "boolean"
-      ? (evidence.supported ? " · Evidence supported" : " · Needs clarification")
-      : "";
+    const evidenceStatus = evidence.active === false
+      ? " · Superseded by later reply (kept for history)"
+      : typeof evidence.supported === "boolean"
+        ? (evidence.supported ? " · Evidence supported" : " · Needs clarification")
+        : "";
     quote.append(icon("quote"), element("span", "", evidenceText + evidenceStatus));
     quote.type = "button";
     quote.title = `Show ${evidence.source} source`;
