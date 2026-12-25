@@ -260,6 +260,9 @@ def same_requirement(field: str, first: str, second: str) -> bool:
         return True
 
     def tokens(value: str) -> set[str]:
+        # "cash on delivery as payment methods" and "cash on delivery"
+        # describe the same feature; discard the generic payment-method suffix.
+        value = re.sub(r"\\b(?:as\\s+)?payment\\s+methods?\\b", "", value)
         result = set(value.split())
         return {word[:-1] if len(word) > 3 and word.endswith("s") else word
                 for word in result}
@@ -359,6 +362,24 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
     ))
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
+        if field == "deliverable":
+            # A reference website mentioned as something the client will share
+            # is not an additional deliverable in the project brief.
+            matching = [
+                candidate for candidate in matching
+                if not (
+                    (span := quote_span(source, candidate.quote))
+                    and re.search(
+                        r"\\b(?:reference|example)\\s+(?:website|site)\\b",
+                        statement_at(source, span.start(), span.end()), re.I,
+                    )
+                    and re.search(
+                        r"\\b(?:share|send|provide)\\b.{0,45}\\b(?:reference|example)\\s+(?:website|site)\\b"
+                        r"|\\b(?:reference|example)\\s+(?:website|site)\\b.{0,35}\\b(?:later|tomorrow|soon)\\b",
+                        statement_at(source, span.start(), span.end()), re.I,
+                    )
+                )
+            ]
         if field == "design_style":
             # Preserve every requested adjective, even if the upstream extractor
             # returns only the first one from a phrase such as "modern and simple".
