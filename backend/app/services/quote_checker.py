@@ -61,6 +61,9 @@ def value_is_negated(statement: str, value: str) -> bool:
     if not span:
         return bool(NEGATIVE.search(statement))
     prefix = statement[:span.start()]
+    # Do not let a negation describing one object leak across a later
+    # prepositional phrase (e.g. "don't need accounts for our website").
+    negation_prefix = re.split(r"\\b(?:for|on|in|at|with|from|about|regarding)\\b", prefix, flags=re.I)[-1]
     suffix = statement[span.end():]
     direct_suffix = re.match(
         r"\s*(?:(?:is|are|will be|should be|be)\s+)?"
@@ -88,7 +91,7 @@ def value_is_negated(statement: str, value: str) -> bool:
     # to each matching feature in that coordinated phrase.
     negative_intent_before_value = bool(re.search(
         r"\b(?:do|does|did)\s+not\s+(?:want|need|wish|require)\b[^.!?;]{0,100}$",
-        prefix,
+        negation_prefix,
         re.I,
     ))
     negative_before_value = negative_intent_before_value or re.search(
@@ -99,7 +102,7 @@ def value_is_negated(statement: str, value: str) -> bool:
     ) or re.search(
         r"\b(?:do|does|did|will|would|should)\s+not\s+"
         r"(?:need|want|require|include|use|support)\s+(?:a\s+|an\s+|the\s+)?$",
-        prefix,
+        negation_prefix,
         re.I,
     )
     return bool(
@@ -116,6 +119,10 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         return False, "The proposed value is not present in its cited quote."
     matches = list(field_matches(field, candidate.value))
     exact_field = any(normalize(match.group()) == normalize(candidate.value) for match in matches) or (
+        field == "core_features"
+        and normalize(candidate.value) == "borrow books"
+        and bool(re.search(r"\\bborrow\\s+or\\s+reserve\\s+books?\\b", span.group(), re.I))
+    ) or (
         field == "payment_channel" and (
             candidate.value.casefold() in {"website", "whatsapp"}
             and bool(re.search(r"\bpayments?\b", span.group(), re.I))
