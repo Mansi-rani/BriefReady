@@ -416,12 +416,17 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             # quotes retain the original inclusion verb and complete clause.
             explicit_list = list(explicit_features(source))
             if explicit_list:
-                list_words = set(normalize(" ".join(explicit_list)).split())
+                list_words = set(re.findall(r"[^\\W_]+", normalize(" ".join(explicit_list))))
+                list_words.discard("and")
+                list_words.discard("or")
                 matching = [
                     candidate for candidate in matching
                     if not (
                         "," in candidate.value
-                        and set(normalize(candidate.value).split()) <= list_words
+                        and (
+                            (candidate_words := set(re.findall(r"[^\\W_]+", normalize(candidate.value))))
+                            and candidate_words <= (list_words | {"and", "or"})
+                        )
                     )
                 ]
             # Rebuild evidence for explicitly requested list items from the full
