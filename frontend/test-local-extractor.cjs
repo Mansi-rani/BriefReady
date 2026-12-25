@@ -132,6 +132,13 @@ const ambiguousType = globalThis.BriefReadyLocal.analyse({
 });
 assert.equal(ambiguousType.project_type, "web");
 
+const initialFoodDelivery = globalThis.BriefReadyLocal.analyse({
+  client_text: "I want a food delivery application. It should have customer login and restaurant listings.",
+  project_type: "web",
+}).analysis;
+assert.ok(initialFoodDelivery.confirmed.some((x) => x.field === "deliverable" && /food delivery application/i.test(x.value)));
+assert.ok(initialFoodDelivery.questions.every((x) => x.field !== "deliverable"));
+
 const test04Reply = globalThis.BriefReadyLocal.analyse({
   client_text: "I want a food delivery application. It should have customer login, restaurant listings, order tracking and payment integration. My budget is ₹1 lakh. However, my finance department has approved only ₹60,000.",
   project_type: "web",
