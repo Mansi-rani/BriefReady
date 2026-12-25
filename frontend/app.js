@@ -270,7 +270,7 @@ function fieldCard(item, group) {
     if (seenFeatures.size) content.append(featureEvidence);
   }
   if (item.reason) content.append(element("div", "field-reason", item.reason));
-  const supportStates = item.evidence.map((entry) => entry.supported).filter((value) => typeof value === "boolean");
+  const supportStates = item.evidence.filter((entry) => entry.active !== false).map((entry) => entry.supported).filter((value) => typeof value === "boolean");
   let verification = item.verification;
   if (supportStates.includes(true) && supportStates.includes(false)) verification = "mixed · some requirements are supported";
   else if (group === "unclear" && item.field === "design_style" && supportStates.length && supportStates.every(Boolean)) {
