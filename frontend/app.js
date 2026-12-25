@@ -245,7 +245,13 @@ function fieldCard(item, group) {
   content.append(name);
   if (item.value) content.append(element("div", "field-value", item.value));
   if (item.reason) content.append(element("div", "field-reason", item.reason));
-  content.append(element("div", "verification-label", `Evidence check · ${item.verification}`));
+  const supportStates = item.evidence.map((entry) => entry.supported).filter((value) => typeof value === "boolean");
+  let verification = item.verification;
+  if (supportStates.includes(true) && supportStates.includes(false)) verification = "mixed · some requirements are supported";
+  else if (group === "unclear" && item.field === "design_style" && supportStates.length && supportStates.every(Boolean)) {
+    verification = "source-supported · decision unresolved";
+  }
+  content.append(element("div", "verification-label", `Evidence check · ${verification}`));
   top.append(content);
   const edit = element("button", "edit-button");
   edit.append(icon("edit"), document.createTextNode("Edit"));
@@ -261,7 +267,11 @@ function fieldCard(item, group) {
     seen.add(key);
     const quote = element("button", "quote");
     const origin = evidence.source === "client" ? "Original" : `Reply ${(evidence.reply_index ?? 0) + 1}`;
-    quote.append(icon("quote"), element("span", "", `${origin}${evidence.active === false ? " · Earlier" : ""} · ${evidence.statement || evidence.quote}`));
+    const evidenceText = `${origin}${evidence.active === false ? " · Earlier" : ""} · ${evidence.statement || evidence.quote}`;
+    const evidenceStatus = typeof evidence.supported === "boolean"
+      ? (evidence.supported ? " · Evidence supported" : " · Needs clarification")
+      : "";
+    quote.append(icon("quote"), element("span", "", evidenceText + evidenceStatus));
     quote.type = "button";
     quote.title = `Show ${evidence.source} source`;
     quote.addEventListener("click", () => focusEvidence(evidence));
