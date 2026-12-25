@@ -174,7 +174,7 @@
           const isMvpModifier = /^mvp(?: (?:web|mobile) app)?$/i.test(normalize(entry.item.value));
           if (isMvpModifier && previous.state === "confirmed") {
             // MVP describes the first release scope; it does not replace the named product.
-            entry.item.value = /\\bmvp\\b/i.test(previous.item.value) ? previous.item.value : previous.item.value + " MVP";
+            entry.item.value = previous.item.value.toLowerCase().includes("mvp") ? previous.item.value : previous.item.value + " MVP";
             entry.item.evidence = [...previous.item.evidence, ...entry.item.evidence];
             entry.item.conflict = false;
             entry.item.verification = "supported";
