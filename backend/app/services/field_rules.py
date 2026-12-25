@@ -90,7 +90,7 @@ def explicit_features(text: str):
     """Yield named features from an explicitly labelled feature list."""
     for match in FEATURE_LIST.finditer(text):
         for value in re.split(r",\s*|\s+and\s+", match.group(1)):
-            value = value.strip()
+            value = re.sub(r"^(?:my|our|the)\s+", "", value.strip(), flags=re.I)
             if 1 < len(value) <= 120:
                 yield value
 
