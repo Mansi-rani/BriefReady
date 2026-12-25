@@ -106,7 +106,7 @@
   }
 
   function comparable(field, value) {
-    value = normalize(value).replace(/,/g, "");
+    value = normalize(value).replace(/,/g, "").replace(/[ ,;:]+$/g, "");
     const words = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twelve: "12" };
     if (["launch_date", "page_count"].includes(field)) {
       for (const [word, number] of Object.entries(words)) value = value.replace(new RegExp(`\\b${word}\\b`, "g"), number);
@@ -143,9 +143,7 @@
         } else if (sentence.endsWith("?") ||
           /^\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b/i.test(clause)) {
           issue = "This is a question, not a confirmed client requirement.";
-        } else if (field === "design_style" && !styleReference.test(value)) {
-          issue = "A style adjective needs a concrete reference or brand guidelines.";
-        }
+
         if (issue && !issues.includes(issue)) issues.push(issue);
         if (!evidence.some((entry) => entry.value === value && entry.quote === sentence)) {
           const paymentChoiceIsSourceSupported = field === "payment_channel" &&
@@ -200,7 +198,7 @@
       const updates = audit(text, "reply", fields, project);
       for (const [field, entry] of Object.entries(updates)) {
         const previous = latest[field];
-        if (["core_features", "content_owner"].includes(field) && entry.state === "confirmed" && previous?.state === "confirmed") {
+        if (["core_features", "content_owner", "existing_assets"].includes(field) && entry.state === "confirmed" && previous?.state === "confirmed") {
           entry.item.value = field === "core_features"
             ? mergeFeatureValues(previous.item.value, entry.item.value)
             : [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
