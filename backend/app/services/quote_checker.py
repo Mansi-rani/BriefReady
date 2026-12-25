@@ -670,8 +670,24 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
     question_items = (groups["unclear"] + groups["missing"])
     if deliverable_unresolved:
         question_items = [item for item in question_items if item.field == "deliverable"]
-    questions = [Question(field=item.field, text=item.question, priority=item.priority)
-                 for item in question_items if item.question]
+
+    # Every unresolved field must produce a usable client question. In particular,
+    # never let a detected conflict disappear merely because an extractor or merge
+    # path left BriefField.question blank.
+    questions = []
+    for item in question_items:
+        question_text = item.question.strip()
+        if item.field == "budget" and item.conflict:
+            active_budget_values = list(dict.fromkeys(
+                entry.value for entry in item.evidence
+                if entry.value and entry.active and not value_is_negated(entry.statement, entry.value)
+            ))
+            if len(active_budget_values) >= 2:
+                question_text = conflict_question("budget", active_budget_values)
+        if not question_text:
+            question_text = rule_for(item.field, project_type).question
+        if question_text and not any(question.field == item.field for question in questions):
+            questions.append(Question(field=item.field, text=question_text, priority=item.priority))
     questions.sort(key=lambda question: (question.priority, fields.index(question.field)))
     counts = {status: sum(item.field in required for item in items) for status, items in groups.items()}
     return Analysis(readiness=Readiness(**counts, total=len(required),
