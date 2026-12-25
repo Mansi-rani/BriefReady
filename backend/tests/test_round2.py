@@ -826,7 +826,10 @@ def test_ambiguous_clothing_website_extracts_clear_requirements_and_isolates_pay
     payment_status, payment_channel = find(result, "payment_channel")
     assert payment_status == "unclear"
     assert "website or through WhatsApp" in payment_channel.value
-    assert payment_channel.evidence and not payment_channel.evidence[0].supported
+    assert payment_channel.evidence and payment_channel.evidence[0].supported
     assert payment_channel.question == "Should payments be processed on the website or through WhatsApp?"
-    assert any("payment" in q.text.casefold() or "shopping" in q.text.casefold() for q in result.questions)
+    payment_questions = [q for q in result.questions if "payment" in q.text.casefold()]
+    assert len(payment_questions) == 1
+    assert payment_questions[0].field == "payment_channel"
+    assert "payments" not in features.value.casefold()
     assert any("product photos" in q.text.casefold() for q in result.questions)
