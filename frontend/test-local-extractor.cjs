@@ -158,7 +158,6 @@ const ambiguousClothing = globalThis.BriefReadyLocal.analyse({
   client_text: "I need a website for my clothing business. Customers should be able to view products and contact us. I also want an online shopping option, but I am not sure whether payments should happen on the website or through WhatsApp. I need it soon, and my budget is around ₹50,000. I already have a logo, but I have not decided on the design.",
   project_type: "web",
 }).analysis;
-console.log("TEST05 DEBUG", JSON.stringify({confirmed: ambiguousClothing.confirmed, unclear: ambiguousClothing.unclear, missing: ambiguousClothing.missing}, null, 2));
 assert.equal(ambiguousClothing.confirmed.find((x) => x.field === "deliverable")?.value, "website");
 const clothingFeatures = ambiguousClothing.unclear.find((x) => x.field === "core_features") || ambiguousClothing.confirmed.find((x) => x.field === "core_features");
 assert.ok(clothingFeatures, "core features should be extracted");
