@@ -743,6 +743,7 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
     )
     resolves = status == "confirmed" and (
         (not additive and (explicit or old.conflict or old_status == "unclear"))
+        or (field == "budget" and status == "confirmed" and old_status == "unclear")
         or (additive and bool(old_values & new_values) and (reverses_negation or (old.conflict and explicit)))
     )
     if field == "launch_date" and status == "confirmed" and old_status == "unclear":
