@@ -41,7 +41,7 @@
       "question": "What budget or budget range should we work within?",
       "priority": 1,
       "pattern": "(?:\\bbetween\\s+)?(?:[$£€₹]\\s*|(?:USD|GBP|EUR|INR|Rs\\.?)\\s*|n\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?(?:\\s*(?:to|[-–—]|and)\\s*(?:[$£€₹]\\s*|(?:USD|GBP|EUR|INR|Rs\\.?)\\s*|n\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?)?",
-      "context": "\\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\\b"
+      "context": "\\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap)\\b"
     },
     "existing_assets": {
       "label": "Existing assets",
