@@ -28,9 +28,9 @@ def quote_span(source: str, quote: str):
     # The coordinated wording "borrow or reserve books" explicitly contains
     # the borrowing action even though the words are not adjacent.
     if normalize(quote) == "borrow books":
-        coordinated = re.search(r"\\bborrow\\s+or\\s+reserve\\s+books?\\b", source, re.I)
+        coordinated = re.search(r"\bborrow\s+or\s+reserve\s+books?\b", source, re.I)
         if coordinated:
-            return re.compile(r"\\bborrow\\b", re.I).search(source, coordinated.start(), coordinated.end())
+            return re.compile(r"\bborrow\b", re.I).search(source, coordinated.start(), coordinated.end())
     start_boundary = r"(?<!\w)" if quote[0].isalnum() else ""
     end_boundary = r"(?!\w)" if quote[-1].isalnum() else ""
     literal = re.search(start_boundary + re.escape(quote) + end_boundary, source)
@@ -450,9 +450,9 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             # Recover a clearly labelled amount even when an upstream extractor
             # omits it or returns a fragment whose quote loses the budget context.
             amount_pattern = re.compile(
-                r"(?:[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|"
-                r"\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|"
-                r"\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)", re.I
+                r"(?:[$£€₹]\s*\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?|"
+                r"\b(?:USD|GBP|EUR|INR|Rs\.?)\s*\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?|"
+                r"\b\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?\s*(?:INR|USD|GBP|EUR)\b)", re.I
             )
             for amount in amount_pattern.finditer(source):
                 statement = statement_at(source, amount.start(), amount.end())
