@@ -207,7 +207,16 @@
       const updates = audit(text, "reply", fields, project);
       for (const [field, entry] of Object.entries(updates)) {
         const previous = latest[field];
-        if (["core_features", "content_owner", "existing_assets"].includes(field) && entry.state === "confirmed" && previous?.state === "confirmed") {
+        if (["payment_channel", "design_style"].includes(field) && entry.state === "confirmed" && previous?.state === "unclear") {
+          entry.item.evidence = [
+            ...previous.item.evidence.map((item) => ({ ...item, active: false })),
+            ...entry.item.evidence,
+          ];
+          entry.item.conflict = false;
+          entry.item.verification = "supported";
+          entry.item.reason = "";
+          entry.item.question = "";
+        } else if (["core_features", "content_owner", "existing_assets"].includes(field) && entry.state === "confirmed" && previous?.state === "confirmed") {
           entry.item.value = field === "core_features"
             ? mergeFeatureValues(previous.item.value, entry.item.value)
             : [...new Set((previous.item.value + "; " + entry.item.value).split("; "))].join("; ");
