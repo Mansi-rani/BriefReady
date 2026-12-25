@@ -342,6 +342,45 @@ def contradictory(field: str, evidence: list[Evidence]) -> bool:
     return False
 
 
+def is_hinglish(text: str) -> bool:
+    """Detect conversational Hinglish without treating ordinary English as Hinglish."""
+    if re.search(r"[\\u0900-\\u097f]", text):
+        return True
+    tokens = re.findall(r"[a-z]+", text.casefold())
+    markers = {
+        "mujhe", "aap", "aapka", "aapki", "apne", "ke", "liye", "kya",
+        "hai", "hain", "ho", "hoga", "hogi", "hona", "chahiye", "mein",
+        "me", "aur", "sakein", "sakte", "sakti", "karna", "karun",
+        "karein", "kab", "kitna", "kitne", "kaun", "abhi", "nahi",
+        "bhi", "iska", "iske", "kaise", "tak", "wala", "wali",
+    }
+    return sum(token in markers for token in tokens) >= 2
+
+
+def hinglish_question(field: str, question: str, values: list[str] | None = None,
+                      project_type: ProjectType = "web") -> str:
+    """Localise generated field questions while retaining dynamic field/value context."""
+    values = list(dict.fromkeys(value.strip() for value in (values or []) if value and value.strip()))
+    choices = " ya ".join(values)
+    prompts = {
+        "deliverable": f"Humein kis deliverable par kaam plan karna chahiye: {choices}?" if choices else "Aapko exactly kya banwana hai?",
+        "core_features": f"Inmein se kaunse features include karne hain: {choices}?" if choices else "First release mein kaunse features zaroori hain?",
+        "design_style": f"Inmein se kaunsa design direction follow karein: {choices}?" if choices else "Aap kis type ka design prefer karenge, aur light ya dark theme chahiye?",
+        "design_reference": "Kya aapke paas koi reference website ya design example hai jo aap share kar sakte hain?",
+        "launch_date": f"Inmein se kaunsi launch date ya deadline final hai: {choices}?" if choices else "Website kab tak complete honi chahiye?",
+        "budget": f"Inmein se kaunsa budget final rakhein: {choices}?" if choices else "Aapka approximate budget ya budget range kya hai?",
+        "content_owner": "Website ka content, images aur product descriptions kaun provide karega?",
+        "existing_assets": "Aapke paas abhi kaunse existing assets, jaise logo ya brand guidelines, available hain?",
+        "page_count": f"Inmein se kitne pages final hain: {choices}?" if choices else "Website mein kitne pages hone chahiye?",
+        "platform": f"App iOS, Android ya dono platforms ke liye chahiye?" if not choices else f"App ke liye kaunsa platform scope rakhein: {choices}?",
+        "usage": "Brand assets ko kahan use karna hai—website, social media, print ya packaging mein?",
+        "scope": f"Inmein se kaunsa scope follow karein: {choices}?" if choices else "Project scope mein kya include karna hai aur kya exclude karna hai?",
+        "deferred_scope": "Kaunse advanced features next version ke liye postpone karne hain?",
+        "payment_channel": "Payments website par process karne hain ya WhatsApp ke through?",
+    }
+    return prompts.get(field, question)
+
+
 def conflict_question(field: str, values: list[str], project_type: ProjectType = "web") -> str:
     """Build a field-aware question from the actual conflicting client evidence.
 
@@ -922,6 +961,7 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
     # never let a detected conflict disappear merely because an extractor or merge
     # path left BriefField.question blank.
     questions = []
+    hinglish_mode = is_hinglish(client_text)
     for item in question_items:
         question_text = item.question.strip()
         if item.conflict:
@@ -933,6 +973,12 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
                 question_text = conflict_question(item.field, active_values, project_type)
         if not question_text:
             question_text = rule_for(item.field, project_type).question
+        if hinglish_mode:
+            active_values = list(dict.fromkeys(
+                entry.value for entry in item.evidence
+                if entry.active and entry.supported and entry.value
+            )) if item.conflict else []
+            question_text = hinglish_question(item.field, question_text, active_values, project_type)
         if question_text and not any(question.field == item.field for question in questions):
             questions.append(Question(field=item.field, text=question_text, priority=item.priority))
     questions.sort(key=lambda question: (question.priority, fields.index(question.field)))
