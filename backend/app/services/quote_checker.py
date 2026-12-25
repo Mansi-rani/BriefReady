@@ -764,6 +764,11 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
                 active_values.append(entry.value)
         tentative_values = list(dict.fromkeys(
             entry.value for entry in combined if entry.value and not entry.supported
+            and not (
+                field == "core_features"
+                and re.search(r"\bpayments?\b", entry.value, re.I)
+                and re.search(r"\b(?:not sure|unsure|uncertain|haven't decided|have not decided)\b.{0,80}\bpayments?\b|\bpayments?\b.{0,80}\b(?:not sure|unsure|uncertain|undecided)\b", entry.statement, re.I)
+            )
             and not value_is_negated(entry.statement, entry.value)
             and not any(same_requirement(field, entry.value, value)
                         for value in resolved_values)
