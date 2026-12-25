@@ -866,7 +866,7 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
         if field in latest:
             status, item = latest[field]
             groups[status].append(item.model_copy(update={"required": field in required}))
-        elif field in required or field == "design_reference":
+        elif field in required or field in {"design_reference", "deferred_scope"}:
             groups["missing"].append(
                 missing_field(field, project_type).model_copy(update={"required": field in required})
             )
