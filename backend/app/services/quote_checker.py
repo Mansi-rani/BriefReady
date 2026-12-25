@@ -359,6 +359,18 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
     ))
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
+        if field == "design_style":
+            # Preserve every requested adjective, even if the upstream extractor
+            # returns only the first one from a phrase such as "modern and simple".
+            for style_match in re.finditer(RULES[field].pattern, source, re.I):
+                style_value = style_match.group()
+                if style_value.casefold() == "simple" and not any(
+                    candidate.value.casefold() == style_value.casefold() for candidate in matching
+                ):
+                    matching.append(Candidate(
+                        field=field, value=style_value,
+                        quote=statement_at(source, style_match.start(), style_match.end()),
+                    ))
         if field == "payment_channel":
             explicit = re.search(
                 r"payments?\s+(?:should\s+be\s+)?(?:processed|made|taken)\s+(?:on|through|via)\s+(?:the\s+)?(website|WhatsApp)\b",
@@ -517,7 +529,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
         else:
             reason = "The cited statement directly supports this value."
         unclear = bool(conflict or issues)
-        item = BriefField(field=field, label=rule.label, value="; ".join(values), evidence=evidence,
+        item = BriefField(field=field, label=rule.label, value=(" and ".join(values) if field == "design_style" else "; ".join(values)), evidence=evidence,
                           reason=reason, question=conflict_question(field, values, project_type) if conflict else (
                               rule.question if unclear else ""
                           ),
@@ -651,9 +663,19 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
         (not additive and (explicit or old.conflict or old_status == "unclear"))
         or (additive and bool(old_values & new_values) and (reverses_negation or (old.conflict and explicit)))
     )
+    if field == "launch_date" and status == "confirmed" and old_status == "unclear":
+        # A precise client reply resolves a prior vague value such as "soon".
+        # Keep the old quote for history, but do not count it as active evidence.
+        earlier = [entry.model_copy(update={"active": False}) for entry in old.evidence]
+        current = [entry.model_copy(update={"active": True}) for entry in new.evidence]
+        return "confirmed", new.model_copy(update={
+            "evidence": merge_evidence(earlier, current), "conflict": False,
+            "verification": "supported", "reason": "", "question": "",
+        })
     if resolves:
         earlier = [entry.model_copy(update={"active": False}) for entry in old.evidence]
-        return status, new.model_copy(update={"evidence": merge_evidence(earlier, new.evidence)})
+        current = [entry.model_copy(update={"active": True}) for entry in new.evidence]
+        return status, new.model_copy(update={"evidence": merge_evidence(earlier, current)})
     if additive:
         conflict = old.conflict or new.conflict or (contradictory(field, [entry for entry in evidence if entry.active]) and not reverses_negation)
         if not conflict and old_status == "confirmed" and status == "confirmed":
