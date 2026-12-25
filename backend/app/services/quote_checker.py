@@ -278,7 +278,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         suggested_solution = (
             field == "deliverable"
             and bool(re.search(
-                r"\\b(?:think|believe|feel)\\b.{0,45}\\b(?:website|web\\s+site|app|application|digital solution)\\b.{0,55}\\bhelp\\b",
+                r"\b(?:think|believe|feel)\b.{0,45}\b(?:website|web\s+site|app|application|digital solution)\b.{0,55}\bhelp\b",
                 statement, re.I,
             ))
         )
@@ -1095,11 +1095,11 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
     vague_business_request = (
         project_type == "web"
         and bool(re.search(
-            r"\\b(?:something digital|digital solution|online presence)\\b",
+            r"\b(?:something digital|digital solution|online presence)\b",
             client_text, re.I,
         ))
         and bool(re.search(
-            r"\\b(?:more customers|better sales|increase sales|grow sales|more orders)\\b",
+            r"\b(?:more customers|better sales|increase sales|grow sales|more orders)\b",
             client_text, re.I,
         ))
     )
