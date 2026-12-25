@@ -179,3 +179,6 @@ assert.ok(paymentChannel, "payment route should be a separate optional decision"
 assert.match(paymentChannel.value, /website or through WhatsApp/i);
 assert.equal(paymentChannel.required, false);
 assert.match(paymentChannel.question, /website or through WhatsApp/i);
+assert.equal(paymentChannel.evidence[0].supported, true);
+assert.equal(ambiguousClothing.questions.filter((x) => /payment/i.test(x.text)).length, 1);
+assert.equal(ambiguousClothing.questions.find((x) => /payment/i.test(x.text)).field, "payment_channel");
