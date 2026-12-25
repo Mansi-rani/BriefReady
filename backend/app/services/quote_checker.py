@@ -262,7 +262,7 @@ def same_requirement(field: str, first: str, second: str) -> bool:
     def tokens(value: str) -> set[str]:
         # "cash on delivery as payment methods" and "cash on delivery"
         # describe the same feature; discard the generic payment-method suffix.
-        value = re.sub(r"\\b(?:as\\s+)?payment\\s+methods?\\b", "", value)
+        value = re.sub(r"\b(?:as\s+)?payment\s+methods?\b", "", value)
         result = set(value.split())
         return {word[:-1] if len(word) > 3 and word.endswith("s") else word
                 for word in result}
