@@ -63,7 +63,7 @@ def value_is_negated(statement: str, value: str) -> bool:
     prefix = statement[:span.start()]
     # Do not let a negation describing one object leak across a later
     # prepositional phrase (e.g. "don't need accounts for our website").
-    negation_prefix = re.split(r"\\b(?:for|on|in|at|with|from|about|regarding)\\b", prefix, flags=re.I)[-1]
+    negation_prefix = re.split(r"\b(?:for|on|in|at|with|from|about|regarding)\b", prefix, flags=re.I)[-1]
     suffix = statement[span.end():]
     direct_suffix = re.match(
         r"\s*(?:(?:is|are|will be|should be|be)\s+)?"
@@ -121,7 +121,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
     exact_field = any(normalize(match.group()) == normalize(candidate.value) for match in matches) or (
         field == "core_features"
         and normalize(candidate.value) == "borrow books"
-        and bool(re.search(r"\\bborrow\\s+or\\s+reserve\\s+books?\\b", span.group(), re.I))
+        and bool(re.search(r"\bborrow\s+or\s+reserve\s+books?\b", span.group(), re.I))
     ) or (
         field == "payment_channel" and (
             candidate.value.casefold() in {"website", "whatsapp"}
