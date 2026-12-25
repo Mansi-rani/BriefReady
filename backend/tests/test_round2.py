@@ -39,7 +39,7 @@ def test_grocery_reference_and_exclusion_do_not_contaminate_requested_brief():
     assert "website" in deliverable.value.casefold()
 
     status, features = find(result, "core_features")
-    assert status == "confirmed", f"{features.reason}; evidence={[(e.value, e.supported, e.active, e.statement) for e in features.evidence]}"
+    assert status == "confirmed", features.reason
     values = features.value.casefold()
     assert "product search" in values
     assert "shopping cart" in values
