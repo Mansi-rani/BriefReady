@@ -965,3 +965,49 @@ def test_food_delivery_reply_tracks_deferred_scope_without_removing_v1_features(
         "customer login", "restaurant listings", "order tracking", "payment integration"
     ))
 
+
+
+def test_test06_midway_portfolio_changes_add_blog_admin_and_preserve_history():
+    client = (
+        "I need a portfolio website with Home, About, Projects and Contact pages. "
+        "It should include a downloadable resume. The deadline is 20 days."
+    )
+    reply = (
+        "I now want a blog section and an admin panel to publish articles and update projects. "
+        "I can extend the deadline to 30 days."
+    )
+    result = analyse(client, reply)
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed"
+    assert "portfolio website" in deliverable.value.casefold()
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    feature_text = features.value.casefold()
+    for expected in (
+        "home page", "about page", "projects page", "contact page",
+        "downloadable resume", "blog section", "admin panel",
+        "publish articles", "update projects",
+    ):
+        assert expected in feature_text, (expected, features.value)
+
+    status, deadline = find(result, "launch_date")
+    assert status == "confirmed", deadline.reason
+    assert "30 days" in deadline.value
+    assert any(
+        item.source == "client" and "20 days" in item.value and not item.active
+        for item in deadline.evidence
+    )
+    assert any(
+        item.source == "reply" and "30 days" in item.value and item.active
+        for item in deadline.evidence
+    )
+
+    # The original portfolio scope remains in the audit trail, not as a current
+    # competing requirement after the client adds the new capabilities.
+    feature_history = [change for change in result.history if change.field == "core_features"]
+    deadline_history = [change for change in result.history if change.field == "launch_date"]
+    assert feature_history, "Original and newly added feature scope must be recorded."
+    assert deadline_history, "The 20-to-30-day deadline change must be recorded."
+    assert any("20 days" in item.value for item in deadline.evidence)
