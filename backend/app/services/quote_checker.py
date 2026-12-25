@@ -591,6 +591,18 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 if "The source explicitly excludes this feature; confirm whether it is out of scope." not in issues:
                     issues.append("The source explicitly excludes this feature; confirm whether it is out of scope.")
         conflict = contradictory(field, evidence)
+        if field == "budget":
+            # A budget reply may contain several historical amounts in the full
+            # conversation, but this audit is source-local. Only competing,
+            # independently supported amounts in this source create a conflict.
+            supported_budgets = {
+                comparable(field, entry.value)
+                for entry in evidence if entry.value and entry.supported
+                and not value_is_negated(entry.statement, entry.value)
+            }
+            conflict = len(supported_budgets) > 1
+            if supported_budgets:
+                issues = []
         # A tentative or explicitly excluded feature must not downgrade separate,
         # directly requested features in the same brief. Keep its evidence for
         # conflict detection, but only let unsupported feature candidates affect
