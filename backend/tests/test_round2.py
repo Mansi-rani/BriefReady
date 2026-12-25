@@ -40,6 +40,32 @@ def test_portfolio_include_my_features_are_confirmed_with_source_evidence():
     assert not features.question
 
 
+
+def test_portfolio_feature_list_recovers_request_context_when_extractor_quote_is_fragment():
+    source = (
+        "I need a modern and attractive portfolio website. "
+        "It should look premium, be professional and impress visitors. "
+        "Include my projects, skills and contact information."
+    )
+    # Simulate an AI extractor that cites only the noun list and omits "Include my".
+    candidates = [
+        Candidate(field="deliverable", value="portfolio website",
+                  quote="I need a modern and attractive portfolio website."),
+        Candidate(field="core_features", value="projects, skills and contact information",
+                  quote="projects, skills and contact information."),
+    ]
+    result = build_analysis(source, "", "web", candidates, [])
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    assert all(value in features.value for value in (
+        "projects", "skills", "contact information"
+    ))
+    assert all(
+        item.supported and "Include my" in item.quote
+        for item in features.evidence if item.active
+    )
+
+
 def test_test05_portfolio_reply_confirms_design_and_keeps_reference_missing():
     original = (
         "I need a modern and attractive portfolio website. "
