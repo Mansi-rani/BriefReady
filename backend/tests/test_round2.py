@@ -833,3 +833,32 @@ def test_ambiguous_clothing_website_extracts_clear_requirements_and_isolates_pay
     assert payment_questions[0].field == "payment_channel"
     assert "payments" not in features.value.casefold()
     assert any("product photos" in q.text.casefold() for q in result.questions)
+
+
+def test_clothing_reply_resolves_payment_design_and_keeps_assets_separate():
+    client = (
+        "I need a website for my clothing business. Customers should be able to view products "
+        "and contact us. I also want an online shopping option, but I am not sure whether "
+        "payments should happen on the website or through WhatsApp. I have not decided on the "
+        "design yet. I need it soon, and my budget is around ₹50,000. I already have a logo, "
+        "but I will provide product photos."
+    )
+    reply = (
+        "We want to launch within 1 month. Payments should be processed through the website, "
+        "but customers should also be able to place orders through WhatsApp. The website should "
+        "have 5 pages: Home, About Us, Products, Contact and Cart. I will provide all product "
+        "photos and descriptions. Please suggest a modern and simple design. Our budget is "
+        "around ₹50,000, and we can increase it slightly if required."
+    )
+    result = analyse(client, reply)
+    assert find(result, "payment_channel")[0] == "confirmed"
+    assert find(result, "payment_channel")[1].value.casefold() == "website"
+    assert find(result, "design_style")[0] == "confirmed"
+    assert "modern" in find(result, "design_style")[1].value.casefold()
+    assert find(result, "existing_assets")[0] == "confirmed"
+    assert "logo" in find(result, "existing_assets")[1].value.casefold()
+    assert find(result, "content_owner")[0] == "confirmed"
+    assert "descriptions" in find(result, "content_owner")[1].value.casefold()
+    assert not any("payment" in q.text.casefold() for q in result.questions)
+    assert not any("design" in q.text.casefold() for q in result.questions)
+    assert find(result, "budget")[1].value.rstrip().endswith(",") is False
