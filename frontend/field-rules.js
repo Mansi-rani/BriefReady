@@ -34,7 +34,7 @@
       "question": "What launch date or deadline should we plan for?",
       "priority": 1,
       "pattern": "\\b(?:soon|ASAP|as soon as possible|urgently|(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?:business\\s+)?(?:days?|weeks?|months?)|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\\s+\\d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)\\b",
-      "context": "\\\\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by)\\\\b|\\\\b(?:website|project)\\\\b.{0,40}\\\\b(?:days?|din)\\\\b.{0,30}\\\\b(?:mein|me)\\\\s+chahiye\\\\b"
+      "context": "\\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|go live|go-live|release|within|by)\\b|\\b(?:website|project)\\b.{0,40}\\b(?:days?|din)\\b.{0,30}\\b(?:mein|me)\\s+chahiye\\b"
     },
     "budget": {
       "label": "Budget",
