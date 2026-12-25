@@ -12,7 +12,7 @@
       "label": "Core features",
       "question": "Which features or assets are required for the first release?",
       "priority": 1,
-      "pattern": "\\b(?:online shopping(?: option)?|shopping online|view products?|view (?:the )?products?|contact (?:us|the business|the store)|payment processing|online ordering|online payments?|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|inventory management|customer login|restaurant listings|(?:basic\\s+)?order tracking|(?:UPI\\s+)?payment integration|customer accounts?|file uploads?)\\b",
+      "pattern": "\\b(?:projects?|skills?|contact information|online shopping(?: option)?|shopping online|view products?|view (?:the )?products?|contact (?:us|the business|the store)|payment processing|online ordering|online payments?|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|inventory management|customer login|restaurant listings|(?:basic\\s+)?order tracking|(?:UPI\\s+)?payment integration|customer accounts?|file uploads?)\\b",
       "context": ""
     },
     "design_style": {
