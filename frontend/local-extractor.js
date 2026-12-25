@@ -121,10 +121,14 @@
       const rule = ruleFor(field, project);
       let found = matches(field, source).slice(0, 100);
       if (field === "payment_channel") {
-        const explicit = source.match(/payments?\s+(?:should\s+be\s+)?(?:processed|made|taken)\s+(?:on|through|via)\s+(?:the\s+)?(website|WhatsApp)\b/i);
-        if (explicit && !/\bnot sure\b/i.test(sentenceAt(source, explicit.index, explicit.index + explicit[0].length))) {
-          const synthetic = ["", explicit[1]];
-          synthetic[0] = explicit[1];
+        const undecided = source.match(/\\bnot sure\\b[\\s\\S]{0,120}\\bpayments?\\b[\\s\\S]{0,120}\\b(?:on|through|via)\\s+(?:the\\s+)?website\\b[\\s\\S]{0,80}\\bor\\b[\\s\\S]{0,40}\\bWhatsApp\\b/i);
+        const explicit = source.match(/payments?\\s+(?:should\\s+be\\s+)?(?:processed|made|taken)\\s+(?:on|through|via)\\s+(?:the\\s+)?(website|WhatsApp)\\b/i);
+        if (undecided) {
+          const synthetic = ["website or through WhatsApp"];
+          synthetic.index = undecided.index;
+          found = [synthetic];
+        } else if (explicit) {
+          const synthetic = [explicit[1]];
           synthetic.index = explicit.index;
           found = [synthetic];
         }
