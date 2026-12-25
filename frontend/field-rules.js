@@ -39,7 +39,7 @@ globalThis.BriefReadyRules = {
       "label": "Content ownership",
       "question": "Who will supply the copy, images, and brand assets?",
       "priority": 2,
-      "pattern": "\\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\\s+(?:will|shall|must|should|can|need to|are to)\\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\\s+[^,.;!?]+|\\b(?:we|our team|I)\\s+expect\\s+(?:your|the)\\s+team\\s+to\\s+(?:write|create|prepare|produce|provide)\\s+[^,.;!?]+",
+      "pattern": "\\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\\s+(?:will|shall|must|should|can|need to|are to)\\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\\s+[^,.;!?]+|\\b(?:we|our team|I)\\s+expect\\s+(?:your|the)\\s+team\\s+to\\s+(?:write|create|prepare|produce|provide)\\s+[^,.;!?]+|\\b(?:we|I)\\s+(?:already\\s+)?have\\s+(?:a\\s+)?(?:company\\s+)?logo\\b",
       "context": ""
     },
     "page_count": {
