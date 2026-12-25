@@ -156,6 +156,8 @@
         } else if (sentence.endsWith("?") ||
           /^\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b/i.test(clause)) {
           issue = "This is a question, not a confirmed client requirement.";
+        } else if (field === "deferred_scope") {
+          issue = "The client has postponed advanced features but has not identified which features are deferred.";
         } else if (field === "design_style" && !styleReference.test(value) &&
           !/\b(?:suggest|prefer|please use|follow|choose|go with)\b/i.test(clause)) {
           issue = "A style adjective needs an explicit client preference or design reference.";
