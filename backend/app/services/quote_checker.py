@@ -450,9 +450,9 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             # Recover a clearly labelled amount even when an upstream extractor
             # omits it or returns a fragment whose quote loses the budget context.
             amount_pattern = re.compile(
-                r"(?:[$£€₹]\s*\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?|"
-                r"\b(?:USD|GBP|EUR|INR|Rs\.?)\s*\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?|"
-                r"\b\d[\d,]*(?:\.\d+)?\s*(?:[kK]|lakhs?|lacs?)?\s*(?:INR|USD|GBP|EUR)\b)", re.I
+                r"(?:[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|"
+                r"\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|"
+                r"\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)", re.I
             )
             for amount in amount_pattern.finditer(source):
                 statement = statement_at(source, amount.start(), amount.end())
