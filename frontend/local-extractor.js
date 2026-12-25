@@ -337,6 +337,7 @@
     }
     const groups = { confirmed: [], unclear: [], missing: [] }, changed = [];
     for (const field of fields) {
+      if (!latest[field] && optional_fields.includes(field)) continue;
       const rule = ruleFor(field, project);
       const entry = latest[field] || { state: "missing", item: { field, label: rule.label, value: "", evidence: [],
         reason: "Not specified in the source.", question: rule.question, priority: rule.priority, reviewed: false, conflict: false, verification: "missing" } };
