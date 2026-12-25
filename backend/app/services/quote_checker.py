@@ -370,12 +370,12 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 if not (
                     (span := quote_span(source, candidate.quote))
                     and re.search(
-                        r"\\b(?:reference|example)\\s+(?:website|site)\\b",
+                        r"\b(?:reference|example)\s+(?:website|site)\b",
                         statement_at(source, span.start(), span.end()), re.I,
                     )
                     and re.search(
-                        r"\\b(?:share|send|provide)\\b.{0,45}\\b(?:reference|example)\\s+(?:website|site)\\b"
-                        r"|\\b(?:reference|example)\\s+(?:website|site)\\b.{0,35}\\b(?:later|tomorrow|soon)\\b",
+                        r"\b(?:share|send|provide)\b.{0,45}\b(?:reference|example)\s+(?:website|site)\b"
+                        r"|\b(?:reference|example)\s+(?:website|site)\b.{0,35}\b(?:later|tomorrow|soon)\b",
                         statement_at(source, span.start(), span.end()), re.I,
                     )
                 )
@@ -412,10 +412,22 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 )
             ]
         if field == "core_features":
+            # Replace a fragment-only aggregate list with atomic candidates whose
+            # quotes retain the original inclusion verb and complete clause.
+            explicit_list = list(explicit_features(source))
+            if explicit_list:
+                list_words = set(normalize(" ".join(explicit_list)).split())
+                matching = [
+                    candidate for candidate in matching
+                    if not (
+                        "," in candidate.value
+                        and set(normalize(candidate.value).split()) <= list_words
+                    )
+                ]
             # Rebuild evidence for explicitly requested list items from the full
             # inclusion clause. Some AI extractors cite only the noun list, which
             # strips the verb ("Include my") needed to verify each feature.
-            for value in explicit_features(source):
+            for value in explicit_list:
                 for feature_span in re.finditer(re.escape(value), source, re.I):
                     statement = statement_at(source, feature_span.start(), feature_span.end())
                     if not re.search(r"\b(?:include|includes|included|must include|should include)\b", statement, re.I):
