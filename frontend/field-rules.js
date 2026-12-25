@@ -97,7 +97,6 @@
       "deliverable",
       "core_features",
       "design_style",
-      "design_reference",
       "launch_date",
       "budget",
       "content_owner",
@@ -125,6 +124,7 @@
   "optional_fields": [
     "scope",
     "payment_channel",
-    "existing_assets"
+    "existing_assets",
+    "design_reference"
   ]
 };
