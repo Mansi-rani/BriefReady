@@ -138,7 +138,11 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             and allow_bare_launch_date
             and normalize(statement) == normalize(candidate.value)
         )
-        if not bare_launch_reply:
+        explicit_deadline_extension = (
+            field == "launch_date"
+            and bool(re.search(r"\\b(?:extend|extended|move|moved|push|pushed)\\b.{0,45}\\b(?:deadline|launch|delivery)\\b|\\b(?:deadline|launch|delivery)\\b.{0,35}\\b(?:extend|extended|move|moved|push|pushed)\\b", statement, re.I))
+        )
+        if not (bare_launch_reply or explicit_deadline_extension):
             return False, "The surrounding statement does not establish this field."
     value_span = quote_span(statement, candidate.value)
     if value_span:
@@ -676,9 +680,12 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
             if resolved_by_reply or excluded_by_reply:
                 active = False
             combined.append(entry.model_copy(update={"active": active}))
-        active_values = list(dict.fromkeys(
-            entry.value for entry in combined if entry.active and entry.value
-        ))
+        active_values = []
+        for entry in combined:
+            if not (entry.active and entry.value):
+                continue
+            if not any(same_requirement(field, entry.value, value) for value in active_values):
+                active_values.append(entry.value)
         tentative_values = list(dict.fromkeys(
             entry.value for entry in combined if entry.value and not entry.supported
             and not value_is_negated(entry.statement, entry.value)
