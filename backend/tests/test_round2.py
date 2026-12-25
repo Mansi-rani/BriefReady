@@ -660,3 +660,42 @@ def test_tentative_payment_does_not_downgrade_separate_confirmed_features():
         evidence.value == "UPI" and not evidence.supported
         for evidence in features.evidence
     )
+
+def test_test04_reply_loop_confirms_mvp_deadline_and_preserves_feature_qualifiers():
+    client = (
+        "I want a food delivery application. It should have customer login, restaurant listings, "
+        "order tracking and payment integration. My budget is ₹1 lakh. "
+        "However, my finance department has approved only ₹60,000."
+    )
+    reply = (
+        "The final approved budget is ₹60,000. Please develop an MVP with customer login, "
+        "restaurant listings, basic order tracking and UPI payment integration. "
+        "We want the first version delivered within 45 days. "
+        "We will provide the restaurant details and food images."
+    )
+    result = analyse(client, reply)
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed", deliverable.reason
+    assert "MVP" in deliverable.value
+
+    status, deadline = find(result, "launch_date")
+    assert status == "confirmed", deadline.reason
+    assert "45 days" in deadline.value
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    values = {value.strip().casefold() for value in features.value.split(";")}
+    assert "customer login" in values
+    assert "restaurant listings" in values
+    assert "basic order tracking" in values
+    assert "upi payment integration" in values
+    assert "order tracking" not in values
+    assert "payment integration" not in values
+
+    assert find(result, "budget")[0] == "confirmed"
+    assert "₹60,000" in find(result, "budget")[1].value
+    assert find(result, "content_owner")[0] == "confirmed"
+
+    history_fields = {change.field for change in result.history}
+    assert {"deliverable", "launch_date", "core_features", "budget", "content_owner"} <= history_fields
