@@ -340,6 +340,17 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
     results = {}
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
+        if field == "core_features":
+            matching = [
+                candidate for candidate in matching
+                if not (
+                    candidate.value.casefold() in {"payment", "payments"}
+                    and re.search(
+                        r"\\bnot sure\\b[\\s\\S]{0,100}\\bpayments?\\b[\\s\\S]{0,100}\\b(?:website|WhatsApp)\\b[\\s\\S]{0,60}\\bor\\b",
+                        candidate.quote, re.I,
+                    )
+                )
+            ]
         # Preserve explicitly excluded named features even if an upstream extractor
         # omits negative-only mentions. They must be surfaced for human scope review.
         if field == "core_features":
