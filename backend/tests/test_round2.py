@@ -579,7 +579,7 @@ def test_mobile_grocery_request_and_reply_handles_tentative_payments_and_exclusi
     assert "June 2027" in launch.value
 
     status, features = field_status("core_features")
-    assert status == "confirmed", features.reason
+    assert status == "confirmed", f"{features.reason}; evidence={[(e.value, e.supported, e.active, e.statement) for e in features.evidence]}"
     expected = (
         "browse products", "search for items", "add products to their cart",
         "place orders", "track deliveries", "upi", "cash on delivery",
