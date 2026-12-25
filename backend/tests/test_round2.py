@@ -1228,3 +1228,25 @@ def test_library_reply_keeps_browse_public_and_requires_account_for_transactions
     assert not any(question.field == "core_features" for question in result.questions)
     assert any(change.field == "core_features" and change.status == "confirmed"
                for change in result.history)
+
+
+def test_vague_business_request_generates_complete_discovery_questions():
+    source = (
+        "I need something digital for my business. I want more customers, "
+        "better sales and a modern online presence. I don't know exactly "
+        "what should be built."
+    )
+    result = analyse(source)
+    status, style = find(result, "design_style")
+    assert status == "unclear"
+    assert style.value == "modern"
+    assert [question.text for question in result.questions] == [
+        "What type of business do you operate?",
+        "Are you looking for a website, mobile application or another digital solution?",
+        "Who are your target customers?",
+        "What problem should the digital solution solve?",
+        "Do you have an estimated budget or deadline?",
+    ]
+    assert {question.field for question in result.questions} == {
+        "business_type", "deliverable", "target_audience", "business_goal", "budget"
+    }

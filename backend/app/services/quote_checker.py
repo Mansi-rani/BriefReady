@@ -1081,6 +1081,30 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
             Question(field="core_features", text="Should book reservations require user authentication?", priority=1),
             Question(field="core_features", text="How should the library identify users making reservations?", priority=1),
         ])
+    # A broad business aspiration is not enough to infer a deliverable. When the
+    # client explicitly says they do not know what to build, ask discovery questions
+    # across business context, solution type, audience, problem, and constraints.
+    all_source_text = " ".join(sources)
+    vague_business_request = (
+        project_type == "web"
+        and not any(item.field == "deliverable" for item in groups["confirmed"])
+        and bool(re.search(
+            r"\b(?:something digital|digital solution|online presence)\b",
+            all_source_text, re.I,
+        ))
+        and bool(re.search(
+            r"\b(?:more customers|better sales|increase sales|grow sales|more orders)\b",
+            all_source_text, re.I,
+        ))
+    )
+    if vague_business_request:
+        questions = [
+            Question(field="business_type", text="What type of business do you operate?", priority=1),
+            Question(field="deliverable", text="Are you looking for a website, mobile application or another digital solution?", priority=1),
+            Question(field="target_audience", text="Who are your target customers?", priority=1),
+            Question(field="business_goal", text="What problem should the digital solution solve?", priority=1),
+            Question(field="budget", text="Do you have an estimated budget or deadline?", priority=1),
+        ]
     travel_context = bool(re.search(r"\b(?:travel agency|tour packages?|travel packages?)\b", client_text, re.I))
     if project_type == "web" and travel_context:
         all_source_text = " ".join(sources)
