@@ -60,6 +60,11 @@
         const beforeMatch = text.slice(0, match.index);
         // "mobile app instead of a website" rejects website; it does not request both.
         if (/\b(?:instead of|rather than|replace)\s+(?:a|an|the)?\s*$/i.test(beforeMatch)) return false;
+        // A generic "application" in "food delivery application" is not a
+        // sufficiently specific deliverable. Require an explicit action directly
+        // before generic app/application wording, matching the backend guard.
+        if (["app", "application"].includes(normalize(match[0])) && normalize(text) !== normalize(match[0]) &&
+            !/\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$/i.test(beforeMatch)) return false;
         if (normalize(match[0]) === "logo" && normalize(text) !== "logo") {
           return /\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$/i.test(beforeMatch);
         }
