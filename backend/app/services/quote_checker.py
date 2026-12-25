@@ -52,6 +52,11 @@ def statement_at(source: str, start: int, end: int) -> str:
 
 def value_is_negated(statement: str, value: str) -> bool:
     """Detect direct and coordinated exclusions such as 'debit and credit cards are not required'."""
+    # "Browse without logging in" is a positive access requirement.
+    if re.search(r"\bbrowse\s+without\s+logging\s+in\b", statement, re.I) and re.search(
+        r"\bbrowse\s+without\s+logging\s+in\b", value, re.I
+    ):
+        return False
     span = quote_span(statement, value)
     if not span:
         return bool(NEGATIVE.search(statement))
@@ -1010,6 +1015,15 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
     # Travel-agency briefs need explicit decisions on the two core transaction
     # capabilities even when other core features (such as package browsing) are
     # already confirmed. Do not infer either capability from "view tour packages".
+    library_context = bool(re.search(r"\blibrar(?:y|ies)\b|\bbook (?:borrowing|reservations?)\b", " ".join(sources), re.I))
+    feature_conflict = next((item for item in groups["unclear"] if item.field == "core_features" and item.conflict), None)
+    if project_type == "web" and library_context and feature_conflict:
+        questions = [question for question in questions if question.field != "core_features"]
+        questions.extend([
+            Question(field="core_features", text="Should users have accounts or should the website work without login?", priority=1),
+            Question(field="core_features", text="Should book reservations require user authentication?", priority=1),
+            Question(field="core_features", text="How should the library identify users making reservations?", priority=1),
+        ])
     travel_context = bool(re.search(r"\b(?:travel agency|tour packages?|travel packages?)\b", client_text, re.I))
     if project_type == "web" and travel_context:
         all_source_text = " ".join(sources)
