@@ -238,8 +238,8 @@ function fieldCard(item, group) {
   if (state.response.analysis.changed_fields.includes(item.field)) card.classList.add("changed");
   const top = element("div", "field-top");
   const content = element("div");
-  const displayLabel = item.field === "content_owner" && /\\blogo\\b/i.test(item.value) &&
-    !/\\b(?:copy|content|photos?|images?|descriptions?|assets?)\\b/i.test(item.value)
+  const displayLabel = item.field === "content_owner" && /\blogo\b/i.test(item.value) &&
+    !/\b(?:copy|content|photos?|images?|descriptions?|assets?)\b/i.test(item.value)
     ? "Existing logo" : item.label;
   const name = element("div", "field-name", displayLabel);
   if (item.required === false) name.append(element("span", "optional-label", " · Optional"));
@@ -257,9 +257,11 @@ function fieldCard(item, group) {
       const feature = String(entry.value || "").trim();
       if (!feature || seenFeatures.has(feature.toLowerCase()) || typeof entry.supported !== "boolean") return;
       seenFeatures.add(feature.toLowerCase());
+      const displayFeature = /^(?:payment|payments)$/i.test(feature)
+        ? "Payment channel (website or WhatsApp)" : feature;
       const row = element("div", "feature-evidence-row");
       row.append(
-        element("span", "feature-evidence-value", feature),
+        element("span", "feature-evidence-value", displayFeature),
         element("span", entry.supported ? "feature-evidence-supported" : "feature-evidence-pending",
           entry.supported ? "Supported" : "Needs decision")
       );
@@ -273,6 +275,9 @@ function fieldCard(item, group) {
   if (supportStates.includes(true) && supportStates.includes(false)) verification = "mixed · some requirements are supported";
   else if (group === "unclear" && item.field === "design_style" && supportStates.length && supportStates.every(Boolean)) {
     verification = "source-supported · decision unresolved";
+  } else if (group === "unclear" && item.field === "launch_date" &&
+      /vague timing preference/i.test(item.reason || "")) {
+    verification = "source-supported · exact date unresolved";
   }
   content.append(element("div", "verification-label", `Evidence check · ${verification}`));
   top.append(content);
