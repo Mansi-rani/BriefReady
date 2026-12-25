@@ -801,7 +801,10 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
             re.search(r"\b(?:copy|content|photos?|images?|descriptions?)\b", source, re.I)
             for source in sources
         )
-        if not has_content_plan and not any(q.field == "content_owner" for q in questions):
+        if not has_content_plan:
+            content_question = next((q for q in questions if q.field == "content_owner"), None)
+            if content_question:
+                questions.remove(content_question)
             questions.append(Question(
                 field="content_owner",
                 text="Will you provide the product photos and descriptions, or should we create them?",
