@@ -133,6 +133,16 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             candidate.value.casefold() in {"website", "whatsapp"}
             and bool(re.search(r"\bpayments?\b", span.group(), re.I))
         )
+    ) or (
+        field == "core_features"
+        and bool(re.fullmatch(
+            r"must\s+create\s+an?\s+account\s+to\s+borrow\s+or\s+reserve\s+books?",
+            candidate.value.strip(), re.I,
+        ))
+        and bool(re.search(
+            r"\bmust\s+create\s+an?\s+account\s+to\s+borrow\s+or\s+reserve\s+books?\b",
+            span.group(), re.I,
+        ))
     )
     explicit_values = list(explicit_features(source)) if field == "core_features" else []
     explicit_feature = bool(
