@@ -935,3 +935,33 @@ def test_clothing_reply_resolves_payment_design_and_keeps_assets_separate():
     assert not any("payment" in q.text.casefold() for q in result.questions)
     assert not any("design" in q.text.casefold() for q in result.questions)
     assert find(result, "budget")[1].value.rstrip().endswith(",") is False
+
+def test_food_delivery_reply_tracks_deferred_scope_without_removing_v1_features():
+    original = (
+        "I want a food delivery application. It should have customer login, restaurant listings, "
+        "order tracking and payment integration. My budget is ₹1 lakh. "
+        "However, my finance department has approved only ₹60,000."
+    )
+    reply = (
+        "Our final approved budget is ₹60,000. All four features are required, "
+        "but we can postpone advanced features until the next version."
+    )
+    result = analyse(original, reply)
+
+    assert find(result, "budget")[0] == "confirmed"
+    assert find(result, "budget")[1].value == "₹60,000"
+    feature_status, features = find(result, "core_features")
+    assert feature_status == "confirmed", features.reason
+    for feature in ("customer login", "restaurant listings", "order tracking", "payment integration"):
+        assert feature in features.value.casefold()
+    deferred_status, deferred = find(result, "deferred_scope")
+    assert deferred_status == "unclear"
+    assert deferred.value.casefold() == "advanced features"
+    assert deferred.evidence and deferred.evidence[0].supported
+    assert "not identified which features" in deferred.reason
+    assert any(question.field == "deferred_scope" and "Which specific advanced features" in question.text
+               for question in result.questions)
+    assert not any(word in deferred.value.casefold() for word in (
+        "customer login", "restaurant listings", "order tracking", "payment integration"
+    ))
+
