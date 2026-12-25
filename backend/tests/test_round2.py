@@ -1146,8 +1146,12 @@ def test_test08_travel_agency_reply_preserves_features_and_marks_partial_answers
     assert "view tour packages" in features.value.casefold()
     assert "contact us" in features.value.casefold()
     assert "booking" in features.value.casefold()
+    assert features.verification == "supported"
     assert not any("online payment" in entry.value.casefold() for entry in features.evidence)
     assert any("online payment" in question.text.casefold() for question in result.questions)
+    feature_changes = [change for change in result.history if change.field == "core_features"]
+    assert not any(change.previous_status == "confirmed" and change.status == "unclear"
+                   for change in feature_changes)
 
     assert find(result, "budget")[0] == "missing"
     deadline_status, deadline = find(result, "launch_date")
