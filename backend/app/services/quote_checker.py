@@ -344,6 +344,13 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
         # omits negative-only mentions. They must be surfaced for human scope review.
         if field == "core_features":
             for match in re.finditer(RULES[field].pattern, source, re.I):
+                # A payment-route choice is a separate decision, not a requested feature.
+                clause = statement_at(source, match.start(), match.end())
+                if match.group().casefold() in {"payment", "payments"} and re.search(
+                    r"\\bnot sure\\b[\\s\\S]{0,100}\\bpayments?\\b[\\s\\S]{0,100}\\b(?:website|WhatsApp)\\b[\\s\\S]{0,60}\\bor\\b",
+                    clause, re.I,
+                ):
+                    continue
                 statement = statement_at(source, match.start(), match.end())
                 if NEGATIVE.search(statement):
                     # Always add a canonical clause-level candidate. Extractors may
@@ -424,6 +431,11 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 start, end = match.span()
                 statement = statement_at(source, start, end)
                 if not NEGATIVE.search(statement):
+                    continue
+                if match.group().casefold() in {"payment", "payments"} and re.search(
+                    r"\\bnot sure\\b[\\s\\S]{0,100}\\bpayments?\\b[\\s\\S]{0,100}\\b(?:website|WhatsApp)\\b[\\s\\S]{0,60}\\bor\\b",
+                    statement, re.I,
+                ):
                     continue
                 value = match.group()
                 if not any(normalize(item.value) == normalize(value)
