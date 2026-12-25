@@ -699,3 +699,21 @@ def test_test04_reply_loop_confirms_mvp_deadline_and_preserves_feature_qualifier
 
     history_fields = {change.field for change in result.history}
     assert {"deliverable", "launch_date", "core_features", "budget", "content_owner"} <= history_fields
+
+
+def test_test04_initial_budget_conflict_always_generates_direct_client_question():
+    client = (
+        "I want a food delivery application. It should have customer login, restaurant listings, "
+        "order tracking and payment integration. My budget is ₹1 lakh. "
+        "However, my finance department has approved only ₹60,000."
+    )
+    result = analyse(client)
+
+    status, budget = find(result, "budget")
+    assert status == "unclear"
+    assert budget.conflict
+    question = next((item for item in result.questions if item.field == "budget"), None)
+    assert question is not None, "An unclear budget conflict must generate a budget clarification question."
+    assert "₹1 lakh" in question.text
+    assert "₹60,000" in question.text
+    assert question.text.rstrip().endswith("?")
