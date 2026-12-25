@@ -227,3 +227,21 @@ assert.match(portfolioInitialCheck.confirmed.find((x) => x.field === "core_featu
 assert.equal(portfolioInitialCheck.unclear.some((x) => x.field === "design_style"), true);
 assert.equal(portfolioInitialCheck.missing.some((x) => x.field === "design_reference"), true);
 assert.ok(portfolioInitialCheck.questions.some((x) => x.field === "design_style" && /minimalist.*colourful.*corporate/i.test(x.text)));
+
+const deferredScopeReply = globalThis.BriefReadyLocal.analyse({
+  client_text: "I want a food delivery application. It should have customer login, restaurant listings, order tracking and payment integration. My budget is ₹1 lakh. However, my finance department has approved only ₹60,000.",
+  project_type: "mobile",
+  reply_text: "Our final approved budget is ₹60,000. All four features are required, but we can postpone advanced features until the next version."
+}).analysis;
+assert.equal(deferredScopeReply.confirmed.find((x) => x.field === "budget")?.value, "₹60,000");
+const deferredFeatures = deferredScopeReply.confirmed.find((x) => x.field === "core_features");
+assert.ok(deferredFeatures, "all four original features must remain confirmed");
+for (const feature of ["customer login", "restaurant listings", "order tracking", "payment integration"]) {
+  assert.match(deferredFeatures.value.toLowerCase(), new RegExp(feature));
+}
+const deferredScope = deferredScopeReply.unclear.find((x) => x.field === "deferred_scope");
+assert.ok(deferredScope, "postponed features must be tracked separately as unclear");
+assert.equal(deferredScope.value.toLowerCase(), "advanced features");
+assert.ok(deferredScope.evidence.some((entry) => entry.supported));
+assert.ok(deferredScopeReply.questions.some((x) => x.field === "deferred_scope" && /which specific advanced features/i.test(x.text)));
+
