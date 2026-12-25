@@ -395,11 +395,17 @@ function renderReview() {
     const section = element("section", "state-group");
     const heading = element("div", `group-heading ${group}`);
     const stateIcon = element("span", "state-icon");
+    const fields = analysis[group];
+    const requiredCount = fields.filter((item) => item.required !== false).length;
+    const optionalCount = fields.length - requiredCount;
+    const countLabel = optionalCount
+      ? `${fields.length} total · ${requiredCount} required · ${optionalCount} optional`
+      : `${fields.length} required`;
     stateIcon.append(icon(group));
     heading.append(stateIcon, document.createTextNode(`${groupNames[group]} requirements`),
-      element("span", "group-count", String(analysis[group].length)));
+      element("span", "group-count", countLabel));
     section.append(heading);
-    analysis[group].forEach((item) => section.append(fieldCard(item, group)));
+    fields.forEach((item) => section.append(fieldCard(item, group)));
     container.append(section);
   });
   if (state.tab !== "all" && !analysis[state.tab].length) container.append(element("div", "empty-state", "No fields in this state."));
