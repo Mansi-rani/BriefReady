@@ -102,10 +102,10 @@ def field_matches(field: str, text: str):
     rule = RULES[field]
     for match in re.finditer(rule.pattern, text, re.I):
         if field == "core_features" and match.group().casefold() in {"payment", "payments"}:
-            left = max(text.rfind(mark, 0, match.start()) for mark in ".!?;\\n") + 1
-            ends = [text.find(mark, match.end()) for mark in ".!?;\\n" if text.find(mark, match.end()) >= 0]
+            left = max(text.rfind(mark, 0, match.start()) for mark in ".!?;\n") + 1
+            ends = [text.find(mark, match.end()) for mark in ".!?;\n" if text.find(mark, match.end()) >= 0]
             clause = text[left:min(ends) if ends else len(text)]
-            if re.search(r"\\bnot sure\\b[\\s\\S]{0,100}\\bpayments?\\b[\\s\\S]{0,100}\\b(?:website|WhatsApp)\\b[\\s\\S]{0,60}\\bor\\b", clause, re.I):
+            if re.search(r"\bnot sure\b[\s\S]{0,100}\bpayments?\b[\s\S]{0,100}\b(?:website|WhatsApp)\b[\s\S]{0,60}\bor\b", clause, re.I):
                 continue
         if field == "core_features" and re.search(r"\bWhatsApp\b", match.group(), re.I):
             continue
