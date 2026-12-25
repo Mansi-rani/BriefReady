@@ -1014,3 +1014,49 @@ def test_test06_midway_portfolio_changes_add_blog_admin_and_preserve_history():
     assert feature_history, "Original and newly added feature scope must be recorded."
     assert deadline_history, "The 20-to-30-day deadline change must be recorded."
     assert any("20 days" in item.value for item in deadline.evidence)
+
+
+def test_test07_hinglish_boutique_request_and_reply_resolve_all_expected_fields():
+    client = (
+        "Mujhe apne boutique ke liye ek website chahiye. "
+        "Customers products dekh sakein aur online order kar sakein. "
+        "Payment online bhi hona chahiye. "
+        "Website mobile mein bhi properly work karni chahiye. "
+        "Budget abhi decide nahi kiya hai."
+    )
+    reply = (
+        "Budget n35,000 hai. Website 25 days mein chahiye. "
+        "Haan, mujhe admin panel bhi chahiye jisse main products aur prices update kar sakun."
+    )
+    extractor = LocalExtractor()
+    request = main.AnalyseRequest(client_text=client, reply_text=reply)
+    result = main.analyse_request(request, extractor, "local").analysis
+
+    assert find(result, "deliverable")[0] == "confirmed"
+    assert "website" in find(result, "deliverable")[1].value.casefold()
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    feature_text = features.value.casefold()
+    for expected in (
+        "products dekh sakein",
+        "online order kar sakein",
+        "payment online",
+        "mobile mein bhi properly work",
+        "admin panel",
+        "products aur prices update",
+    ):
+        assert expected in feature_text, (expected, features.value)
+
+    budget_status, budget = find(result, "budget")
+    assert budget_status == "confirmed", budget.reason
+    assert "35,000" in budget.value
+
+    deadline_status, deadline = find(result, "launch_date")
+    assert deadline_status == "confirmed", deadline.reason
+    assert "25 days" in deadline.value
+
+    assert any(change.field == "budget" and change.previous_status == "missing"
+               for change in result.history)
+    assert any(change.field == "launch_date" and change.previous_status == "missing"
+               for change in result.history)
