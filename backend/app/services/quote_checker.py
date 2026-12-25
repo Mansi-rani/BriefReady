@@ -198,6 +198,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             r"\b(?:launch(?:ed)?|deadline|deliver(?:y|ed)?|due|finish|complete|go live|go-live|release)"
             r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|of|will|should|later|than))*\s*$",
             prefix, re.I)
+        hinglish_date_link = bool(re.search(r"\b(?:website|project)\b.{0,35}$", prefix, re.I) and re.match(r"\s*(?:mein|me)\s+chahiye\b", suffix, re.I))
         alternative = re.search(r"\bor\s*$", prefix, re.I)
         direct_answer = (allow_bare_launch_date and not prefix.strip() and not suffix.strip()) or (not prefix.strip() and re.match(r"\s*(?:is (?:the|our) (?:launch|deadline)|until launch)", suffix, re.I))
         preferred_deadline = bool(re.search(r"\b(?:prefer|choose|select|want|use)\b", prefix, re.I)
