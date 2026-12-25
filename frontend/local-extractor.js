@@ -152,6 +152,10 @@
         } else if (sentence.endsWith("?") ||
           /^\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b/i.test(clause)) {
           issue = "This is a question, not a confirmed client requirement.";
+        } else if (field === "design_style" && !styleReference.test(value) &&
+          !/\b(?:suggest|prefer|want|please use|follow|choose|go with|should be|make it)\b/i.test(clause)) {
+          issue = "A style adjective needs an explicit client preference or design reference.";
+        }
 
         if (issue && !issues.includes(issue)) issues.push(issue);
         if (!evidence.some((entry) => entry.value === value && entry.quote === sentence)) {
