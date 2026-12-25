@@ -99,7 +99,7 @@ def field_matches(field: str, text: str):
     """
     rule = RULES[field]
     for match in re.finditer(rule.pattern, text, re.I):
-        if field == "core_features" and re.search(r"\\bWhatsApp\\b", match.group(), re.I):
+        if field == "core_features" and re.search(r"\bWhatsApp\b", match.group(), re.I):
             continue
         if field == "core_features" and match.group().casefold() in {"payment", "payments"}:
             if re.match(r"\s+(?:methods?|options?)\b", text[match.end():], re.I):
