@@ -770,8 +770,11 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
                 and re.search(r"\b(?:not sure|unsure|uncertain|haven't decided|have not decided)\b.{0,80}\bpayments?\b|\bpayments?\b.{0,80}\b(?:not sure|unsure|uncertain|undecided)\b", entry.statement, re.I)
             )
             and not value_is_negated(entry.statement, entry.value)
+            # An unsupported duplicate/alternate extraction must not make an
+            # already-supported requirement tentative. This commonly occurs when
+            # the model emits both an atomic feature and a broader paraphrase.
             and not any(same_requirement(field, entry.value, value)
-                        for value in resolved_values)
+                        for value in (resolved_values | {comparable(field, v) for v in active_values}))
             and not any(
                 exclusion_covers(field, entry.value, exclusion)
                 for exclusion in new.evidence
