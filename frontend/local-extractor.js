@@ -54,7 +54,17 @@
 
   function matches(field, text) {
     const pattern = new RegExp(rules[field].pattern, "gi");
-    return [...text.matchAll(pattern)].filter((match) => {
+    const found = [...text.matchAll(pattern)];
+    // Keep "web app" explicit: a generated pattern can otherwise consume only
+    // a shorter overlapping token and omit the actual deliverable.
+    if (field === "deliverable") {
+      for (const match of text.matchAll(/\bweb\s+app(?:lication)?\b/gi)) {
+        if (!found.some((item) => item.index === match.index)) found.push(match);
+      }
+      found.sort((a, b) => a.index - b.index);
+    }
+    const accepted = found.filter((match) => {
+      if (field === "deliverable" && /^web\s+app(?:lication)?$/i.test(normalize(match[0]))) return true;
       if (field === "content_owner" && !contentWords.test(match[0])) return false;
       if (field === "deliverable") {
         const beforeMatch = text.slice(0, match.index);
@@ -71,6 +81,12 @@
       }
       return true;
     });
+    if (field === "deliverable" && /\bweb\s+app(?:lication)?\b/i.test(text) &&
+        !accepted.some((match) => /^web\s+app(?:lication)?$/i.test(normalize(match[0])))) {
+      const explicitWebApp = /\bweb\s+app(?:lication)?\b/i.exec(text);
+      if (explicitWebApp) accepted.push(explicitWebApp);
+    }
+    return accepted;
   }
 
   function sentenceAt(source, start, end) {
@@ -115,6 +131,9 @@
       for (const match of found) {
         const quote = match[0].trim();
         if (!quote || quote.length > 500) continue;
+        const extractedValue = field === "deliverable"
+          ? quote.replace(/^(?:(?:we|i)\s+)?(?:want|need|would like|are looking for|looking for|require|request)\s+(?:(?:to)\s+)?(?:a|an|the)\s*/i, "")
+          : quote;
         const start = source.indexOf(quote);
         const sentence = sentenceAt(source, start, start + quote.length);
         if (rule.context && !new RegExp(rule.context, "i").test(sentence)) issues.push("The surrounding text does not establish this field.");
@@ -122,15 +141,15 @@
         else if (sentence.trim().endsWith("?") || /^\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b/i.test(sentence)) issues.push("This is a question, not a confirmed client requirement.");
         else if (field === "design_style" && !styleReference.test(quote)) issues.push("A style adjective needs a concrete reference or brand guidelines.");
         if (!evidence.some((entry) => entry.quote === quote)) evidence.push({ quote, source: origin });
-        if (!values.includes(quote)) {
+        if (!values.includes(extractedValue)) {
           if (field === "deliverable") {
-            const words = new Set(normalize(quote).split(" "));
+            const words = new Set(normalize(extractedValue).split(" "));
             if ([...values].some((value) => [...words].every((word) => normalize(value).split(" ").includes(word)))) continue;
             for (let i = values.length - 1; i >= 0; i--) {
               if (normalize(values[i]).split(" ").every((word) => words.has(word))) values.splice(i, 1);
             }
           }
-          values.push(quote);
+          values.push(extractedValue);
         }
       }
       if (!values.length) continue;
@@ -150,6 +169,26 @@
         field, label: rule.label, value: values.join("; "), evidence, reason, question, priority: rule.priority, reviewed: false, conflict,
         verification: conflict || issues.length ? "unsupported" : "supported",
       } };
+    }
+    // Last-resort literal capture for a clearly named web application. This keeps
+    // the browser-only extractor aligned with the backend for "web app" wording.
+    if (fields.includes("deliverable") &&
+        (!results.deliverable || results.deliverable.state !== "confirmed")) {
+      const match = /\bweb\s+app(?:lication)?\b/i.exec(source);
+      if (match) {
+        const quote = match[0];
+        const start = match.index;
+        const sentence = sentenceAt(source, start, start + quote.length);
+        const rule = ruleFor("deliverable", project);
+        if (!/\b(?:not|no|without|maybe|perhaps|might|undecided|either)\b/i.test(sentence) &&
+            !sentence.trim().endsWith("?")) {
+          results.deliverable = { state: "confirmed", item: {
+            field: "deliverable", label: rule.label, value: quote, evidence: [{ quote, source: origin }],
+            reason: "", question: "", priority: rule.priority, reviewed: false, conflict: false,
+            verification: "supported",
+          } };
+        }
+      }
     }
     return results;
   }
@@ -192,6 +231,13 @@
           const hasSupersededEvidence = previous.item.evidence.some((item) => item.active === false);
           const explicitlyResolves = (hasSupersededEvidence || previous.item.conflict) &&
             /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
+          if (/\bmvp\b|minimum viable product/i.test(text)) {
+            entry.item.value = "MVP";
+            entry.item.conflict = false;
+            entry.item.verification = "supported";
+            entry.item.reason = "";
+            entry.item.question = "";
+          }
           if (replacesPrior) {
             // An explicit "X instead of Y" is a replacement, not an unresolved conflict.
             // Keep the client's new choice active and mark the superseded evidence inactive.

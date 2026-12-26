@@ -157,7 +157,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         prefix = statement[:position.start()] if position else ""
         suffix = statement[position.end():] if position else ""
         date_link = re.search(
-            r"\b(?:launch(?:ed)?|deadline|deliver(?:y|ed)?|due|finish|complete|go live|go-live|release)"
+            r"\b(?:launch(?:ed)?|deadline|deliver(?:y|ed)?|due|finish|complet(?:e|ed)|go live|go-live|release)"
             r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|of|will|should|later|than))*\s*$",
             prefix, re.I)
         alternative = re.search(r"\bor\s*$", prefix, re.I)
@@ -268,7 +268,12 @@ def contradictory(field: str, evidence: list[Evidence]) -> bool:
         additive_bundle = bool(re.search(
             r"\b(?:separate|also|alongside|as well as|in addition to)\b", statements
         ))
-        explicit_choice = bool(re.search(r"\bor\b", statements))
+        # Only "or" connecting deliverable types is a deliverable choice.
+        explicit_choice = any(re.search(
+            r"\b(?:website|web application|web app|mobile application|mobile app|application|app)\b"
+            r".{0,45}\bor\b.{0,45}\b(?:website|web application|web app|mobile application|mobile app|application|app)\b",
+            item.statement, re.I,
+        ) for item in evidence)
         if additive_bundle and not explicit_choice:
             return False
         tokens = [set(value.split()) for value in values]
@@ -317,6 +322,15 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
     results = {}
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
+        if field == "deliverable":
+            # Remove request verbs accidentally included in extracted deliverable values.
+            matching = [
+                candidate.model_copy(update={"value": re.sub(
+                    r"^(?:(?:we|i)\s+)?(?:want|need|would like|are looking for|looking for|require|request)\s+(?:(?:to)\s+)?(?:a|an|the)\s*",
+                    "", candidate.value, flags=re.I,
+                ).strip()})
+                for candidate in matching
+            ]
         # Preserve explicitly excluded named features even if an upstream extractor
         # omits negative-only mentions. They must be surfaced for human scope review.
         if field == "core_features":
@@ -347,7 +361,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                         continue
             span = quote_span(source, candidate.quote)
             if not span:
-                issues.append("The claimed quote could not be found in the source.")
+                issues.append(("The claimed quote could not be found in the source.", None))
                 continue
             valid, reason = supported(field, candidate, source, span,
                                       allow_bare_launch_date=allow_bare_launch_date and field == "launch_date")
@@ -384,7 +398,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 # A separately excluded platform (for example, "iOS bilkul nahi")
                 # must not downgrade another explicitly requested platform.
                 if not (field == "platform" and value_is_negated(entry.statement, entry.value)):
-                    issues.append(reason)
+                    issues.append((reason, entry))
         # Independently preserve explicit negative feature decisions. This is a
         # scope decision requiring review, not an absent feature. Apply it after
         # candidate auditing so an extractor's candidate shape cannot hide it.
@@ -404,7 +418,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 if value not in values:
                     values.append(value)
                 if "The source explicitly excludes this feature; confirm whether it is out of scope." not in issues:
-                    issues.append("The source explicitly excludes this feature; confirm whether it is out of scope.")
+                    issues.append(("The source explicitly excludes this feature; confirm whether it is out of scope.", entry))
         conflict = contradictory(field, evidence)
         # A tentative or explicitly excluded feature must not downgrade separate,
         # directly requested features in the same brief. Keep its evidence for
@@ -421,10 +435,9 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 and re.search(r"\b(?:later|in the future|future release|phase two|phase 2)\b", entry.statement, re.I)
             ]
             if any(entry.supported for entry in evidence) and deferred_additions:
-                issues = [
-                    issue for issue in issues
-                    if not any(entry in deferred_additions for entry in evidence if not entry.supported)
-                ]
+                # Remove only the issue raised by each deferred addition. The previous
+                # field-wide filter could erase unrelated unsupported evidence too.
+                issues = [issue for issue in issues if issue[1] not in deferred_additions]
             # A negative-only feature is still an unresolved decision, not a
             # missing field: retain its evidence and ask the client to confirm scope.
             if evidence and not any(entry.supported for entry in evidence) and all(
@@ -434,7 +447,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
         if conflict:
             reason = "The source contains conflicting statements. Ask the client which applies."
         elif issues:
-            reason = issues[0]
+            reason = issues[0][0]
         else:
             reason = "The cited statement directly supports this value."
         unclear = bool(conflict or issues)
@@ -542,6 +555,14 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
             "value": "; ".join(tentative_values) or new.value,
             "evidence": combined,
         })
+    # MVP describes a release stage, not a different product deliverable.
+    if field == "deliverable" and status == "confirmed" and normalize(new.value).strip() in {"mvp", "minimum viable product"}:
+        return old_status, old.model_copy(update={
+            "value": f"MVP: {old.value}",
+            "evidence": merge_evidence(old.evidence, new.evidence),
+            "conflict": old.conflict,
+        })
+
     # "X instead of Y" is an explicit replacement, not two competing deliverables.
     replaces_prior = False
     if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
@@ -579,8 +600,28 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
             values = list(dict.fromkeys((old.value + "; " + new.value).split("; ")))
             return "confirmed", old.model_copy(update={"value": "; ".join(values), "evidence": evidence})
     elif field == "deliverable":
-        # Generic wording in a later reply must not erase a more informative original deliverable.
+        # A mobile app plus a separately requested web admin application is an
+        # additive deliverable bundle, not a conflict between alternative products.
         active_evidence = [entry for entry in evidence if entry.active]
+        bundle_text = " ".join(entry.statement for entry in active_evidence).casefold()
+        has_mobile_web_bundle = (
+            bool(re.search(r"\b(?:separate|also|alongside|as well as|in addition to)\b", bundle_text))
+            and bool(re.search(r"\bmobile\s+(?:app|application)\b", bundle_text))
+            and bool(re.search(r"\bweb\s+(?:app|application)\b", bundle_text))
+        )
+        if has_mobile_web_bundle:
+            bundle_values = list(dict.fromkeys(
+                entry.value for entry in active_evidence
+                if entry.value and entry.supported and not value_is_negated(entry.statement, entry.value)
+            ))
+            return "confirmed", old.model_copy(update={
+                "value": "; ".join(bundle_values),
+                "evidence": evidence,
+                "conflict": False,
+                "verification": "supported",
+                "reason": "Separate mobile and web deliverables are confirmed as an additive bundle.",
+                "question": "",
+            })
         conflict = old.conflict or new.conflict or contradictory(field, active_evidence)
         if not conflict and old_status == "confirmed" and status == "confirmed":
             statements = " ".join(entry.statement for entry in active_evidence).casefold()
