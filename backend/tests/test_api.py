@@ -68,7 +68,10 @@ def test_round3_bakery_mixed_scope_regression():
     assert analysis["readiness"] == {"confirmed": 3, "total": 7, "unclear": 2, "missing": 2, "percentage": 42.9}
     assert fields["deliverable"]["verification"] == "supported"
     assert "website" in fields["deliverable"]["value"].casefold()
+    assert "mobile application" not in fields["deliverable"]["value"].casefold()
     assert fields["core_features"]["verification"] == "supported"
+    assert "browse cakes" in fields["core_features"]["value"].casefold()
+    assert "place orders" in fields["core_features"]["value"].casefold()
     assert "delivery tracking" not in fields["core_features"]["value"].casefold()
     assert fields["launch_date"]["verification"] == "supported"
     assert fields["budget"]["verification"] == "unsupported" and fields["budget"]["conflict"]
