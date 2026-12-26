@@ -73,6 +73,9 @@ def test_round3_bakery_mixed_scope_regression():
     assert fields["launch_date"]["verification"] == "supported"
     assert fields["budget"]["verification"] == "unsupported" and fields["budget"]["conflict"]
     assert fields["content_owner"]["verification"] == "unsupported"
+    assert fields["content_owner"] in analysis["unclear"]
+    assert "not sure who will write" in fields["content_owner"]["value"].casefold()
+    assert "product photos" not in fields["content_owner"]["value"].casefold()
     assert fields["design_style"]["verification"] == "missing"
     assert fields["page_count"]["verification"] == "missing"
     assert not any("mobile application" in item["value"].casefold() for item in fields.values())
