@@ -268,7 +268,12 @@ def contradictory(field: str, evidence: list[Evidence]) -> bool:
         additive_bundle = bool(re.search(
             r"\b(?:separate|also|alongside|as well as|in addition to)\b", statements
         ))
-        explicit_choice = bool(re.search(r"\bor\b", statements))
+        # Only "or" connecting deliverable types is a deliverable choice.
+        explicit_choice = any(re.search(
+            r"\\b(?:website|web application|web app|mobile application|mobile app|application|app)\\b"
+            r".{0,45}\\bor\\b.{0,45}\\b(?:website|web application|web app|mobile application|mobile app|application|app)\\b",
+            item.statement, re.I,
+        ) for item in evidence)
         if additive_bundle and not explicit_choice:
             return False
         tokens = [set(value.split()) for value in values]
@@ -317,6 +322,15 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
     results = {}
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
+        if field == "deliverable":
+            # Remove request verbs accidentally included in extracted deliverable values.
+            matching = [
+                candidate.model_copy(update={"value": re.sub(
+                    r"^(?:(?:we|i)\\s+)?(?:want|need|would like|are looking for|looking for|require|request)\\s+(?:(?:to)\\s+)?(?:a|an|the)\\s*",
+                    "", candidate.value, flags=re.I,
+                ).strip()})
+                for candidate in matching
+            ]
         # Preserve explicitly excluded named features even if an upstream extractor
         # omits negative-only mentions. They must be surfaced for human scope review.
         if field == "core_features":
@@ -542,6 +556,13 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
             "value": "; ".join(tentative_values) or new.value,
             "evidence": combined,
         })
+    # MVP describes a release stage, not a different product deliverable.
+    if field == "deliverable" and status == "confirmed" and normalize(new.value).strip() in {"mvp", "minimum viable product"}:
+        return old_status, old.model_copy(update={
+            "evidence": merge_evidence(old.evidence, new.evidence),
+            "conflict": old.conflict,
+        })
+
     # "X instead of Y" is an explicit replacement, not two competing deliverables.
     replaces_prior = False
     if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
