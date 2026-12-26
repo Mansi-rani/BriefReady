@@ -270,8 +270,8 @@ def contradictory(field: str, evidence: list[Evidence]) -> bool:
         ))
         # Only "or" connecting deliverable types is a deliverable choice.
         explicit_choice = any(re.search(
-            r"\\b(?:website|web application|web app|mobile application|mobile app|application|app)\\b"
-            r".{0,45}\\bor\\b.{0,45}\\b(?:website|web application|web app|mobile application|mobile app|application|app)\\b",
+            r"\b(?:website|web application|web app|mobile application|mobile app|application|app)\b"
+            r".{0,45}\bor\b.{0,45}\b(?:website|web application|web app|mobile application|mobile app|application|app)\b",
             item.statement, re.I,
         ) for item in evidence)
         if additive_bundle and not explicit_choice:
@@ -326,7 +326,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             # Remove request verbs accidentally included in extracted deliverable values.
             matching = [
                 candidate.model_copy(update={"value": re.sub(
-                    r"^(?:(?:we|i)\\s+)?(?:want|need|would like|are looking for|looking for|require|request)\\s+(?:(?:to)\\s+)?(?:a|an|the)\\s*",
+                    r"^(?:(?:we|i)\s+)?(?:want|need|would like|are looking for|looking for|require|request)\s+(?:(?:to)\s+)?(?:a|an|the)\s*",
                     "", candidate.value, flags=re.I,
                 ).strip()})
                 for candidate in matching
@@ -559,6 +559,7 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
     # MVP describes a release stage, not a different product deliverable.
     if field == "deliverable" and status == "confirmed" and normalize(new.value).strip() in {"mvp", "minimum viable product"}:
         return old_status, old.model_copy(update={
+            "value": f"MVP: {old.value}",
             "evidence": merge_evidence(old.evidence, new.evidence),
             "conflict": old.conflict,
         })
