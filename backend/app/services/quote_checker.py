@@ -361,7 +361,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                         continue
             span = quote_span(source, candidate.quote)
             if not span:
-                issues.append("The claimed quote could not be found in the source.")
+                issues.append(("The claimed quote could not be found in the source.", None))
                 continue
             valid, reason = supported(field, candidate, source, span,
                                       allow_bare_launch_date=allow_bare_launch_date and field == "launch_date")
@@ -398,7 +398,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 # A separately excluded platform (for example, "iOS bilkul nahi")
                 # must not downgrade another explicitly requested platform.
                 if not (field == "platform" and value_is_negated(entry.statement, entry.value)):
-                    issues.append(reason)
+                    issues.append((reason, entry))
         # Independently preserve explicit negative feature decisions. This is a
         # scope decision requiring review, not an absent feature. Apply it after
         # candidate auditing so an extractor's candidate shape cannot hide it.
@@ -418,7 +418,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 if value not in values:
                     values.append(value)
                 if "The source explicitly excludes this feature; confirm whether it is out of scope." not in issues:
-                    issues.append("The source explicitly excludes this feature; confirm whether it is out of scope.")
+                    issues.append(("The source explicitly excludes this feature; confirm whether it is out of scope.", entry))
         conflict = contradictory(field, evidence)
         # A tentative or explicitly excluded feature must not downgrade separate,
         # directly requested features in the same brief. Keep its evidence for
@@ -435,10 +435,9 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 and re.search(r"\b(?:later|in the future|future release|phase two|phase 2)\b", entry.statement, re.I)
             ]
             if any(entry.supported for entry in evidence) and deferred_additions:
-                issues = [
-                    issue for issue in issues
-                    if not any(entry in deferred_additions for entry in evidence if not entry.supported)
-                ]
+                # Remove only the issue raised by each deferred addition. The previous
+                # field-wide filter could erase unrelated unsupported evidence too.
+                issues = [issue for issue in issues if issue[1] not in deferred_additions]
             # A negative-only feature is still an unresolved decision, not a
             # missing field: retain its evidence and ask the client to confirm scope.
             if evidence and not any(entry.supported for entry in evidence) and all(
@@ -448,7 +447,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
         if conflict:
             reason = "The source contains conflicting statements. Ask the client which applies."
         elif issues:
-            reason = issues[0]
+            reason = issues[0][0]
         else:
             reason = "The cited statement directly supports this value."
         unclear = bool(conflict or issues)
