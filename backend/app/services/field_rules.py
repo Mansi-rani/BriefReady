@@ -114,8 +114,26 @@ def field_matches(field: str, text: str):
         if field == "deliverable" and match.group().casefold() == "logo" and text.strip().casefold() != "logo":
             if not re.search(r"\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$", text[:match.start()], re.I):
                 continue
-        if field == "content_owner" and not CONTENT_WORDS.search(match.group()):
-            continue
+        if field == "content_owner":
+            if not CONTENT_WORDS.search(match.group()):
+                continue
+            # Supplying product photos does not resolve who will write the website copy.
+            # Mirror the browser extractor so asset-only evidence cannot be mistaken
+            # for confirmed ownership when the client explicitly says the writer is unknown.
+            asset_only = bool(
+                re.search(r"\\b(?:photos?|photography|images?)\\b", match.group(), re.I)
+                and not re.search(
+                    r"\\b(?:content|copy|written text|website text|descriptions?|menu text)\\b",
+                    match.group(), re.I,
+                )
+            )
+            writer_uncertain = bool(re.search(
+                r"\\bnot sure who will (?:write|provide|supply|create|prepare)\\s+"
+                r"(?:the\\s+)?(?:website\\s+)?(?:content|copy|text|descriptions?)\\b",
+                text, re.I,
+            ))
+            if asset_only and writer_uncertain:
+                continue
         if field == "platform" and match.group().casefold() in {"android", "ios"}:
             if re.search(r"\b(?:android\s+and\s+ios|ios\s+and\s+android|both\s+platforms)\b", text, re.I):
                 continue
