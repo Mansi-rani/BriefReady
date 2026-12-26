@@ -56,7 +56,7 @@ const { chromium } = require("playwright");
     await exportPage.waitForFunction(() => document.body.innerText.includes("Original client request"));
     const exportedText = await exportPage.locator("body").innerText();
     assert.match(exportedText, /\$5,000/i);
-    assert.match(exportedText, /Evidence/i);
+    assert.match(exportedText, /Budget \\$5,000\\./i);
     assert.match(exportedText, /Questions to clarify/i);
     await exportPage.close();
 
