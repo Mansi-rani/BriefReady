@@ -172,16 +172,22 @@
     }
     // Last-resort literal capture for a clearly named web application. This keeps
     // the browser-only extractor aligned with the backend for "web app" wording.
-    if (fields.includes("deliverable") && !results.deliverable) {
+    if (fields.includes("deliverable") &&
+        (!results.deliverable || results.deliverable.state !== "confirmed")) {
       const match = /\bweb\s+app(?:lication)?\b/i.exec(source);
       if (match) {
         const quote = match[0];
+        const start = match.index;
+        const sentence = sentenceAt(source, start, start + quote.length);
         const rule = ruleFor("deliverable", project);
-        results.deliverable = { state: "confirmed", item: {
-          field: "deliverable", label: rule.label, value: quote, evidence: [{ quote, source: origin }],
-          reason: "", question: "", priority: rule.priority, reviewed: false, conflict: false,
-          verification: "supported",
-        } };
+        if (!/\b(?:not|no|without|maybe|perhaps|might|undecided|either)\b/i.test(sentence) &&
+            !sentence.trim().endsWith("?")) {
+          results.deliverable = { state: "confirmed", item: {
+            field: "deliverable", label: rule.label, value: quote, evidence: [{ quote, source: origin }],
+            reason: "", question: "", priority: rule.priority, reviewed: false, conflict: false,
+            verification: "supported",
+          } };
+        }
       }
     }
     return results;
