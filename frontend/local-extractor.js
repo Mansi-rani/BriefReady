@@ -99,7 +99,7 @@
     value = normalize(value).replace(/,/g, "");
     const words = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twelve: "12" };
     if (["launch_date", "page_count"].includes(field)) {
-      for (const [word, number] of Object.entries(words)) value = value.replace(new RegExp(`\\b${word}\\b`, "g"), number);
+      for (const [word, number] of Object.entries(words)) value = value.replace(new RegExp(`\b${word}\b`, "g"), number);
     }
     if (field === "budget") value = value.replace(/(\d+(?:\.\d+)?)k\b/g, (_, n) => String(Math.trunc(Number(n) * 1000))).replace(/ /g, "");
     return value;
@@ -116,7 +116,7 @@
         const quote = match[0].trim();
         if (!quote || quote.length > 500) continue;
         const extractedValue = field === "deliverable"
-          ? quote.replace(/^(?:(?:we|i)\\s+)?(?:want|need|would like|are looking for|looking for|require|request)\\s+(?:(?:to)\\s+)?(?:a|an|the)\\s*/i, "")
+          ? quote.replace(/^(?:(?:we|i)\s+)?(?:want|need|would like|are looking for|looking for|require|request)\s+(?:(?:to)\s+)?(?:a|an|the)\s*/i, "")
           : quote;
         const start = source.indexOf(quote);
         const sentence = sentenceAt(source, start, start + quote.length);
@@ -195,7 +195,7 @@
           const hasSupersededEvidence = previous.item.evidence.some((item) => item.active === false);
           const explicitlyResolves = (hasSupersededEvidence || previous.item.conflict) &&
             /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
-          if (/\\bmvp\\b|minimum viable product/i.test(text)) {
+          if (/\bmvp\b|minimum viable product/i.test(text)) {
             entry.item.value = "MVP";
             entry.item.conflict = false;
             entry.item.verification = "supported";
