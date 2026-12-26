@@ -621,6 +621,33 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
         for prior in old.evidence for current in new.evidence
         if prior.active and prior.value and current.value
     )
+    # A working website plus source-code handover is one compatible deliverable
+    # bundle. A later reply repeating source-code handover must not resolve the
+    # earlier bundle by deactivating the website requirement.
+    if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
+        statements = " ".join(entry.statement for entry in evidence)
+        has_website_bundle = bool(
+            re.search(r"\\b(?:website|web application|web app)\\b", statements, re.I)
+            and re.search(r"\\bsource code\\b", statements, re.I)
+            and not re.search(r"\\bor\\b", statements, re.I)
+        )
+        if has_website_bundle:
+            active_values = list(dict.fromkeys(
+                entry.value for entry in evidence
+                if entry.value and entry.supported and entry.active
+                and not value_is_negated(entry.statement, entry.value)
+            ))
+            if not active_values:
+                active_values = list(dict.fromkeys(entry.value for entry in new.evidence if entry.value))
+            return "confirmed", old.model_copy(update={
+                "value": "; ".join(active_values),
+                "evidence": evidence,
+                "conflict": False,
+                "verification": "supported",
+                "reason": "The website and source-code handover are compatible parts of the deliverable.",
+                "question": "",
+            })
+
     resolves = status == "confirmed" and (
         (not additive and (explicit or old.conflict or old_status == "unclear"))
         or (additive and bool(old_values & new_values) and (reverses_negation or (old.conflict and explicit)))
