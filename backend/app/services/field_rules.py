@@ -30,7 +30,7 @@ RULES = {
         rf"(?:(?:around|about|approximately|up to|under|at most)\s+)?(?:\bbetween\s+{MONEY_AMOUNT}\s+and\s+{RANGE_END}|{MONEY_AMOUNT}(?:\s*(?:to|[-–—])\s*{RANGE_END})?)",
         r"\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\b"),
     "content_owner": FieldRule("Content ownership", "Who will supply the copy, images, and brand assets?", 2,
-        r"\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\s+(?:will|shall|must|should|can|need to|are to)\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\s+[^,.;!?]+|\b(?:content|copy|text|photos?|images?|assets?)\s+(?:I|we|hum|client|agency)\s+(?:will\s+)?(?:provide|supply|write|create|produce|deliver|handle)(?:\s+kar(?:enge|unga|ungi))?\b|\b(?:we|our team|I)\s+expect\s+(?:your|the)\s+team\s+to\s+(?:write|create|prepare|produce|provide)\s+[^,.;!?]+"),
+        r"\bnot sure who will (?:write|provide|supply|create|prepare)\s+(?:the\s+)?(?:website\s+)?(?:content|copy|text|descriptions?)\b|\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\s+(?:will|shall|must|should|can|need to|are to)\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\s+[^,.;!?]+|\b(?:content|copy|text|photos?|images?|assets?)\s+(?:I|we|hum|client|agency)\s+(?:will\s+)?(?:provide|supply|write|create|produce|deliver|handle)(?:\s+kar(?:enge|unga|ungi))?\b|\b(?:we|our team|I)\s+expect\s+(?:your|the)\s+team\s+to\s+(?:write|create|prepare|produce|provide)\s+[^,.;!?]+"),
     "page_count": FieldRule("Page count", "How many pages should the website include?", 2,
         rf"\b{NUMBER}\s+(?:web\s+)?pages?\b"),
     "platform": FieldRule("Target platforms", "Should the app support iOS, Android, or both?", 2,
@@ -99,6 +99,12 @@ def field_matches(field: str, text: str):
     """
     rule = RULES[field]
     for match in re.finditer(rule.pattern, text, re.I):
+        if field == "deliverable" and re.match(r"\s+(?:content|copy|text)\b", text[match.end():], re.I):
+            continue
+        if field == "deliverable" and match.group().casefold() in {"website", "web site"} and re.match(r"\s+(?:should|must|does|is)\b", text[match.end():], re.I):
+            clause_start = max(text.rfind(mark, 0, match.start()) for mark in ".!?;\n") + 1
+            if not re.search(r"\b(?:need|want|build|create|design|develop|deliver|make|require)\b", text[clause_start:match.start()], re.I):
+                continue
         if field == "deliverable" and match.group().casefold() in {"app", "application"} and text.strip().casefold() != match.group().casefold():
             if not re.search(r"\b(?:need|want|create|design|build|deliver|produce|make)\s+(?:a |an |the )?$", text[:match.start()], re.I):
                 continue
