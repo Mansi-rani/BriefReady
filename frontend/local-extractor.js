@@ -54,7 +54,16 @@
 
   function matches(field, text) {
     const pattern = new RegExp(rules[field].pattern, "gi");
-    return [...text.matchAll(pattern)].filter((match) => {
+    const found = [...text.matchAll(pattern)];
+    // Keep "web app" explicit: a generated pattern can otherwise consume only
+    // a shorter overlapping token and omit the actual deliverable.
+    if (field === "deliverable") {
+      for (const match of text.matchAll(/\\bweb\\s+app(?:lication)?\\b/gi)) {
+        if (!found.some((item) => item.index === match.index)) found.push(match);
+      }
+      found.sort((a, b) => a.index - b.index);
+    }
+    return found.filter((match) => {
       if (field === "content_owner" && !contentWords.test(match[0])) return false;
       if (field === "deliverable") {
         const beforeMatch = text.slice(0, match.index);
