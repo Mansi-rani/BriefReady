@@ -171,7 +171,11 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         reverse_date_link = bool(re.search(r"\b(?:launch|deadline|go[- ]live|release)\s+(?:date|target|window)\b", suffix, re.I))
         direct_answer = direct_answer or bool(re.match(r"\s*(?:mein|me)\s+chahiye", suffix, re.I))
         reverse_date_link = reverse_date_link or bool(re.match(r"\s*deadline\b", suffix, re.I))
-        if not (date_link or alternative or direct_answer or preferred_deadline or reverse_date_link):
+        # A kickoff date is an anchor for an already agreed relative duration,
+        # not itself the launch deadline. Accept it as supporting evidence here;
+        # merge_reply combines it with the earlier duration and calculates the target.
+        kickoff_anchor = bool(re.search(r"\b(?:project\s+)?kickoff\s+date\b", statement, re.I))
+        if not (date_link or alternative or direct_answer or preferred_deadline or reverse_date_link or kickoff_anchor):
             return False, "The duration or date is not clearly linked to the launch deadline."
     if field != "scope" and value_is_negated(statement, candidate.value):
         return False, "The surrounding statement is negated or excludes this value."
