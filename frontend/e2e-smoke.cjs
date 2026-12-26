@@ -46,6 +46,17 @@ const { chromium } = require("playwright");
     await page.waitForFunction(() => document.querySelector("#toast").textContent === "Brief copied.");
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Budget: \$5,000/);
 
+    const exportPopupPromise = page.waitForEvent("popup");
+    await page.locator("#export-pdf").click();
+    const exportPage = await exportPopupPromise;
+    await exportPage.waitForLoadState("domcontentloaded");
+    await exportPage.waitForFunction(() => document.body.innerText.includes("Original client request"));
+    const exportedText = await exportPage.locator("body").innerText();
+    assert.match(exportedText, /Budget: \\$5,000/i);
+    assert.match(exportedText, /Evidence/i);
+    assert.match(exportedText, /Questions to clarify/i);
+    await exportPage.close();
+
     await page.locator("#reply-text").fill("Actually, we want a mobile app instead of a website.");
     await page.locator("#reply-button").click();
     await page.waitForFunction(() => document.querySelector("#project-type").value === "mobile");
