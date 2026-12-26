@@ -47,6 +47,38 @@ def test_tentative_and_negated_statements_are_unclear():
     analysis = analyse("Maybe we need a website. We don't need online ordering.")
     assert {item.field for item in analysis.unclear} == {"deliverable", "core_features"}
 
+    
+def test_bakery_discovery_separates_tentative_excluded_and_unknown_scope():
+    text = (
+        "We need a website for our bakery. Customers should be able to browse cakes "
+        "and place orders online. We may add delivery tracking later. "
+        "We want to launch in three weeks. Our budget is around ₹40,000, "
+        "but the owner also mentioned ₹60,000. We can provide product photos, "
+        "but we are not sure who will write the website content. "
+        "The website should not include a mobile application."
+    )
+    analysis = analyse(text)
+    confirmed = {item.field: item for item in analysis.confirmed}
+    unclear = {item.field: item for item in analysis.unclear}
+
+    assert "website" in confirmed["deliverable"].value.casefold()
+    assert "mobile application" not in confirmed["deliverable"].value.casefold()
+    assert "deliverable" not in unclear
+
+    features = confirmed["core_features"]
+    assert "browse cakes" in features.value.casefold()
+    assert "place orders" in features.value.casefold()
+    assert "delivery tracking" not in features.value.casefold()
+
+    assert "launch_date" in confirmed
+    assert "budget" in unclear and unclear["budget"].conflict
+    assert "content_owner" in unclear
+    assert "not sure who will write" in unclear["content_owner"].value.casefold()
+
+    question_fields = {question.field for question in analysis.questions}
+    assert {"budget", "content_owner"} <= question_fields
+    assert "deliverable" not in question_fields
+
 
 def test_reply_resolves_conflict_and_preserves_source():
     analysis = analyse("We need a website. Launch in two weeks; launch in two months.", "Launch in two months.")
