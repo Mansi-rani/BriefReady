@@ -141,6 +141,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         # Tentative wording applies only to the requirement it qualifies.
         # Do not downgrade a confirmed feature merely because a later item is tentative.
         prefix_scope = prefix[max(0, len(prefix) - 90):]
+        tentative_in_value = bool(TENTATIVE.search(candidate.value))
         tentative_before = bool(re.search(
             r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|"
             r"not sure|considering|haven't decided|have not decided|not decided|"
@@ -156,7 +157,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         undecided_statement = field == "launch_date" and bool(re.search(
             r"\b(?:not decided|haven't decided|have not decided)\b", statement, re.I
         ))
-        if tentative_before or tentative_after or undecided_statement:
+        if tentative_in_value or tentative_before or tentative_after or undecided_statement:
             return False, "This specific requirement is tentative."
     if field == "launch_date":
         if re.search(r"\b(?:not|never|must not|should not)\b.{0,50}\b(?:launch|go live|release)\b.{0,25}\bbefore\b", statement, re.I):
