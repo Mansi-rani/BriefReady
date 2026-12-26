@@ -205,12 +205,17 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         if not request_word and not starts_as_item and not fragment:
             return False, "The statement does not clearly request this requirement."
     if field == "design_style" and not STYLE_REFERENCE.search(candidate.value):
-        # A directly stated design decision is valid evidence even without an
-        # external reference site or brand guideline (for example, "design
-        # should be modern and simple" or "retain the modern design").
+        # Confirm a direct design instruction, not a descriptive preference
+        # that remains too broad to implement. "Design should be modern and
+        # simple" and "retain the modern/simple design" are explicit decisions;
+        # "we want a clean, modern design" remains a useful but unclear hint.
         explicit_design_direction = bool(
             re.search(r"\b(?:design|style|look|appearance|visuals?)\b", statement, re.I)
-            and re.search(r"\b(?:should|must|be|is|keep|retain|prefer|use|want|needs? to be)\b", statement, re.I)
+            and (
+                re.search(r"\b(?:design|style|look|appearance|visuals?)\s+(?:should|must|needs? to)\s+be\b", statement, re.I)
+                or re.search(r"\b(?:keep|retain|use)\s+(?:the\s+)?(?:same\s+)?(?:modern|simple|minimal(?:ist)?|professional|playful|bold|classic|clean|elegant|corporate)\b", statement, re.I)
+                or re.search(r"\b(?:prefer|choose|select)\s+(?:a\s+)?(?:modern|simple|minimal(?:ist)?|professional|playful|bold|classic|clean|elegant|corporate)\s+(?:design|style|look)\b", statement, re.I)
+            )
         )
         if not explicit_design_direction:
             return False, "A style adjective needs a concrete reference or an explicit design decision."
