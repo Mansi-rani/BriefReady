@@ -121,15 +121,15 @@ def field_matches(field: str, text: str):
             # Mirror the browser extractor so asset-only evidence cannot be mistaken
             # for confirmed ownership when the client explicitly says the writer is unknown.
             asset_only = bool(
-                re.search(r"\\b(?:photos?|photography|images?)\\b", match.group(), re.I)
+                re.search(r"\b(?:photos?|photography|images?)\b", match.group(), re.I)
                 and not re.search(
-                    r"\\b(?:content|copy|written text|website text|descriptions?|menu text)\\b",
+                    r"\b(?:content|copy|written text|website text|descriptions?|menu text)\b",
                     match.group(), re.I,
                 )
             )
             writer_uncertain = bool(re.search(
-                r"\\bnot sure who will (?:write|provide|supply|create|prepare)\\s+"
-                r"(?:the\\s+)?(?:website\\s+)?(?:content|copy|text|descriptions?)\\b",
+                r"\bnot sure who will (?:write|provide|supply|create|prepare)\s+"
+                r"(?:the\s+)?(?:website\s+)?(?:content|copy|text|descriptions?)\b",
                 text, re.I,
             ))
             if asset_only and writer_uncertain:
