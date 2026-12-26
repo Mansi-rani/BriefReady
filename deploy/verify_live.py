@@ -28,10 +28,24 @@ try:
     assert b"BriefReady" in fetch("/"), "The workspace page was not returned."
     fetch("/app.js")
     fetch("/cached-example.js")
-    print("Health:", json.loads(fetch("/health")))
+    health = json.loads(fetch("/health"))
+    print("Health:", health)
+    if health.get("build_commit") == "unknown":
+        print("Warning: hosting platform did not expose a build commit.")
     result = json.loads(fetch("/analyse", {"client_text": "We need a bakery website with online ordering. Launch in two weeks; launch in two months.", "project_type": "web"}))
     print("Readiness:", result["analysis"]["readiness"])
     assert "percentage" in result["analysis"]["readiness"]
+    bakery = json.loads(fetch("/analyse", {"client_text": "We need a website for our bakery. Customers should be able to browse cakes and place orders online. We may add delivery tracking later. We want to launch in three weeks. Our budget is around ₹40,000, but the owner also mentioned ₹60,000. We can provide product photos, but we are not sure who will write the website content. The website should not include a mobile application.", "project_type": "web"}))
+    bakery_analysis = bakery["analysis"]
+    bakery_fields = {field["field"]: field for group in ("confirmed", "unclear", "missing") for field in bakery_analysis[group]}
+    assert bakery_analysis["readiness"] == {"confirmed": 3, "total": 7, "unclear": 2, "missing": 2, "percentage": 42.9}
+    assert bakery_fields["deliverable"]["verification"] == "supported"
+    assert "delivery tracking" not in bakery_fields["core_features"]["value"].casefold()
+    assert bakery_fields["budget"]["conflict"] and bakery_fields["budget"]["verification"] == "unsupported"
+    assert bakery_fields["content_owner"]["verification"] == "unsupported"
+    assert bakery_fields["design_style"]["verification"] == "missing"
+    assert bakery_fields["page_count"]["verification"] == "missing"
+    assert not any("mobile application" in field["value"].casefold() for field in bakery_fields.values())
     updated = json.loads(fetch("/analyse", {
         "client_text": result["client_text"], "project_type": "web",
         "reply_text": "Launch in two months. Budget $5,000.",
