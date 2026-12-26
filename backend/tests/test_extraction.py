@@ -183,3 +183,23 @@ def test_hinglish_content_owner_phrase_is_detected():
     analysis = analyse("haan 40k ke aas paas, INR. Content hum provide karenge.")
     content = next(item for item in analysis.confirmed if item.field == "content_owner")
     assert "hum provide karenge" in content.value.lower()
+
+
+
+def test_bakery_request_confirms_completed_deadline_and_mobile_delivery_features():
+    text = (
+        "I own a bakery called Sweet Treats. I want a website where customers can "
+        "view cakes, check prices and order online. I also need online payment and "
+        "home delivery. The website should work on mobile phones. My budget is "
+        "₹30,000 and I want it completed within 20 days."
+    )
+    analysis = analyse(text)
+    confirmed = {item.field: item for item in analysis.confirmed}
+
+    assert confirmed["launch_date"].value == "20 days"
+    assert any(e.supported and "completed within 20 days" in e.quote
+               for e in confirmed["launch_date"].evidence)
+
+    features = confirmed["core_features"].value.casefold()
+    assert "home delivery" in features
+    assert "mobile phones" in features
