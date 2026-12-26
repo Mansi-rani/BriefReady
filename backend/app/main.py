@@ -1,6 +1,7 @@
 """BriefReady API and same-origin frontend host."""
 
 from pathlib import Path
+import os
 import re
 from uuid import uuid4
 
@@ -85,7 +86,8 @@ def analyse_request(payload: AnalyseRequest, extractor, engine: str) -> AnalyseR
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "extraction_mode": settings.extraction_mode}
+    return {"status": "ok", "extraction_mode": settings.extraction_mode,
+            "build_commit": os.getenv("RENDER_GIT_COMMIT", os.getenv("VERCEL_GIT_COMMIT_SHA", "unknown"))}
 
 
 @app.get("/example", response_model=AnalyseResponse)
