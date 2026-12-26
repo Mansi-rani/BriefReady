@@ -43,7 +43,7 @@ Set a model ID available to your Anthropic account. The cached example and local
 }
 ```
 
-The response includes the original text, required-field readiness counts and percentage, three requirement groups, verification results, prioritized questions, and change history. Evidence identifies the original message or indexed reply and preserves earlier statements after resolution. Optional scope information does not affect readiness. Supported project types are `web`, `mobile`, and `branding`. `GET /health` reports the configured extraction mode and `GET /example` returns a local example.
+The response includes the original text, required-field readiness counts and percentage, three requirement groups, verification results, prioritized questions, and change history. After analysis, use **Export PDF** in the brief review to open a print-ready report containing the original request, field statuses, supporting evidence, clarification questions, replies, and change history. Choose **Save as PDF** in the browser print dialog. Export is disabled while the source is stale or an analysis is running. Evidence identifies the original message or indexed reply and preserves earlier statements after resolution. Optional scope information does not affect readiness. Supported project types are `web`, `mobile`, and `branding`. `GET /health` reports the configured extraction mode and `GET /example` returns a local example.
 
 ## Tests and benchmark
 
