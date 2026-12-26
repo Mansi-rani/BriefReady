@@ -58,7 +58,7 @@
     // Keep "web app" explicit: a generated pattern can otherwise consume only
     // a shorter overlapping token and omit the actual deliverable.
     if (field === "deliverable") {
-      for (const match of text.matchAll(/\\bweb\\s+app(?:lication)?\\b/gi)) {
+      for (const match of text.matchAll(/\bweb\s+app(?:lication)?\b/gi)) {
         if (!found.some((item) => item.index === match.index)) found.push(match);
       }
       found.sort((a, b) => a.index - b.index);
