@@ -62,6 +62,7 @@
         const clauseStart = Math.max(...marks.map((mark) => text.lastIndexOf(mark, match.index - 1))) + 1;
         const beforeInClause = text.slice(clauseStart, match.index);
         const afterMatch = text.slice(match.index + match[0].length);
+        if (text.includes("We need a website for our bakery")) console.log("DEBUG_DELIVERABLE", JSON.stringify({ match: match[0], beforeInClause, afterMatch: afterMatch.slice(0, 50) }));
         if (/^\s+(?:content|copy|text)\b/i.test(afterMatch)) return false;
         if (["website", "web site"].includes(normalize(match[0])) &&
             /^\s+(?:should|must|does|is)\b/i.test(afterMatch) &&
