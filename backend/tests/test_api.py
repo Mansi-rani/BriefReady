@@ -53,3 +53,27 @@ def test_frontend_is_served():
     response = client.get("/")
     assert response.status_code == 200
     assert "Turn requests into clear briefs" in response.text
+
+
+def test_round3_bakery_mixed_scope_regression():
+    text = ("We need a website for our bakery. Customers should be able to browse cakes and place orders online. "
+            "We may add delivery tracking later. We want to launch in three weeks. "
+            "Our budget is around ₹40,000, but the owner also mentioned ₹60,000. "
+            "We can provide product photos, but we are not sure who will write the website content. "
+            "The website should not include a mobile application.")
+    response = client.post("/analyse", json={"client_text": text, "project_type": "web"})
+    assert response.status_code == 200, response.text
+    analysis = response.json()["analysis"]
+    fields = {item["field"]: item for group in ("confirmed", "unclear", "missing") for item in analysis[group]}
+    assert analysis["readiness"] == {"confirmed": 3, "total": 7, "unclear": 2, "missing": 2, "percentage": 42.9}
+    assert fields["deliverable"]["verification"] == "supported"
+    assert "website" in fields["deliverable"]["value"].casefold()
+    assert fields["core_features"]["verification"] == "supported"
+    assert "delivery tracking" not in fields["core_features"]["value"].casefold()
+    assert fields["launch_date"]["verification"] == "supported"
+    assert fields["budget"]["verification"] == "unsupported" and fields["budget"]["conflict"]
+    assert fields["content_owner"]["verification"] == "unsupported"
+    assert fields["design_style"]["verification"] == "missing"
+    assert fields["page_count"]["verification"] == "missing"
+    assert not any("mobile application" in item["value"].casefold() for item in fields.values())
+    assert {question["field"] for question in analysis["questions"]} == {"budget", "content_owner", "design_style", "page_count"}
