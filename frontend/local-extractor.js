@@ -55,7 +55,15 @@
   function matches(field, text) {
     const pattern = new RegExp(rules[field].pattern, "gi");
     return [...text.matchAll(pattern)].filter((match) => {
-      if (field === "content_owner" && !contentWords.test(match[0])) return false;
+      if (field === "content_owner") {
+        if (!contentWords.test(match[0])) return false;
+        const statement = sentenceAt(text, match.index, match.index + match[0].length);
+        // Supplying photographs/assets is not the same as taking responsibility
+        // for writing the site's copy. Keep asset-only statements out of this field.
+        if (/\b(?:photos?|photography|images?)\b/i.test(match[0]) &&
+            !/\b(?:content|copy|written text|website text|descriptions?|menu text)\b/i.test(match[0]) &&
+            /\bnot sure who will (?:write|prepare|create)\b/i.test(text)) return false;
+      }
       if (field === "deliverable") {
         const beforeMatch = text.slice(0, match.index);
         const marks = [".", "!", "?", ";", "\n"];
@@ -333,9 +341,9 @@
     }
     const deliverableUnresolved = groups.unclear.some((item) => item.field === "deliverable") ||
       groups.missing.some((item) => item.field === "deliverable");
-    const questionItems = deliverableUnresolved
-      ? [...groups.unclear, ...groups.missing].filter((item) => item.field === "deliverable")
-      : [...groups.unclear, ...groups.missing];
+    const questionItems = [...groups.unclear, ...groups.missing].filter((item) =>
+      !deliverableUnresolved || item.field === "deliverable" || item.conflict
+    );
     const questions = questionItems.map((item) => ({ field: item.field, text: item.question, priority: item.priority }));
     questions.sort((a, b) => a.priority - b.priority || fields.indexOf(a.field) - fields.indexOf(b.field));
     return { request_id: globalThis.crypto?.randomUUID?.() || `local-${Date.now()}`, project_type: project,
