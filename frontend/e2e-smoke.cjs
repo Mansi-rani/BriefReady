@@ -12,6 +12,9 @@ const { chromium } = require("playwright");
       hasTouch: true,
     });
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://127.0.0.1:8000" });
+    await context.addInitScript(() => {
+      window.print = () => { document.documentElement.dataset.printRequested = "true"; };
+    });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     page.setDefaultNavigationTimeout(15000);
