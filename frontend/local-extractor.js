@@ -173,7 +173,7 @@
     // Last-resort literal capture for a clearly named web application. This keeps
     // the browser-only extractor aligned with the backend for "web app" wording.
     if (fields.includes("deliverable") && !results.deliverable) {
-      const match = /\\bweb\\s+app(?:lication)?\\b/i.exec(source);
+      const match = /\bweb\s+app(?:lication)?\b/i.exec(source);
       if (match) {
         const quote = match[0];
         const rule = ruleFor("deliverable", project);
