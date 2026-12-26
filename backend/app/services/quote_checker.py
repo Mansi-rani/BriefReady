@@ -601,8 +601,28 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
             values = list(dict.fromkeys((old.value + "; " + new.value).split("; ")))
             return "confirmed", old.model_copy(update={"value": "; ".join(values), "evidence": evidence})
     elif field == "deliverable":
-        # Generic wording in a later reply must not erase a more informative original deliverable.
+        # A mobile app plus a separately requested web admin application is an
+        # additive deliverable bundle, not a conflict between alternative products.
         active_evidence = [entry for entry in evidence if entry.active]
+        bundle_text = " ".join(entry.statement for entry in active_evidence).casefold()
+        has_mobile_web_bundle = (
+            bool(re.search(r"\\b(?:separate|also|alongside|as well as|in addition to)\\b", bundle_text))
+            and bool(re.search(r"\\bmobile\\s+(?:app|application)\\b", bundle_text))
+            and bool(re.search(r"\\bweb\\s+(?:app|application)\\b", bundle_text))
+        )
+        if has_mobile_web_bundle and status == "confirmed":
+            bundle_values = list(dict.fromkeys(
+                entry.value for entry in active_evidence
+                if entry.value and entry.supported and not value_is_negated(entry.statement, entry.value)
+            ))
+            return "confirmed", old.model_copy(update={
+                "value": "; ".join(bundle_values),
+                "evidence": evidence,
+                "conflict": False,
+                "verification": "supported",
+                "reason": "Separate mobile and web deliverables are confirmed as an additive bundle.",
+                "question": "",
+            })
         conflict = old.conflict or new.conflict or contradictory(field, active_evidence)
         if not conflict and old_status == "confirmed" and status == "confirmed":
             statements = " ".join(entry.statement for entry in active_evidence).casefold()
