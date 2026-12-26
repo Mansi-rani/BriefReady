@@ -62,12 +62,12 @@
         const clauseStart = Math.max(...marks.map((mark) => text.lastIndexOf(mark, match.index - 1))) + 1;
         const beforeInClause = text.slice(clauseStart, match.index);
         const afterMatch = text.slice(match.index + match[0].length);
-        if (text.includes("We need a website for our bakery")) console.log("DEBUG_DELIVERABLE", JSON.stringify({ match: match[0], beforeInClause, afterMatch: afterMatch.slice(0, 50) }));
         if (/^\s+(?:content|copy|text)\b/i.test(afterMatch)) return false;
         if (["website", "web site"].includes(normalize(match[0])) &&
             /^\s+(?:should|must|does|is)\b/i.test(afterMatch) &&
             !/\b(?:need|want|build|create|design|develop|deliver|make|require)\b/i.test(beforeInClause)) return false;
-        if (/\b(?:do|does|did|will|would|should)\s+not\s+(?:need|want|require|include|contain|have|use|support|offer)\s+(?:(?:a|an|the|any)\s+)?(?:[\w'-]+\s+){0,3}$/i.test(beforeInClause) ||
+        if (/\bnot\s*$/i.test(beforeInClause) ||
+            /\b(?:do|does|did|will|would|should)\s+not\s+(?:need|want|require|include|contain|have|use|support|offer)\s+(?:(?:a|an|the|any)\s+)?(?:[\w'-]+\s+){0,3}$/i.test(beforeInClause) ||
             /\b(?:no|without|exclude|excluded|excluding)\s+(?:(?:a|an|the|any)\s+)?(?:[\w'-]+\s+){0,2}$/i.test(beforeInClause)) return false;
         // "mobile app instead of a website" rejects website; it does not request both.
         if (/\b(?:instead of|rather than|replace)\s+(?:a|an|the)?\s*$/i.test(beforeMatch)) return false;
