@@ -5,9 +5,9 @@ import re
 from ..schemas import Analysis, BriefField, Candidate, Change, Evidence, ProjectType, Question, Readiness
 from .field_rules import RULES, STYLE_REFERENCE, TEMPLATES, explicit_features, field_matches, project_fields, rule_for
 
-TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering|haven't decided|have not decided|not decided|may\s+(?:include|use|offer|support|want|need|be included|be added))\b", re.I)
+TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering|haven't decided|have not decided|not decided|may\s+(?:add|include|use|offer|support|want|need|be included|be added))\b", re.I)
 NEGATIVE = re.compile(r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|don['’]t|doesn['’]t|won['’]t)\b", re.I)
-RESOLUTION = re.compile(r"\b(?:actually|final|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|now|extend(?:ed|s)?|remains|replace(?:d|s)?)\b", re.I)
+RESOLUTION = re.compile(r"\b(?:actually|final|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|now|extend(?:ed|s)?|accept(?:ed)?|remains|replace(?:d|s)?)\b", re.I)
 LIMIT = re.compile(r"\b(?:only|limited to|exclud(?:e|es|ed|ing)|without)\b", re.I)
 SEPARATOR = re.compile(r"[.!?](?=\s|$)|[;\n]|,(?=\s*(?:iOS|Android)\b)|\s+but\s+", re.I)
 FEATURE_REQUEST_WORDS = re.compile(r"\b(?:need|needs|needed|want|wants|build|create|design|develop|deliver|make|request|requested|require|required|include|add|should|must|would like|looking for)\b", re.I)
@@ -85,7 +85,12 @@ def value_is_negated(statement: str, value: str) -> bool:
         re.I,
     ) or re.search(
         r"\b(?:do|does|did|will|would|should)\s+not\s+"
-        r"(?:need|want|require|include|use|support)\s+(?:a\s+|an\s+|the\s+)?$",
+        r"(?:need|want|require|include|contain|have|use|support|offer)\s+"
+        r"(?:(?:a|an|the|any)\s+)?(?:[\w'-]+\s+){0,3}$",
+        prefix,
+        re.I,
+    ) or re.search(
+        r"\bnot\s+(?:required|needed|included|wanted|supported)\s*$",
         prefix,
         re.I,
     )
@@ -124,7 +129,10 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             and allow_bare_launch_date
             and normalize(statement) == normalize(candidate.value)
         )
-        if not bare_launch_reply:
+        kickoff_anchor = field == "launch_date" and bool(re.search(
+            r"\b(?:project\s+)?kickoff\s+date\b", statement, re.I
+        ))
+        if not (bare_launch_reply or kickoff_anchor):
             return False, "The surrounding statement does not establish this field."
     value_span = quote_span(statement, candidate.value)
     if value_span:
@@ -133,6 +141,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         # Tentative wording applies only to the requirement it qualifies.
         # Do not downgrade a confirmed feature merely because a later item is tentative.
         prefix_scope = prefix[max(0, len(prefix) - 90):]
+        tentative_in_value = bool(TENTATIVE.search(candidate.value))
         tentative_before = bool(re.search(
             r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|"
             r"not sure|considering|haven't decided|have not decided|not decided|"
@@ -148,7 +157,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         undecided_statement = field == "launch_date" and bool(re.search(
             r"\b(?:not decided|haven't decided|have not decided)\b", statement, re.I
         ))
-        if tentative_before or tentative_after or undecided_statement:
+        if tentative_in_value or tentative_before or tentative_after or undecided_statement:
             return False, "This specific requirement is tentative."
     if field == "launch_date":
         if re.search(r"\b(?:not|never|must not|should not)\b.{0,50}\b(?:launch|go live|release)\b.{0,25}\bbefore\b", statement, re.I):
@@ -157,7 +166,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         prefix = statement[:position.start()] if position else ""
         suffix = statement[position.end():] if position else ""
         date_link = re.search(
-            r"\b(?:launch(?:ed)?|deadline|deliver(?:y|ed)?|due|finish|complete|go live|go-live|release)"
+            r"\b(?:launch(?:ed)?|deadline|deliver(?:y|ed)?|due|finish|completed?|need(?:ed)?(?: it| the (?:website|app))?|go live|go-live|release)"
             r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|of|will|should|later|than))*\s*$",
             prefix, re.I)
         alternative = re.search(r"\bor\s*$", prefix, re.I)
@@ -166,7 +175,13 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
                                   and re.search(r"\b(?:launch|deadline|go live|release)\b",
                                                 candidate.value + " " + suffix, re.I))
         reverse_date_link = bool(re.search(r"\b(?:launch|deadline|go[- ]live|release)\s+(?:date|target|window)\b", suffix, re.I))
-        if not (date_link or alternative or direct_answer or preferred_deadline or reverse_date_link):
+        direct_answer = direct_answer or bool(re.match(r"\s*(?:mein|me)\s+chahiye", suffix, re.I))
+        reverse_date_link = reverse_date_link or bool(re.match(r"\s*deadline\b", suffix, re.I))
+        # A kickoff date is an anchor for an already agreed relative duration,
+        # not itself the launch deadline. Accept it as supporting evidence here;
+        # merge_reply combines it with the earlier duration and calculates the target.
+        kickoff_anchor = bool(re.search(r"\b(?:project\s+)?kickoff\s+date\b", statement, re.I))
+        if not (date_link or alternative or direct_answer or preferred_deadline or reverse_date_link or kickoff_anchor):
             return False, "The duration or date is not clearly linked to the launch deadline."
     if field != "scope" and value_is_negated(statement, candidate.value):
         return False, "The surrounding statement is negated or excludes this value."
@@ -196,7 +211,20 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         if not request_word and not starts_as_item and not fragment:
             return False, "The statement does not clearly request this requirement."
     if field == "design_style" and not STYLE_REFERENCE.search(candidate.value):
-        return False, "A style adjective needs a concrete reference or brand guidelines."
+        # Confirm a direct design instruction, not a descriptive preference
+        # that remains too broad to implement. "Design should be modern and
+        # simple" and "retain the modern/simple design" are explicit decisions;
+        # "we want a clean, modern design" remains a useful but unclear hint.
+        explicit_design_direction = bool(
+            re.search(r"\b(?:design|style|look|appearance|visuals?)\b", statement, re.I)
+            and (
+                re.search(r"\b(?:design|style|look|appearance|visuals?)\s+(?:should|must|needs? to)\s+be\b", statement, re.I)
+                or re.search(r"\b(?:keep|retain|use)\s+(?:the\s+)?(?:same\s+)?(?:modern|simple|minimal(?:ist)?|professional|playful|bold|classic|clean|elegant|corporate)\b", statement, re.I)
+                or re.search(r"\b(?:prefer|choose|select)\s+(?:a\s+)?(?:modern|simple|minimal(?:ist)?|professional|playful|bold|classic|clean|elegant|corporate)\s+(?:design|style|look)\b", statement, re.I)
+            )
+        )
+        if not explicit_design_direction:
+            return False, "A style adjective needs a concrete reference or an explicit design decision."
     return True, "The cited statement directly supports this value."
 
 
@@ -207,6 +235,7 @@ def comparable(field: str, value: str) -> str:
     if field in {"launch_date", "page_count"}:
         for word, number in words.items():
             value = re.sub(rf"\b{word}\b", number, value)
+        value = re.sub(r"(\d+)[- ](day|week|month)s?\b", r"\1 \2s", value)
     if field == "budget":
         value = re.sub(r"(\d+(?:\.\d+)?)k\b", lambda m: str(int(float(m.group(1)) * 1000)), value)
         value = value.replace(" ", "")
@@ -334,6 +363,15 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
         rule = rule_for(field, project_type)
         evidence, values, issues = [], [], []
         for candidate in matching:
+            # "We initially wanted 10 days" in a reply is history, not a new deadline.
+            if field in {"launch_date", "budget"} and origin == "reply":
+                around = quote_span(source, candidate.quote)
+                value_at = quote_span(around.group(), candidate.value) if around else None
+                if value_at:
+                    at = around.start() + value_at.start()
+                    clause = statement_at(source, at, around.start() + value_at.end())
+                    if re.search(r"\b(?:initially|previously|originally|earlier)\b", clause, re.I):
+                        continue
             # In "X instead of Y", Y is explicitly rejected, not a second requested deliverable.
             if field == "deliverable":
                 replaced = re.search(
@@ -349,6 +387,16 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             if not span:
                 issues.append("The claimed quote could not be found in the source.")
                 continue
+            candidate_value_span = quote_span(span.group(), candidate.value)
+            if field == "deliverable" and candidate_value_span:
+                candidate_statement = statement_at(
+                    source,
+                    span.start() + candidate_value_span.start(),
+                    span.start() + candidate_value_span.end(),
+                )
+                # An explicitly excluded deliverable is scope context, not a competing choice.
+                if value_is_negated(candidate_statement, candidate.value):
+                    continue
             valid, reason = supported(field, candidate, source, span,
                                       allow_bare_launch_date=allow_bare_launch_date and field == "launch_date")
             value_span = quote_span(span.group(), candidate.value)
@@ -370,7 +418,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 entry.statement, re.I,
             ))
             excluded_platform = field == "platform" and value_is_negated(entry.statement, entry.value)
-            if value_span and candidate.value not in values and not future_addition and not reference_context and not excluded_platform:
+            if value_span and candidate.value not in values and not future_addition and not reference_context and not excluded_platform and not (field == "core_features" and excluded):
                 if field == "deliverable":
                     candidate_words = set(normalize(candidate.value).split())
                     # Keep the most informative wording when an extractor also returns
@@ -466,7 +514,7 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
         return "unclear", new.model_copy(update={"evidence": evidence})
     old_values = {comparable(field, e.value) for e in old.evidence if e.value and e.active}
     new_values = {comparable(field, e.value) for e in new.evidence if e.value}
-    same = comparable(field, old.value) == comparable(field, new.value)
+    same = comparable(field, old.value) == comparable(field, new.value) or same_requirement(field, old.value, new.value)
     explicit = any(RESOLUTION.search(e.statement) for e in new.evidence)
     additive = field in {"core_features", "content_owner", "scope", "usage"}
     if additive:
@@ -496,7 +544,8 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
                         for value in resolved_values)
             )
             excluded_by_reply = (
-                entry.source != "reply"
+                entry not in new.evidence
+                and not value_is_negated(entry.statement, entry.value)
                 and any(
                     exclusion_covers(field, entry.value, exclusion)
                     for exclusion in new.evidence
@@ -542,6 +591,45 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
             "value": "; ".join(tentative_values) or new.value,
             "evidence": combined,
         })
+    # A kickoff date anchors a previously agreed relative delivery duration.
+    if field == "launch_date" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
+        duration_match = re.search(r"\b(\d+)\s+days?\b", " ".join(e.statement for e in old.evidence if e.active), re.I)
+        kickoff_entry = next((entry for entry in new.evidence
+                              if re.search(r"\b(?:project\s+)?kickoff\s+date\b", entry.statement, re.I)), None)
+        kickoff_match = re.search(
+            r"\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b",
+            kickoff_entry.statement, re.I,
+        ) if kickoff_entry else None
+        if duration_match and kickoff_match:
+            from datetime import date, timedelta
+            from calendar import month_name
+            kickoff = date(int(kickoff_match.group(3)), list(month_name).index(kickoff_match.group(2).capitalize()), int(kickoff_match.group(1)))
+            target = kickoff + timedelta(days=int(duration_match.group(1)))
+            combined = f"{duration_match.group(1)} days from kickoff ({kickoff.day} {kickoff.strftime('%B %Y')}; target {target.day} {target.strftime('%B %Y')})"
+            return "confirmed", new.model_copy(update={
+                "value": combined, "evidence": merge_evidence(old.evidence, new.evidence),
+                "conflict": False, "verification": "supported",
+                "reason": "The agreed delivery duration is anchored to the supplied project kickoff date.",
+                "question": "",
+            })
+
+    # MVP is a scope qualifier for an already identified product, not a competing
+    # deliverable. Preserve the original domain-specific product and apply the
+    # newly confirmed MVP qualifier without discarding either evidence source.
+    if (field == "deliverable" and status == "confirmed" and old_status == "confirmed"
+            and normalize(new.value) in {"mvp", "mvp app", "mvp mobile app"}
+            and re.search(r"\b(?:app|application|website|web app|web application)\b", old.value, re.I)):
+        base_value = re.sub(r"^(?:a|an|the)\s+", "", old.value.strip(), flags=re.I)
+        combined_value = base_value if re.match(r"^mvp\b", base_value, re.I) else f"MVP {base_value}"
+        return "confirmed", old.model_copy(update={
+            "value": combined_value,
+            "evidence": merge_evidence(evidence, []),
+            "conflict": False,
+            "verification": "supported",
+            "reason": "The MVP reply clarifies the scope of the existing deliverable.",
+            "question": "",
+        })
+
     # "X instead of Y" is an explicit replacement, not two competing deliverables.
     replaces_prior = False
     if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
@@ -566,6 +654,40 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
         for prior in old.evidence for current in new.evidence
         if prior.active and prior.value and current.value
     )
+    # A working website plus source-code handover is one compatible deliverable
+    # bundle. A later reply repeating source-code handover must not resolve the
+    # earlier bundle by deactivating the website requirement.
+    if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
+        statements = " ".join(entry.statement for entry in evidence)
+        has_website_bundle = bool(
+            re.search(r"\b(?:website|web application|web app)\b", statements, re.I)
+            and re.search(r"\bsource code\b", statements, re.I)
+            and not re.search(r"\bor\b", statements, re.I)
+        )
+        if has_website_bundle:
+            # Earlier evidence may have been marked inactive by a provisional
+            # deliverable conflict. The explicit website + source-code bundle
+            # confirms that these compatible descriptions belong together.
+            bundle_evidence = [
+                entry.model_copy(update={"active": True})
+                if entry.value and entry.supported and not value_is_negated(entry.statement, entry.value)
+                else entry
+                for entry in evidence
+            ]
+            active_values = list(dict.fromkeys(
+                entry.value for entry in bundle_evidence
+                if entry.value and entry.active and entry.supported
+                and not value_is_negated(entry.statement, entry.value)
+            ))
+            return "confirmed", old.model_copy(update={
+                "value": "; ".join(active_values),
+                "evidence": bundle_evidence,
+                "conflict": False,
+                "verification": "supported",
+                "reason": "The website and source-code handover are compatible parts of the deliverable.",
+                "question": "",
+            })
+
     resolves = status == "confirmed" and (
         (not additive and (explicit or old.conflict or old_status == "unclear"))
         or (additive and bool(old_values & new_values) and (reverses_negation or (old.conflict and explicit)))

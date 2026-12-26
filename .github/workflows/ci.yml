@@ -2,7 +2,7 @@ name: BriefReady CI
 
 on:
   push:
-    branches: ["main", "improve/**", "fix/**"]
+    branches: ["main", "improve/**", "fix/**", "upgraded-version"]
   pull_request:
     branches: ["main", "improve/**"]
 

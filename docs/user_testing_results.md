@@ -2,7 +2,7 @@
 
 ## Reproducible local benchmark
 
-The repository includes a separately authored set of 20 labelled cases, with 10 ordinary and 10 adversarial or ambiguous requests. Run `python -m tests.benchmark` from `backend` to obtain current results. Labels list confirmed, unclear, and conflicting fields. Fields absent from the first two lists are considered missing.
+The repository includes a separately authored set of 21 labelled cases, with 10 ordinary and 11 adversarial or ambiguous requests, including the mixed bakery request used in the Round 3 regression test. Run `python -m tests.benchmark` from `backend` to obtain current results. Labels list confirmed, unclear, and conflicting fields. Fields absent from the first two lists are considered missing.
 
 False-confirmed rate is the proportion of cases with at least one confirmed field outside the expected confirmed set. Missing recall is the number of correctly predicted missing fields divided by labelled missing fields. Conflict recall is the number of correctly flagged conflicting fields divided by labelled conflicts. The script also reports false-positive conflicts and mean local processing time.
 
@@ -10,9 +10,9 @@ The benchmark covers the deterministic local extractor only. Its latency exclude
 
 ## Verified CI results
 
-At working-branch commit `e1609c6859c462e1e57a847a94cadce00d8dd68e`, GitHub Actions passed **75 backend tests on both Python 3.12 and Python 3.13**, plus the browser extractor regression test and mobile browser end-to-end smoke test. The exact successful run is [here](https://github.com/Mansi-rani/BriefReady/actions/runs/51384099323). The 20-message exploratory corpus also ran in both backend jobs and emitted 21 confirmed, 15 unclear, and 104 missing field classifications across 140 required-field slots. Those are output counts, not correctness scores; the corpus has no independent gold labels. On both runtimes, the 20-case benchmark reported 0 false-confirmed cases, 58/58 missing-field recall, 10/10 conflict recall, zero false-positive conflicts, and no confirmed/unclear/conflict label differences. Mean local processing time in that run was 0.94 ms on Python 3.12 and 1.43 ms on Python 3.13. The browser extractor regression test and mobile browser end-to-end smoke test also passed.
+At working-branch commit `ca6b0d1c01f6ec3b1577dbfd700696b9338a7853`, GitHub Actions passed **93 backend tests on Python 3.12 and 93 on Python 3.13**, plus the browser extractor regression suite (21 labelled cases), the mobile browser end-to-end smoke test, and PDF report-content export checks. The 21-case labelled benchmark reported 0 false-confirmed cases, 100% missing-field recall, 100% conflict recall, zero false-positive conflicts, and no label differences. Mean local processing time in that run was 1.53 ms on Python 3.12 and 2.07 ms on Python 3.13. The 20-message exploratory corpus emitted 20 confirmed, 18 unclear, and 102 missing field classifications across 140 required-field slots. Those exploratory counts are not correctness scores because that corpus has no independent gold labels. The benchmark and smoke tests validate the deterministic local path and simulated Claude adapter; they do not establish live Claude-provider accuracy or production-scale performance. See the [successful CI run](https://github.com/Mansi-rani/BriefReady/actions/runs/51930180017).
 
-These results validate the deterministic local path and the simulated Claude adapter. They do not establish live Claude-provider accuracy, production-wide accuracy, or production-scale performance. Timing varies between runs. The benchmark is small and curated; new realistic and adversarial cases may expose gaps.
+The Round 3 bakery regression verifies that “may add delivery tracking later” is not promoted to a confirmed first-release feature, a product-photo commitment does not settle website-copy ownership, and an explicitly excluded mobile application is not treated as a competing deliverable. The same labelled request is checked by both the Python and browser-only extractors.
 
 ## Usability testing status
 

@@ -5,41 +5,42 @@ globalThis.BriefReadyRules = {
       "label": "Deliverable",
       "question": "What exactly should we deliver?",
       "priority": 1,
-      "pattern": "\\b(?:(?:modern|responsive|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\\s+){0,3}(?:website|web site|web app(?:lication)?|web portal|landing page|online store|MVP(?:\\s+(?:web|mobile)\\s+app)?|mobile app(?:lication)?|(?:[a-z][a-z0-9-]*\\s+){1,3}app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit)\\b",
+      "pattern": "\\b(?:(?:modern|responsive|working|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\\s+){0,3}(?:dental clinic site|clinic website|clinic site|website|web site|web app(?:lication)?|web portal|landing page|online store|admin dashboard|MVP(?:\\s+(?:web|mobile)\\s+app)?|mobile app(?:lication)?|(?!(?:we|i|want|need|to|develop|build|create|design|deliver|make|include|includes|including|please|the|a|an|should|must|can|will|launch|first|version)\\b)(?:[a-z][a-z0-9-]*\\s+){1,3}app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit|source code(?: handover| delivery)?)\\b",
       "context": ""
     },
     "core_features": {
       "label": "Core features",
       "question": "Which features or assets are required for the first release?",
       "priority": 1,
-      "pattern": "\\b(?:online ordering|online payments?|payment processing|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|inventory management|customer login|restaurant listings|(?:basic\\s+)?order tracking|(?:UPI\\s+)?payment integration|customer accounts?|file uploads?)\\b",
+      "pattern": "\\b(?:online ordering|online payments?|payment processing|real[- ]time (?:truck )?tracking|track(?:ing)? trucks in real time|standard reporting|reporting dashboard|analytics dashboard|user (?:login|registration|accounts?)|log[- ]?in|booking system|appointment booking|shopping cart|product search|add items? to (?:their|the) cart|add (?:products?|items?) to (?:their|the) cart|push notifications?|maps?|logo design|business cards?|social media templates?|menu management|search functionality|search(?: for)? (?:products?|items?)|inventory management|manage inventory|customer accounts?|file uploads?|browse (?:products?|cakes?|items?)|product browsing|add (?:items? )?to (?:the )?cart|place orders?|order placement|track deliveries|delivery tracking|order status notifications?|order confirmation notifications?|update order status|manage delivery information|delivery information management|notifications?|product management|order management|manage products|manage orders|inventory|customer login|restaurant listings|(?:basic\\s+)?order tracking|(?:UPI\\s+)?payment integration|upi|cash on delivery|card payments?|debit cards?|credit cards?)\\b",
       "context": ""
     },
     "design_style": {
       "label": "Design style",
       "question": "Can you share brand guidelines or a design reference?",
       "priority": 3,
-      "pattern": "\\b(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|(?:brand|design) guidelines|https?://[^\\s,;]+)\\b",
+      "pattern": "\\b(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|simple design|simple|(?:brand|design) guidelines|https?://[^\\s,;]+)\\b",
       "context": ""
     },
     "launch_date": {
       "label": "Launch date",
       "question": "What launch date or deadline should we plan for?",
       "priority": 1,
-      "pattern": "\\b(?:(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\\s+(?:business\\s+)?(?:days?|weeks?|months?)|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\\s+\\d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)\\b"
+      "pattern": "\\b(?:(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)[- ](?:business[- ])?(?:days?|weeks?|months?)|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\\s+\\d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+(?:\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{4})(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)\\b",
+      "context": "\\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|completed|completion|go live|go-live|release|within|by|chahiye)\\b"
     },
     "budget": {
       "label": "Budget",
       "question": "What budget or budget range should we work within?",
       "priority": 1,
-      "pattern": "(?:(?:around|about|approximately|up to|under|at most)\\s+)?(?:\\bbetween\\s+(?:[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)\\s+and\\s+(?:(?:[$£€₹]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|(?:[$£€₹]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)(?:\\s*(?:to|[-–—])\\s*(?:(?:[$£€₹]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?)?)",
+      "pattern": "(?:(?:around|about|approximately|up to|under|at most)\\s+)?(?:\\bbetween\\s+(?:[$\u00a3\u20ac\u20b9]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)\\s+and\\s+(?:(?:[$\u00a3\u20ac\u20b9]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|(?:[$\u00a3\u20ac\u20b9]\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b(?:USD|GBP|EUR|INR|Rs\\.?)\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?\\s*(?:INR|USD|GBP|EUR)\\b)(?:\\s*(?:to|[-\u2013\u2014])\\s*(?:(?:[$\u00a3\u20ac\u20b9]|USD|GBP|EUR|INR)\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kK]|lakhs?|lacs?)?)?)",
       "context": "\\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\\b"
     },
     "content_owner": {
       "label": "Content ownership",
       "question": "Who will supply the copy, images, and brand assets?",
       "priority": 2,
-      "pattern": "\\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\\s+(?:will|shall|must|should|can|need to|are to)\\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\\s+[^,.;!?]+|\\b(?:we|our team|I)\\s+expect\\s+(?:your|the)\\s+team\\s+to\\s+(?:write|create|prepare|produce|provide)\\s+[^,.;!?]+",
+      "pattern": "\\bnot sure who will (?:write|provide|supply|create|prepare)\\s+(?:the\\s+)?(?:website\\s+)?(?:content|copy|text|descriptions?)\\b|\\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\\s+(?:will|shall|must|should|can|need to|are to)\\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\\s+[^,.;!?]+|\\b(?:content|copy|text|photos?|images?|assets?)\\s+(?:I|we|hum|client|agency)\\s+(?:will\\s+)?(?:provide|supply|write|create|produce|deliver|handle)(?:\\s+kar(?:enge|unga|ungi))?\\b|\\b(?:we|our team|I)\\s+expect\\s+(?:your|the)\\s+team\\s+to\\s+(?:write|create|prepare|produce|provide)\\s+[^,.;!?]+",
       "context": ""
     },
     "page_count": {
@@ -53,7 +54,7 @@ globalThis.BriefReadyRules = {
       "label": "Target platforms",
       "question": "Should the app support iOS, Android, or both?",
       "priority": 2,
-      "pattern": "\\b(?:iOS and Android|Android and iOS|iOS|Android|cross[- ]platform)\\b",
+      "pattern": "\\b(?:both (?:iOS and Android|Android and iOS)|iOS and Android|Android and iOS|both platforms|iOS|Android|cross[- ]platform)\\b",
       "context": ""
     },
     "usage": {

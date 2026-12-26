@@ -204,6 +204,7 @@ function updateControls() {
   $("analyse-button").disabled = state.busy || !$("client-text").value.trim();
   $("load-example").disabled = state.busy;
   $("copy-brief").disabled = state.busy || !analysis || stale;
+  $("export-pdf").disabled = state.busy || !analysis || stale;
   $("copy-questions").disabled = state.busy || !analysis?.questions.length || stale;
   $("reply-button").disabled = state.busy || !analysis || stale || !$("reply-text").value.trim();
   document.querySelectorAll(".edit-button").forEach((button) => { button.disabled = state.busy || stale; });
@@ -563,12 +564,81 @@ $("reply-form").addEventListener("submit", (event) => {
     prior_replies: previous, reply_text: $("reply-text").value, reviewed_fields: state.reviewed,
     reviewed_evidence: state.evidence, reviewed_at: state.reviewedAt }, true);
 });
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+}
+
+function exportBriefPdf() {
+  if (!state.response || isStale() || state.busy) return;
+  const popup = window.open("", "_blank");
+  if (!popup) {
+    toast("Allow pop-ups to export the brief as a PDF.");
+    return;
+  }
+  const result = state.response;
+  const analysis = result.analysis;
+  const replies = [...(result.prior_replies || []), result.reply_text].filter(Boolean);
+  const fieldSections = groups.map((group) => {
+    const fields = analysis[group].map((item) => `
+      <article class="field">
+        <div class="field-heading"><strong>${escapeHtml(item.label)}</strong><span class="status ${group}">${groupNames[group]}</span></div>
+        <p>${escapeHtml(item.value || "Not specified")}</p>
+        ${item.reason ? `<p class="reason">${escapeHtml(item.reason)}</p>` : ""}
+        ${item.evidence.map((entry) => `<blockquote><span>${entry.source === "client" ? "Original message" : `Reply ${(entry.reply_index ?? 0) + 1}`}${entry.active === false ? " · Earlier evidence" : ""}</span><br>“${escapeHtml(entry.statement || entry.quote)}”</blockquote>`).join("")}
+      </article>`).join("");
+    return fields ? `<section><h2>${groupNames[group]} requirements</h2>${fields}</section>` : "";
+  }).join("");
+  const questions = analysis.questions.length
+    ? `<section><h2>Questions to clarify</h2><ol>${analysis.questions.map((q) => `<li>${escapeHtml(q.text)}</li>`).join("")}</ol></section>`
+    : "";
+  const history = analysis.history.length
+    ? `<section><h2>Change history</h2><ul>${analysis.history.map((change) => `<li><strong>${escapeHtml(change.field.replaceAll("_", " "))}</strong>: ${escapeHtml(change.previous_value || "Not specified")} → ${escapeHtml(change.value || "Not specified")} (${escapeHtml(change.source)})</li>`).join("")}</ul></section>`
+    : "";
+  const replySection = replies.length
+    ? `<section><h2>Client reply history</h2>${replies.map((reply, index) => `<p><strong>Reply ${index + 1}</strong><br>${escapeHtml(reply).replace(/\n/g, "<br>")}</p>`).join("")}</section>`
+    : "";
+  popup.document.open();
+  popup.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BriefReady Project Brief</title>
+    <style>
+      *{box-sizing:border-box}body{font:14px/1.55 Arial,sans-serif;color:#1d2935;max-width:850px;margin:38px auto;padding:0 28px}
+      header{border-bottom:2px solid #24445e;padding-bottom:18px;margin-bottom:24px}h1{font-size:27px;margin:0 0 5px;color:#17324d}
+      h2{font-size:17px;color:#17324d;border-bottom:1px solid #dce3e8;padding-bottom:7px;margin:25px 0 12px}
+      .muted,.reason,.meta{color:#657482}.meta{font-size:12px}.readiness{font-weight:bold;margin:16px 0}
+      .field{border:1px solid #e0e6eb;border-radius:8px;padding:12px 14px;margin:9px 0;break-inside:avoid}
+      .field-heading{display:flex;justify-content:space-between;gap:12px}.status{font-size:11px;padding:3px 8px;border-radius:20px;background:#edf1f4}
+      .status.confirmed{background:#e7f4ec}.status.unclear{background:#fff4dc}.status.missing{background:#fcebea}
+      blockquote{margin:9px 0 0;padding:8px 11px;border-left:3px solid #9aabb8;background:#f6f8f9;font-size:12px}
+      blockquote span{font-weight:bold;color:#526273}p{white-space:normal}li{margin:6px 0}
+      .source{white-space:pre-wrap;background:#f6f8f9;padding:12px;border-radius:8px}
+      footer{margin-top:32px;padding-top:12px;border-top:1px solid #dce3e8;color:#657482;font-size:11px}
+      @media print{body{margin:0 auto;padding:0 12mm}a{color:inherit}}
+    </style></head><body>
+    <header><h1>BriefReady</h1><div class="meta">Project brief · ${escapeHtml(result.project_type.toUpperCase())} · Generated ${new Date().toLocaleDateString()}</div>
+    <div class="readiness">${analysis.readiness.confirmed} of ${analysis.readiness.total} required fields confirmed · ${analysis.readiness.percentage}% readiness</div></header>
+    <section><h2>Original client request</h2><div class="source">${escapeHtml(result.client_text)}</div></section>
+    ${fieldSections}${questions}${replySection}${history}
+    <footer>Generated by BriefReady. Confirm all requirements with the client before committing to scope, budget, or delivery dates.</footer>
+    <script>window.addEventListener("load",()=>setTimeout(()=>window.print(),250));<\/script>
+    </body></html>`);
+  popup.document.close();
+  toast("PDF export opened. Choose Save as PDF in the print dialog.");
+}
+
+$("export-pdf").addEventListener("click", exportBriefPdf);
 $("copy-brief").addEventListener("click", () => {
   if (!state.response || isStale()) return;
   const a = state.response.analysis;
   const lines = [`BriefReady · ${state.response.project_type} project`, `${a.readiness.confirmed}/${a.readiness.total} required fields confirmed`,
     "", "Original client message", state.response.client_text];
   if (state.sample) lines.unshift("Cached sample");
+  const replyHistory = [...(state.response.prior_replies || []), state.response.reply_text].filter(Boolean);
+  if (replyHistory.length) {
+    lines.push("", "Client reply history");
+    replyHistory.forEach((reply, index) => lines.push(`Reply ${index + 1}`, reply));
+  }
   groups.forEach((group) => {
     if (!a[group].length) return;
     lines.push("", groupNames[group]);

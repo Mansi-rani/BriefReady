@@ -782,3 +782,52 @@ def test_tentative_feature_reply_uses_the_selected_project_type_question(
     status, features = find(result, "core_features")
     assert status == "unclear"
     assert features.question == rule_for("core_features", project_type).question
+
+
+def test_multireply_exclusions_deliverables_and_kickoff_deadline_are_merged_correctly():
+    client = (
+        "I want a food delivery application. It should have customer login, restaurant listings, "
+        "order tracking and payment integration. My budget is ₹1 lakh. However, my finance "
+        "department has approved only ₹60,000."
+    )
+    reply1 = (
+        "The final approved budget is ₹60,000. Please develop an MVP with customer login, "
+        "restaurant listings, basic order tracking and UPI payment integration. We want the "
+        "first version delivered within 45 days. We will provide the restaurant details and food images."
+    )
+    reply2 = (
+        "We need a responsive web application. The deliverables should include a working website "
+        "and source code. The design should be modern and simple. The first version must be "
+        "delivered within 45 days from project kickoff. No map or table reservation feature is required."
+    )
+    reply3 = (
+        "The project kickoff date is 1 January 2027. We need four pages: Home, Restaurants, About "
+        "and Contact. Please retain the modern and simple design. Source code must be handed over at completion."
+    )
+    extractor = LocalExtractor()
+    replies = [(text, extractor.extract(text, "web")) for text in (reply1, reply2)]
+    result = build_analysis(
+        client, reply3, "web", extractor.extract(client, "web"), extractor.extract(reply3, "web"), {}, replies
+    )
+
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    assert "table reservation" not in features.value.casefold()
+    assert "map" not in features.value.casefold()
+
+    status, deliverable = find(result, "deliverable")
+    assert status == "confirmed" and not deliverable.conflict
+    assert "working website" in deliverable.value.casefold()
+    assert "source code" in deliverable.value.casefold()
+
+    status, deadline = find(result, "launch_date")
+    assert status == "confirmed" and not deadline.conflict
+    assert "45 days from kickoff" in deadline.value.casefold()
+    assert "15 february 2027" in deadline.value.casefold()
+
+    status, pages = find(result, "page_count")
+    assert status == "confirmed" and "four pages" in pages.value.casefold()
+
+    status, design = find(result, "design_style")
+    assert status == "confirmed" and not design.conflict
+    assert "modern" in design.value.casefold() and "simple" in design.value.casefold()

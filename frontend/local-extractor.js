@@ -58,6 +58,17 @@
       if (field === "content_owner" && !contentWords.test(match[0])) return false;
       if (field === "deliverable") {
         const beforeMatch = text.slice(0, match.index);
+        const marks = [".", "!", "?", ";", "\n"];
+        const clauseStart = Math.max(...marks.map((mark) => text.lastIndexOf(mark, match.index - 1))) + 1;
+        const beforeInClause = text.slice(clauseStart, match.index);
+        const afterMatch = text.slice(match.index + match[0].length);
+        if (/^\s+(?:content|copy|text)\b/i.test(afterMatch)) return false;
+        if (["website", "web site"].includes(normalize(match[0])) &&
+            /^\s+(?:should|must|does|is)\b/i.test(afterMatch) &&
+            !/\b(?:need|want|build|create|design|develop|deliver|make|require)\b/i.test(beforeInClause)) return false;
+        if (/\bnot\s*$/i.test(beforeInClause) ||
+            /\b(?:do|does|did|will|would|should)\s+not\s+(?:need|want|require|include|contain|have|use|support|offer)\s+(?:(?:a|an|the|any)\s+)?(?:[\w'-]+\s+){0,3}$/i.test(beforeInClause) ||
+            /\b(?:no|without|exclude|excluded|excluding)\s+(?:(?:a|an|the|any)\s+)?(?:[\w'-]+\s+){0,2}$/i.test(beforeInClause)) return false;
         // "mobile app instead of a website" rejects website; it does not request both.
         if (/\b(?:instead of|rather than|replace)\s+(?:a|an|the)?\s*$/i.test(beforeMatch)) return false;
         // A generic "application" in "food delivery application" is not a
@@ -117,8 +128,15 @@
         if (!quote || quote.length > 500) continue;
         const start = source.indexOf(quote);
         const sentence = sentenceAt(source, start, start + quote.length);
+        const deferredFeature = field === "core_features" &&
+          /\b(?:may|might)\s+add\b/i.test(sentence) &&
+          /\b(?:later|in the future|future release|phase two|phase 2)\b/i.test(sentence);
+        if (deferredFeature) {
+          evidence.push({ quote, source: origin });
+          continue;
+        }
         if (rule.context && !new RegExp(rule.context, "i").test(sentence)) issues.push("The surrounding text does not establish this field.");
-        else if (/\b(?:maybe|perhaps|might|not|no|without|remove|cancel|exclude|don['’]t|undecided|either)\b/i.test(sentence)) issues.push("The surrounding statement is tentative or negated.");
+        else if (/\b(?:maybe|perhaps|might|may|not|no|without|remove|cancel|exclude|don['’]t|undecided|either)\b/i.test(sentence)) issues.push("The surrounding statement is tentative or negated.");
         else if (sentence.trim().endsWith("?") || /^\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b/i.test(sentence)) issues.push("This is a question, not a confirmed client requirement.");
         else if (field === "design_style" && !styleReference.test(quote)) issues.push("A style adjective needs a concrete reference or brand guidelines.");
         if (!evidence.some((entry) => entry.quote === quote)) evidence.push({ quote, source: origin });
@@ -171,6 +189,22 @@
           const quotes = [...previous.item.evidence, ...entry.item.evidence];
           entry.item.evidence = quotes.filter((quote, index) => quotes.findIndex((q) => q.quote === quote.quote && q.source === quote.source) === index);
         } else if (field === "deliverable" && entry.state === "confirmed" && previous) {
+          // "MVP" narrows the scope of an already identified product; it does not
+          // replace the product's domain or create a competing deliverable.
+          const isMvpQualifier = normalize(entry.item.value) === "mvp" &&
+            /\b(?:app|application|website|web app|web application)\b/i.test(previous.item.value);
+          if (isMvpQualifier) {
+            const baseValue = previous.item.value.replace(/^(?:a|an|the)\s+/i, "");
+            entry.item.value = /^mvp\b/i.test(baseValue) ? baseValue : `MVP ${baseValue}`;
+            entry.item.evidence = [
+              ...previous.item.evidence.map((item) => ({ ...item, active: true })),
+              ...entry.item.evidence,
+            ];
+            entry.item.conflict = false;
+            entry.item.verification = "supported";
+            entry.item.reason = "The MVP reply clarifies the scope of the existing deliverable.";
+            entry.item.question = "";
+          } else {
           const oldWords = normalize(previous.item.value).split(" ");
           const newWords = normalize(entry.item.value).split(" ");
           const oldIsMoreSpecific = oldWords.length >= newWords.length && newWords.every((word) => oldWords.includes(word));
@@ -222,6 +256,7 @@
               entry.item.reason = "The source contains conflicting deliverable statements. Ask the client which applies.";
               entry.item.question = "Which deliverable should we use?";
             }
+          }
           }
         } else if (previous) {
           const additive = ["core_features", "content_owner"].includes(field);

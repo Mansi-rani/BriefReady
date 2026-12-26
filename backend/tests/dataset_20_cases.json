@@ -291,5 +291,22 @@
     "conflicts": [
       "budget"
     ]
+  },
+  {
+    "id": "R3_BAKERY_MIXED",
+    "group": "adversarial",
+    "text": "We need a website for our bakery. Customers should be able to browse cakes and place orders online. We may add delivery tracking later. We want to launch in three weeks. Our budget is around ₹40,000, but the owner also mentioned ₹60,000. We can provide product photos, but we are not sure who will write the website content. The website should not include a mobile application.",
+    "confirmed": [
+      "deliverable",
+      "core_features",
+      "launch_date"
+    ],
+    "unclear": [
+      "budget",
+      "content_owner"
+    ],
+    "conflicts": [
+      "budget"
+    ]
   }
 ]
