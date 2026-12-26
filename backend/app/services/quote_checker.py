@@ -124,7 +124,10 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             and allow_bare_launch_date
             and normalize(statement) == normalize(candidate.value)
         )
-        if not bare_launch_reply:
+        kickoff_anchor = field == "launch_date" and bool(re.search(
+            r"\b(?:project\s+)?kickoff\s+date\b", statement, re.I
+        ))
+        if not (bare_launch_reply or kickoff_anchor):
             return False, "The surrounding statement does not establish this field."
     value_span = quote_span(statement, candidate.value)
     if value_span:
@@ -478,7 +481,7 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
         return "unclear", new.model_copy(update={"evidence": evidence})
     old_values = {comparable(field, e.value) for e in old.evidence if e.value and e.active}
     new_values = {comparable(field, e.value) for e in new.evidence if e.value}
-    same = comparable(field, old.value) == comparable(field, new.value)
+    same = comparable(field, old.value) == comparable(field, new.value) or same_requirement(field, old.value, new.value)
     explicit = any(RESOLUTION.search(e.statement) for e in new.evidence)
     additive = field in {"core_features", "content_owner", "scope", "usage"}
     if additive:
@@ -508,7 +511,8 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
                         for value in resolved_values)
             )
             excluded_by_reply = (
-                entry.source != "reply"
+                entry not in new.evidence
+                and not value_is_negated(entry.statement, entry.value)
                 and any(
                     exclusion_covers(field, entry.value, exclusion)
                     for exclusion in new.evidence
@@ -554,6 +558,28 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
             "value": "; ".join(tentative_values) or new.value,
             "evidence": combined,
         })
+    # A kickoff date anchors a previously agreed relative delivery duration.
+    if field == "launch_date" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
+        duration_match = re.search(r"\b(\d+)\s+days?\b", " ".join(e.statement for e in old.evidence if e.active), re.I)
+        kickoff_entry = next((entry for entry in new.evidence
+                              if re.search(r"\b(?:project\s+)?kickoff\s+date\b", entry.statement, re.I)), None)
+        kickoff_match = re.search(
+            r"\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b",
+            kickoff_entry.statement, re.I,
+        ) if kickoff_entry else None
+        if duration_match and kickoff_match:
+            from datetime import date, timedelta
+            from calendar import month_name
+            kickoff = date(int(kickoff_match.group(3)), list(month_name).index(kickoff_match.group(2).capitalize()), int(kickoff_match.group(1)))
+            target = kickoff + timedelta(days=int(duration_match.group(1)))
+            combined = f"{duration_match.group(1)} days from kickoff ({kickoff.day} {kickoff.strftime('%B %Y')}; target {target.day} {target.strftime('%B %Y')})"
+            return "confirmed", new.model_copy(update={
+                "value": combined, "evidence": merge_evidence(old.evidence, new.evidence),
+                "conflict": False, "verification": "supported",
+                "reason": "The agreed delivery duration is anchored to the supplied project kickoff date.",
+                "question": "",
+            })
+
     # MVP is a scope qualifier for an already identified product, not a competing
     # deliverable. Preserve the original domain-specific product and apply the
     # newly confirmed MVP qualifier without discarding either evidence source.
