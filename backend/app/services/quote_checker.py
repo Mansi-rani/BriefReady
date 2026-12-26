@@ -627,9 +627,9 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
     if field == "deliverable" and status == "confirmed" and old_status in {"confirmed", "unclear"}:
         statements = " ".join(entry.statement for entry in evidence)
         has_website_bundle = bool(
-            re.search(r"\b(?:website|web application|web app)\\b", statements, re.I)
-            and re.search(r"\bsource code\\b", statements, re.I)
-            and not re.search(r"\bor\\b", statements, re.I)
+            re.search(r"\b(?:website|web application|web app)\b", statements, re.I)
+            and re.search(r"\bsource code\b", statements, re.I)
+            and not re.search(r"\bor\b", statements, re.I)
         )
         if has_website_bundle:
             active_values = list(dict.fromkeys(
