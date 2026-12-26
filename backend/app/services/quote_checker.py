@@ -385,7 +385,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 entry.statement, re.I,
             ))
             excluded_platform = field == "platform" and value_is_negated(entry.statement, entry.value)
-            if value_span and candidate.value not in values and not future_addition and not reference_context and not excluded_platform:
+            if value_span and candidate.value not in values and not future_addition and not reference_context and not excluded_platform and not (field == "core_features" and excluded):
                 if field == "deliverable":
                     candidate_words = set(normalize(candidate.value).split())
                     # Keep the most informative wording when an extractor also returns
