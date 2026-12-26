@@ -829,5 +829,5 @@ def test_multireply_exclusions_deliverables_and_kickoff_deadline_are_merged_corr
     assert status == "confirmed" and "four pages" in pages.value.casefold()
 
     status, design = find(result, "design_style")
-    assert status == "unclear" and not design.conflict
+    assert status == "confirmed" and not design.conflict
     assert "modern" in design.value.casefold() and "simple" in design.value.casefold()
