@@ -60,8 +60,8 @@
         const statement = sentenceAt(text, match.index, match.index + match[0].length);
         // Supplying photographs/assets is not the same as taking responsibility
         // for writing the site's copy. Keep asset-only statements out of this field.
-        if (/\\b(?:photos?|photography|images?)\\b/i.test(match[0]) &&
-            !/\\b(?:content|copy|written text|website text|descriptions?|menu text)\\b/i.test(match[0])) return false;
+        if (/\b(?:photos?|photography|images?)\b/i.test(match[0]) &&
+            !/\b(?:content|copy|written text|website text|descriptions?|menu text)\b/i.test(match[0])) return false;
       }
       if (field === "deliverable") {
         const beforeMatch = text.slice(0, match.index);
