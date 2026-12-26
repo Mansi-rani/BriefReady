@@ -68,6 +68,27 @@ assert.equal(resolvedDeliverable.unclear.some((x) => x.field === "deliverable"),
 assert.equal(resolvedDeliverable.confirmed.find((x) => x.field === "deliverable").value, "website");
 assert.equal(resolvedDeliverable.confirmed.find((x) => x.field === "deliverable").evidence.some((x) => x.active === false), true);
 
+
+const bakeryScope = globalThis.BriefReadyLocal.analyse({
+  client_text: "We need a website for our bakery. Customers should be able to browse cakes and place orders online. We may add delivery tracking later. We want to launch in three weeks. Our budget is around ₹40,000, but the owner also mentioned ₹60,000. We can provide product photos, but we are not sure who will write the website content. The website should not include a mobile application.",
+  project_type: "web",
+}).analysis;
+const bakeryConfirmed = Object.fromEntries(bakeryScope.confirmed.map((item) => [item.field, item]));
+const bakeryUnclear = Object.fromEntries(bakeryScope.unclear.map((item) => [item.field, item]));
+assert.match(bakeryConfirmed.deliverable.value, /website/i);
+assert.doesNotMatch(bakeryConfirmed.deliverable.value, /mobile application/i);
+assert.equal(bakeryUnclear.deliverable, undefined);
+assert.match(bakeryConfirmed.core_features.value, /browse cakes/i);
+assert.match(bakeryConfirmed.core_features.value, /place orders/i);
+assert.doesNotMatch(bakeryConfirmed.core_features.value, /delivery tracking/i);
+assert.equal(bakeryConfirmed.launch_date.value, "three weeks");
+assert.equal(bakeryUnclear.budget.conflict, true);
+assert.match(bakeryUnclear.content_owner.value, /not sure who will write/i);
+assert.doesNotMatch(bakeryUnclear.content_owner.value, /provide product photos/i);
+assert.ok(bakeryScope.questions.some((item) => item.field === "budget"));
+assert.ok(bakeryScope.questions.some((item) => item.field === "content_owner"));
+assert.ok(bakeryScope.questions.every((item) => item.field !== "deliverable"));
+
 console.log(`Browser-only extractor passed ${cases.length} labelled cases and reply checks.`);
 
 const dayFirstDate = globalThis.BriefReadyLocal.analyse({
