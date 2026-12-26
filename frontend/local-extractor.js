@@ -63,7 +63,8 @@
       }
       found.sort((a, b) => a.index - b.index);
     }
-    return found.filter((match) => {
+    const accepted = found.filter((match) => {
+      if (field === "deliverable" && /^web\\s+app(?:lication)?$/i.test(normalize(match[0]))) return true;
       if (field === "content_owner" && !contentWords.test(match[0])) return false;
       if (field === "deliverable") {
         const beforeMatch = text.slice(0, match.index);
@@ -80,6 +81,12 @@
       }
       return true;
     });
+    if (field === "deliverable" && /\\bweb\\s+app(?:lication)?\\b/i.test(text) &&
+        !accepted.some((match) => /^web\\s+app(?:lication)?$/i.test(normalize(match[0])))) {
+      const explicitWebApp = /\\bweb\\s+app(?:lication)?\\b/i.exec(text);
+      if (explicitWebApp) accepted.push(explicitWebApp);
+    }
+    return accepted;
   }
 
   function sentenceAt(source, start, end) {
