@@ -41,8 +41,13 @@ try:
     assert bakery_analysis["readiness"] == {"confirmed": 3, "total": 7, "unclear": 2, "missing": 2, "percentage": 42.9}
     assert bakery_fields["deliverable"]["verification"] == "supported"
     assert "delivery tracking" not in bakery_fields["core_features"]["value"].casefold()
+    assert bakery_fields["deliverable"]["verification"] == "supported"
+    assert "mobile application" not in bakery_fields["deliverable"]["value"].casefold()
     assert bakery_fields["budget"]["conflict"] and bakery_fields["budget"]["verification"] == "unsupported"
     assert bakery_fields["content_owner"]["verification"] == "unsupported"
+    assert "not sure who will write" in bakery_fields["content_owner"]["value"].casefold()
+    assert "product photos" not in bakery_fields["content_owner"]["value"].casefold()
+    assert {question["field"] for question in bakery_analysis["questions"]} == {"budget", "content_owner", "design_style", "page_count"}
     assert bakery_fields["design_style"]["verification"] == "missing"
     assert bakery_fields["page_count"]["verification"] == "missing"
     assert not any("mobile application" in field["value"].casefold() for field in bakery_fields.values())
