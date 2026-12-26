@@ -171,6 +171,22 @@
           const quotes = [...previous.item.evidence, ...entry.item.evidence];
           entry.item.evidence = quotes.filter((quote, index) => quotes.findIndex((q) => q.quote === quote.quote && q.source === quote.source) === index);
         } else if (field === "deliverable" && entry.state === "confirmed" && previous) {
+          // "MVP" narrows the scope of an already identified product; it does not
+          // replace the product's domain or create a competing deliverable.
+          const isMvpQualifier = normalize(entry.item.value) === "mvp" &&
+            /\b(?:app|application|website|web app|web application)\b/i.test(previous.item.value);
+          if (isMvpQualifier) {
+            const baseValue = previous.item.value.replace(/^(?:a|an|the)\s+/i, "");
+            entry.item.value = /^mvp\b/i.test(baseValue) ? baseValue : `MVP ${baseValue}`;
+            entry.item.evidence = [
+              ...previous.item.evidence.map((item) => ({ ...item, active: true })),
+              ...entry.item.evidence,
+            ];
+            entry.item.conflict = false;
+            entry.item.verification = "supported";
+            entry.item.reason = "The MVP reply clarifies the scope of the existing deliverable.";
+            entry.item.question = "";
+          } else {
           const oldWords = normalize(previous.item.value).split(" ");
           const newWords = normalize(entry.item.value).split(" ");
           const oldIsMoreSpecific = oldWords.length >= newWords.length && newWords.every((word) => oldWords.includes(word));
@@ -222,6 +238,7 @@
               entry.item.reason = "The source contains conflicting deliverable statements. Ask the client which applies.";
               entry.item.question = "Which deliverable should we use?";
             }
+          }
           }
         } else if (previous) {
           const additive = ["core_features", "content_owner"].includes(field);
