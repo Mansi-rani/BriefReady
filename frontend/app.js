@@ -569,6 +569,11 @@ $("copy-brief").addEventListener("click", () => {
   const lines = [`BriefReady · ${state.response.project_type} project`, `${a.readiness.confirmed}/${a.readiness.total} required fields confirmed`,
     "", "Original client message", state.response.client_text];
   if (state.sample) lines.unshift("Cached sample");
+  const replyHistory = [...(state.response.prior_replies || []), state.response.reply_text].filter(Boolean);
+  if (replyHistory.length) {
+    lines.push("", "Client reply history");
+    replyHistory.forEach((reply, index) => lines.push(`Reply ${index + 1}`, reply));
+  }
   groups.forEach((group) => {
     if (!a[group].length) return;
     lines.push("", groupNames[group]);
