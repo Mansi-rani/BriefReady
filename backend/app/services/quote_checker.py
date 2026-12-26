@@ -205,7 +205,15 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         if not request_word and not starts_as_item and not fragment:
             return False, "The statement does not clearly request this requirement."
     if field == "design_style" and not STYLE_REFERENCE.search(candidate.value):
-        return False, "A style adjective needs a concrete reference or brand guidelines."
+        # A directly stated design decision is valid evidence even without an
+        # external reference site or brand guideline (for example, "design
+        # should be modern and simple" or "retain the modern design").
+        explicit_design_direction = bool(
+            re.search(r"\b(?:design|style|look|appearance|visuals?)\b", statement, re.I)
+            and re.search(r"\b(?:should|must|be|is|keep|retain|prefer|use|want|needs? to be)\b", statement, re.I)
+        )
+        if not explicit_design_direction:
+            return False, "A style adjective needs a concrete reference or an explicit design decision."
     return True, "The cited statement directly supports this value."
 
 
