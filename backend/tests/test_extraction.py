@@ -130,8 +130,8 @@ def test_reply_history_uses_latest_value():
 def test_dataset_is_complete_and_labels_are_valid():
     cases = json.loads(DATASET.read_text(encoding="utf-8"))
     assert len(cases) == len({case["id"] for case in cases}) == 21
-    assert sum(case["group"] == "ordinary" for case in cases) == 11
-    assert sum(case["group"] == "adversarial" for case in cases) == 10
+    assert sum(case["group"] == "ordinary" for case in cases) == 10
+    assert sum(case["group"] == "adversarial" for case in cases) == 11
     for case in cases:
         confirmed, unclear, conflicts = map(set, (case["confirmed"], case["unclear"], case["conflicts"]))
         assert not confirmed & unclear
