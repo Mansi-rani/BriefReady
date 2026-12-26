@@ -606,11 +606,11 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
         active_evidence = [entry for entry in evidence if entry.active]
         bundle_text = " ".join(entry.statement for entry in active_evidence).casefold()
         has_mobile_web_bundle = (
-            bool(re.search(r"\b(?:separate|also|alongside|as well as|in addition to)\\b", bundle_text))
-            and bool(re.search(r"\bmobile\s+(?:app|application)\\b", bundle_text))
-            and bool(re.search(r"\bweb\s+(?:app|application)\\b", bundle_text))
+            bool(re.search(r"\b(?:separate|also|alongside|as well as|in addition to)\b", bundle_text))
+            and bool(re.search(r"\bmobile\s+(?:app|application)\b", bundle_text))
+            and bool(re.search(r"\bweb\s+(?:app|application)\b", bundle_text))
         )
-        if has_mobile_web_bundle and status == "confirmed":
+        if has_mobile_web_bundle:
             bundle_values = list(dict.fromkeys(
                 entry.value for entry in active_evidence
                 if entry.value and entry.supported and not value_is_negated(entry.statement, entry.value)
