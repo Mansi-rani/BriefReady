@@ -115,6 +115,9 @@
       for (const match of found) {
         const quote = match[0].trim();
         if (!quote || quote.length > 500) continue;
+        const extractedValue = field === "deliverable"
+          ? quote.replace(/^(?:(?:we|i)\\s+)?(?:want|need|would like|are looking for|looking for|require|request)\\s+(?:(?:to)\\s+)?(?:a|an|the)\\s*/i, "")
+          : quote;
         const start = source.indexOf(quote);
         const sentence = sentenceAt(source, start, start + quote.length);
         if (rule.context && !new RegExp(rule.context, "i").test(sentence)) issues.push("The surrounding text does not establish this field.");
@@ -122,15 +125,15 @@
         else if (sentence.trim().endsWith("?") || /^\s*(?:can you|could you|would you|will you|do you|did you|what|which|who|where|when|how|should we)\b/i.test(sentence)) issues.push("This is a question, not a confirmed client requirement.");
         else if (field === "design_style" && !styleReference.test(quote)) issues.push("A style adjective needs a concrete reference or brand guidelines.");
         if (!evidence.some((entry) => entry.quote === quote)) evidence.push({ quote, source: origin });
-        if (!values.includes(quote)) {
+        if (!values.includes(extractedValue)) {
           if (field === "deliverable") {
-            const words = new Set(normalize(quote).split(" "));
+            const words = new Set(normalize(extractedValue).split(" "));
             if ([...values].some((value) => [...words].every((word) => normalize(value).split(" ").includes(word)))) continue;
             for (let i = values.length - 1; i >= 0; i--) {
               if (normalize(values[i]).split(" ").every((word) => words.has(word))) values.splice(i, 1);
             }
           }
-          values.push(quote);
+          values.push(extractedValue);
         }
       }
       if (!values.length) continue;
@@ -192,6 +195,13 @@
           const hasSupersededEvidence = previous.item.evidence.some((item) => item.active === false);
           const explicitlyResolves = (hasSupersededEvidence || previous.item.conflict) &&
             /(?:actually|finally|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled)/i.test(text);
+          if (/\\bmvp\\b|minimum viable product/i.test(text)) {
+            entry.item.value = "MVP";
+            entry.item.conflict = false;
+            entry.item.verification = "supported";
+            entry.item.reason = "";
+            entry.item.question = "";
+          }
           if (replacesPrior) {
             // An explicit "X instead of Y" is a replacement, not an unresolved conflict.
             // Keep the client's new choice active and mark the superseded evidence inactive.
