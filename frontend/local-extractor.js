@@ -170,6 +170,20 @@
         verification: conflict || issues.length ? "unsupported" : "supported",
       } };
     }
+    // Last-resort literal capture for a clearly named web application. This keeps
+    // the browser-only extractor aligned with the backend for "web app" wording.
+    if (fields.includes("deliverable") && !results.deliverable) {
+      const match = /\\bweb\\s+app(?:lication)?\\b/i.exec(source);
+      if (match) {
+        const quote = match[0];
+        const rule = ruleFor("deliverable", project);
+        results.deliverable = { state: "confirmed", item: {
+          field: "deliverable", label: rule.label, value: quote, evidence: [{ quote, source: origin }],
+          reason: "", question: "", priority: rule.priority, reviewed: false, conflict: false,
+          verification: "supported",
+        } };
+      }
+    }
     return results;
   }
 
