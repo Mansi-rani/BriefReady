@@ -263,3 +263,6 @@ dialog::backdrop { background: #122b3380; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+.brief-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+@media (max-width: 540px) { .brief-actions { width: 100%; } .brief-actions button { flex: 1; } }
