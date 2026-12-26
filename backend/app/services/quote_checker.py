@@ -5,7 +5,7 @@ import re
 from ..schemas import Analysis, BriefField, Candidate, Change, Evidence, ProjectType, Question, Readiness
 from .field_rules import RULES, STYLE_REFERENCE, TEMPLATES, explicit_features, field_matches, project_fields, rule_for
 
-TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering|haven't decided|have not decided|not decided|may\s+(?:include|use|offer|support|want|need|be included|be added))\b", re.I)
+TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering|haven't decided|have not decided|not decided|may\s+(?:add|include|use|offer|support|want|need|be included|be added))\b", re.I)
 NEGATIVE = re.compile(r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|don['’]t|doesn['’]t|won['’]t)\b", re.I)
 RESOLUTION = re.compile(r"\b(?:actually|final|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|now|extend(?:ed|s)?|accept(?:ed)?|remains|replace(?:d|s)?)\b", re.I)
 LIMIT = re.compile(r"\b(?:only|limited to|exclud(?:e|es|ed|ing)|without)\b", re.I)
@@ -85,7 +85,12 @@ def value_is_negated(statement: str, value: str) -> bool:
         re.I,
     ) or re.search(
         r"\b(?:do|does|did|will|would|should)\s+not\s+"
-        r"(?:need|want|require|include|use|support)\s+(?:a\s+|an\s+|the\s+)?$",
+        r"(?:need|want|require|include|contain|have|use|support|offer)\s+"
+        r"(?:(?:a|an|the|any)\s+)?(?:[\w'-]+\s+){0,3}$",
+        prefix,
+        re.I,
+    ) or re.search(
+        r"\bnot\s+(?:required|needed|included|wanted|supported)\s*$",
         prefix,
         re.I,
     )
@@ -381,6 +386,16 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             if not span:
                 issues.append("The claimed quote could not be found in the source.")
                 continue
+            candidate_value_span = quote_span(span.group(), candidate.value)
+            if field == "deliverable" and candidate_value_span:
+                candidate_statement = statement_at(
+                    source,
+                    span.start() + candidate_value_span.start(),
+                    span.start() + candidate_value_span.end(),
+                )
+                # An explicitly excluded deliverable is scope context, not a competing choice.
+                if value_is_negated(candidate_statement, candidate.value):
+                    continue
             valid, reason = supported(field, candidate, source, span,
                                       allow_bare_launch_date=allow_bare_launch_date and field == "launch_date")
             value_span = quote_span(span.group(), candidate.value)
