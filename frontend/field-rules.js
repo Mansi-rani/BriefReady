@@ -5,7 +5,7 @@ globalThis.BriefReadyRules = {
       "label": "Deliverable",
       "question": "What exactly should we deliver?",
       "priority": 1,
-      "pattern": "\\b(?:(?:modern|responsive|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\\s+){0,3}(?:dental clinic site|clinic website|clinic site|website|web site|web app(?:lication)?|web portal|landing page|online store|admin dashboard|MVP(?:\\s+(?:web|mobile)\\s+app)?|mobile app(?:lication)?|(?!(?:we|i|want|need|to|develop|build|create|design|deliver|make|please|the|a|an|should|must|can|will|launch|first|version)\\b)(?:[a-z][a-z0-9-]*\\s+){1,3}app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit)\\b",
+      "pattern": "\\b(?:(?:modern|responsive|working|new|simple|online|e-commerce|ecommerce|bakery|restaurant|booking|portfolio|business|retail|educational|healthcare|logistics|mobile|brand)\\s+){0,3}(?:dental clinic site|clinic website|clinic site|website|web site|web app(?:lication)?|web portal|landing page|online store|admin dashboard|MVP(?:\\s+(?:web|mobile)\\s+app)?|mobile app(?:lication)?|(?!(?:we|i|want|need|to|develop|build|create|design|deliver|make|please|the|a|an|should|must|can|will|launch|first|version)\\b)(?:[a-z][a-z0-9-]*\\s+){1,3}app(?:lication)?|app(?:lication)?|logo|brand identity|branding kit|source code(?: handover| delivery)?)\\b",
       "context": ""
     },
     "core_features": {
@@ -19,7 +19,7 @@ globalThis.BriefReadyRules = {
       "label": "Design style",
       "question": "Can you share brand guidelines or a design reference?",
       "priority": 3,
-      "pattern": "\\b(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|(?:brand|design) guidelines|https?://[^\\s,;]+)\\b",
+      "pattern": "\\b(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|simple design|simple|(?:brand|design) guidelines|https?://[^\\s,;]+)\\b",
       "context": ""
     },
     "launch_date": {
