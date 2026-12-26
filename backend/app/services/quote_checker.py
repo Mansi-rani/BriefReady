@@ -632,16 +632,23 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
             and not re.search(r"\bor\b", statements, re.I)
         )
         if has_website_bundle:
+            # Earlier evidence may have been marked inactive by a provisional
+            # deliverable conflict. The explicit website + source-code bundle
+            # confirms that these compatible descriptions belong together.
+            bundle_evidence = [
+                entry.model_copy(update={"active": True})
+                if entry.value and entry.supported and not value_is_negated(entry.statement, entry.value)
+                else entry
+                for entry in evidence
+            ]
             active_values = list(dict.fromkeys(
-                entry.value for entry in evidence
-                if entry.value and entry.supported and entry.active
+                entry.value for entry in bundle_evidence
+                if entry.value and entry.active and entry.supported
                 and not value_is_negated(entry.statement, entry.value)
             ))
-            if not active_values:
-                active_values = list(dict.fromkeys(entry.value for entry in new.evidence if entry.value))
             return "confirmed", old.model_copy(update={
                 "value": "; ".join(active_values),
-                "evidence": evidence,
+                "evidence": bundle_evidence,
                 "conflict": False,
                 "verification": "supported",
                 "reason": "The website and source-code handover are compatible parts of the deliverable.",
