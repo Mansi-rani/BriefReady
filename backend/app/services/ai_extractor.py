@@ -88,7 +88,7 @@ class ClaudeExtractor:
             "that maps to the available fields. For core_features, include EACH distinct requested "
             "capability, including novel or domain-specific features not in a keyword list. "
             "Do not invent standard features or fill gaps from assumptions. "
-            "Return JSON only: {\\"candidates\\":[{\\"field\\":...,\\"value\\":...,\\"quote\\":...,\\"tentative\\":false}]}. "
+            'Return JSON only: {"candidates":[{"field":...,"value":...,"quote":...,"tentative":false}]}. '
             "Each value must be an exact substring of quote, and quote an exact substring of the "
             "client text. Use one candidate per requirement and preserve both sides of conflicts. "
             "Set tentative=true when the source makes that specific value approximate, proposed, "
