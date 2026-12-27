@@ -38,6 +38,7 @@ h1, h2, h3, p { margin: 0; }
 svg { display: block; }
 .ui-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
+.field-error { color: #9a352c; font-size: 12px; font-weight: 650; margin: 7px 0 0; }
 .save-note { color: var(--muted); font-size: 11px; font-weight: 650; white-space: nowrap; }
 #local-save-toggle { font-size: 12px; padding: 8px 10px; }
 button, select, textarea { touch-action: manipulation; }
