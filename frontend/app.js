@@ -171,8 +171,9 @@ function showDisconnected() {
 async function probeApi() {
   try {
     const health = await request("/health");
-    if (health.status !== "ok" || !["local", "claude"].includes(health.extraction_mode)) throw new Error("Unexpected API status.");
-    showApiMode(health.extraction_mode);
+    const activeEngine = health.active_engine || health.extraction_mode;
+    if (health.status !== "ok" || !["local", "claude"].includes(activeEngine)) throw new Error("Unexpected API status.");
+    showApiMode(activeEngine);
     return true;
   } catch (_) { showDisconnected(); return false; }
 }
