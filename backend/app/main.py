@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .schemas import AnalyseRequest, AnalyseResponse, ReviewRequest, ReviewResponse
-from .services.ai_extractor import ExtractionError, LocalExtractor, create_extractor
+from .services.ai_extractor import ClaudeExtractor, ExtractionError, LocalExtractor, create_extractor
 from .services.field_rules import project_fields
 from .services.quote_checker import build_analysis
 from .services.checklist import build_checklist
@@ -88,7 +88,10 @@ def analyse_request(payload: AnalyseRequest, extractor, engine: str) -> AnalyseR
 
 @app.get("/health")
 def health():
+    configured_engine = "claude" if settings.anthropic_api_key and settings.claude_model else "local"
     return {"status": "ok", "extraction_mode": settings.extraction_mode,
+            "active_engine": configured_engine if settings.extraction_mode == "auto" else settings.extraction_mode,
+            "ai_configured": bool(settings.anthropic_api_key and settings.claude_model),
             "build_commit": os.getenv("RENDER_GIT_COMMIT", os.getenv("VERCEL_GIT_COMMIT_SHA", "unknown"))}
 
 
@@ -102,7 +105,8 @@ def example():
 def analyse(payload: AnalyseRequest):
     try:
         extractor = create_extractor(settings)
-        return analyse_request(payload, extractor, settings.extraction_mode)
+        engine = "claude" if isinstance(extractor, ClaudeExtractor) else "local"
+        return analyse_request(payload, extractor, engine)
     except ExtractionError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
