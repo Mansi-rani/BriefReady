@@ -30,7 +30,7 @@ RULES = {
         rf"(?:(?:not sure about|unsure about|undecided about|haven't decided on|have not decided on)\s+(?:the\s+)?budget|budget\s+(?:is\s+)?(?:not sure|undecided|not decided|not finali[sz]ed)|(?:(?:around|about|approximately|up to|under|at most)\s+)?(?:\bbetween\s+{MONEY_AMOUNT}\s+and\s+{RANGE_END}|{MONEY_AMOUNT}(?:\s*(?:to|[-–—])\s*{RANGE_END})?))",
         r"\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\b"),
     "content_owner": FieldRule("Content ownership", "Who will supply the copy, images, and brand assets?", 2,
-        r"\bnot sure who will (?:write|provide|supply|create|prepare)\s+(?:the\s+)?(?:website\s+)?(?:content|copy|text|descriptions?)\b|\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\s+(?:will|shall|must|should|can|need to|are to)\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\s+[^,.;!?]+|\b(?:content|copy|text|photos?|images?|assets?)\s+(?:I|we|hum|client|agency)\s+(?:will\s+)?(?:provide|supply|write|create|produce|deliver|handle)(?:\s+kar(?:enge|unga|ungi))?\b|\b(?:we|our team|I)\s+expect\s+(?:your|the)\s+team\s+to\s+(?:write|create|prepare|produce|provide)\s+[^,.;!?]+"),
+        r"\bnot sure who will (?:write|provide|supply|create|prepare)\s+(?:the\s+)?(?:website\s+)?(?:content|copy|text|descriptions?|product information)\b|\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\s+(?:will|shall|must|should|can|need to|are to)\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\s+[^,.;!?]+|\b(?:content|copy|text|photos?|images?|assets?)\s+(?:I|we|hum|client|agency)\s+(?:will\s+)?(?:provide|supply|write|create|produce|deliver|handle)(?:\s+kar(?:enge|unga|ungi))?\b|\b(?:we|our team|I)\s+expect\s+(?:your|the)\s+team\s+to\s+(?:write|create|prepare|produce|provide)\s+[^,.;!?]+"),
     "page_count": FieldRule("Page count", "How many pages should the website include?", 2,
         rf"\b{NUMBER}\s+(?:web\s+)?pages?\b|\b(?:home|about|services|contact)(?:\s*,\s*(?:home|about|services|contact)){{1,3}}\s*,?\s+and\s+(?:home|about|services|contact)\s+pages?\b"),
     "platform": FieldRule("Target platforms", "Should the app support iOS, Android, or both?", 2,
@@ -79,7 +79,7 @@ def project_fields(project_type):
     return TEMPLATES[project_type] + OPTIONAL_FIELDS
 
 STYLE_REFERENCE = re.compile(r"https?://[^\s,;]+|\b(?:brand|design) guidelines\b", re.I)
-CONTENT_WORDS = re.compile(r"\b(?:content|copy|text|photos?|photography|images?|assets?|logo|branding|menu|descriptions?)\b", re.I)
+CONTENT_WORDS = re.compile(r"\b(?:content|copy|text|photos?|photography|images?|assets?|logo|branding|menu|descriptions?|product information)\b", re.I)
 FEATURE_LIST = re.compile(r"\b(?:features?|functionality)\s*(?:will include|includes?|are|:)\s*([^.;!?\n]+)", re.I)
 
 
@@ -132,7 +132,7 @@ def field_matches(field: str, text: str):
             )
             writer_uncertain = bool(re.search(
                 r"\bnot sure who will (?:write|provide|supply|create|prepare)\s+"
-                r"(?:the\s+)?(?:website\s+)?(?:content|copy|text|descriptions?)\b",
+                r"(?:the\s+)?(?:website\s+)?(?:content|copy|text|descriptions?|product information)\b",
                 text, re.I,
             ))
             if asset_only and writer_uncertain:
