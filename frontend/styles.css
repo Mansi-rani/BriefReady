@@ -266,3 +266,16 @@ dialog::backdrop { background: #122b3380; }
 
 .brief-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 @media (max-width: 540px) { .brief-actions { width: 100%; } .brief-actions button { flex: 1; } }
+
+.checklist-section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.checklist-heading, .checklist-note { grid-column: 1 / -1; }
+.checklist-heading { color: var(--ink); font-size: 14px; font-weight: 750; }
+.checklist-note { color: var(--muted); font-size: 12px; line-height: 1.45; margin: -3px 0 4px; }
+.requirement-card { gap: 7px; }
+.requirement-status { flex: none; border-radius: 999px; padding: 3px 7px; background: var(--slate-light); color: var(--slate); font-size: 10px; font-weight: 750; text-transform: capitalize; }
+.status-confirmed { background: var(--accent-light); color: var(--accent-dark); }
+.status-unclear, .status-deferred { background: var(--amber-light); color: var(--amber); }
+.status-excluded, .status-missing { background: var(--slate-light); color: var(--slate); }
+.requirement-quote { margin: 0; color: var(--ink); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 790px) { .checklist-section { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .checklist-section { grid-template-columns: 1fr; } }

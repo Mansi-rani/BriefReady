@@ -99,6 +99,7 @@ class Analysis(StrictModel):
     questions: list[Question]
     changed_fields: list[FieldName] = Field(default_factory=list)
     history: list[Change] = Field(default_factory=list)
+    requirements: list[dict] = Field(default_factory=list)
 
 class ReviewRequest(StrictModel):
     request: AnalyseRequest

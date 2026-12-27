@@ -271,6 +271,46 @@ function fieldCard(item, group) {
   return card;
 }
 
+function renderChecklist(container, requirements) {
+  if (!requirements.length) return;
+
+  const section = element("section", "checklist-section");
+  const heading = element("div", "checklist-heading", "Detected requirements checklist");
+  section.append(heading);
+
+  const note = element(
+    "p",
+    "checklist-note",
+    "Items detected in the client message and replies. Review each status against the original wording."
+  );
+  section.append(note);
+
+  requirements.forEach((item) => {
+    const status = ["confirmed", "unclear", "excluded", "deferred", "missing"].includes(item.status)
+      ? item.status
+      : "unclear";
+
+    const card = element("article", `field-card requirement-card requirement-${status}`);
+    const top = element("div", "field-top");
+    top.append(element("div", "field-name", item.name || "Requirement"));
+    top.append(element("span", `requirement-status status-${status}`, status));
+    card.append(top);
+
+    (item.history || []).forEach((entry) => {
+      const origin = entry.source === "client"
+        ? "Original client message"
+        : `Reply ${(entry.reply_index ?? 0) + 1}`;
+      const quote = element("p", "requirement-quote", `"${entry.quote || ""}"`);
+      const source = element("div", "verification-label", `${origin} - ${entry.status || "detected"}`);
+      card.append(quote, source);
+    });
+
+    section.append(card);
+  });
+
+  container.append(section);
+}
+
 function renderReview() {
   const container = $("review-content");
   container.replaceChildren();
@@ -324,6 +364,9 @@ function renderReview() {
     container.append(section);
   });
   if (state.tab !== "all" && !analysis[state.tab].length) container.append(element("div", "empty-state", "No fields in this state."));
+  if (state.tab === "all") {
+    renderChecklist(container, analysis.requirements || []);
+  }
   updateControls();
 }
 
