@@ -152,9 +152,12 @@ async function request(path, body) {
 
 function showApiMode(mode) {
   document.body.dataset.connection = "connected";
+  const aiEnabled = mode === "claude";
   $("mode-note").replaceChildren(element("span", "status-dot"), document.createTextNode(
-    mode === "claude" ? "API · Claude mode" : "API · Local mode"));
-  $("mode-note").title = "The API is reachable. Analysis uses the configured extraction mode.";
+    aiEnabled ? "API · Claude AI" : "API · Local rules"));
+  $("mode-note").title = aiEnabled
+    ? "Semantic AI extraction is active. Client messages are sent to the configured AI provider."
+    : "Local keyword rules are active. They work offline but have limited language and feature coverage; configure the AI provider for broader requests.";
   $("connection-retry").hidden = true;
   $("local-server-link").hidden = true;
 }
