@@ -1,5 +1,6 @@
+from app.config import Settings
 from app.schemas import Candidate
-from app.services.ai_extractor import LocalExtractor
+from app.services.ai_extractor import LocalExtractor, create_extractor
 from app.services.field_rules import field_matches
 from app.services.quote_checker import build_analysis
 
@@ -104,3 +105,13 @@ def test_semantic_tentative_candidate_stays_unclear():
     result = build_analysis(source, "", "web", [candidate], [], {})
     feature = by_field(result)["core_features"]
     assert feature in result.unclear
+
+
+
+def test_auto_mode_uses_local_extractor_when_provider_is_not_configured():
+    extractor = create_extractor(Settings(
+        extraction_mode="auto",
+        anthropic_api_key="",
+        claude_model="",
+    ))
+    assert isinstance(extractor, LocalExtractor)
