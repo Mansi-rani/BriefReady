@@ -13,7 +13,7 @@ class Settings:
     extraction_mode: str = os.getenv("EXTRACTION_MODE", "auto").lower()
     anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "")
     claude_model: str = os.getenv("CLAUDE_MODEL", "")
-    max_tokens: int = int(os.getenv("CLAUDE_MAX_TOKENS", "1024"))
+    max_tokens: int = int(os.getenv("CLAUDE_MAX_TOKENS", "4096"))
     claude_max_requests: int = int(os.getenv("CLAUDE_MAX_REQUESTS", "25"))
 
 
