@@ -10,7 +10,7 @@ load_dotenv()
 
 @dataclass(frozen=True)
 class Settings:
-    extraction_mode: str = os.getenv("EXTRACTION_MODE", "local").lower()
+    extraction_mode: str = os.getenv("EXTRACTION_MODE", "auto").lower()
     anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "")
     claude_model: str = os.getenv("CLAUDE_MODEL", "")
     max_tokens: int = int(os.getenv("CLAUDE_MAX_TOKENS", "1024"))
