@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from types import SimpleNamespace
 import pytest
 
 from app import main
@@ -83,3 +84,25 @@ def test_round3_bakery_mixed_scope_regression():
     assert fields["page_count"]["verification"] == "missing"
     assert not any("mobile application" in item["value"].casefold() for item in fields.values())
     assert {question["field"] for question in analysis["questions"]} == {"budget", "content_owner", "design_style", "page_count"}
+
+
+def test_ai_agent_refines_only_questions_for_unresolved_fields():
+    class SuggestedExtractor:
+        question_suggestions = [
+            SimpleNamespace(field="budget", text="What budget range has been approved?"),
+            SimpleNamespace(field="deliverable", text="What should we build?"),
+        ]
+
+        def extract_many(self, sources, project_type):
+            from app.services.ai_extractor import LocalExtractor
+            return [LocalExtractor().extract(source, project_type) for source in sources]
+
+    result = main.analyse_request(
+        main.AnalyseRequest(client_text="We need a bakery website."),
+        SuggestedExtractor(),
+        "claude",
+    )
+    questions = {item.field: item for item in result.analysis.questions}
+    assert questions["budget"].text == "What budget range has been approved?"
+    assert questions["budget"].generated_by == "ai"
+    assert "deliverable" not in questions  # AI cannot create questions for confirmed fields.
