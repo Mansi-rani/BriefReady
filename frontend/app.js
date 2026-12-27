@@ -46,7 +46,7 @@ function restoreWorkspace() {
   $("local-save-toggle").textContent = "Stop saving";
   $("local-save-toggle").setAttribute("aria-pressed", "true");
   $("client-text").value = typeof saved.clientText === "string" ? saved.clientText : "";
-  $("project-type").value = ["web", "mobile", "branding"].includes(saved.projectType) ? saved.projectType : "web";
+  $("project-type").value = ["web", "mobile", "branding", "software", "business", "other"].includes(saved.projectType) ? saved.projectType : "web";
   $("reply-text").value = typeof saved.replyText === "string" ? saved.replyText : "";
   try { state.response = saved.response ? validateAnalysisResponse(saved.response) : null; }
   catch (_) { state.response = null; }
@@ -58,7 +58,7 @@ function restoreWorkspace() {
   const draft = saved.savedDraft && typeof saved.savedDraft === "object" ? saved.savedDraft : null;
   state.savedDraft = null;
   if (draft && typeof draft.client === "string" &&
-      ["web", "mobile", "branding"].includes(draft.project) && typeof draft.reply === "string") {
+      ["web", "mobile", "branding", "software", "business", "other"].includes(draft.project) && typeof draft.reply === "string") {
     try {
       state.savedDraft = { ...draft, response: draft.response ? validateAnalysisResponse(draft.response) : null };
     } catch (_) { state.savedDraft = null; }
@@ -184,7 +184,7 @@ function isStale() {
 
 function validateAnalysisResponse(result) {
   const analysis = result?.analysis;
-  if (!result || typeof result.client_text !== "string" || !["web", "mobile", "branding"].includes(result.project_type) ||
+  if (!result || typeof result.client_text !== "string" || !["web", "mobile", "branding", "software", "business", "other"].includes(result.project_type) ||
       !["local", "claude"].includes(result.engine) || !Array.isArray(result.prior_replies) ||
       typeof result.reply_text !== "string" || !analysis || !analysis.readiness ||
       !["confirmed", "unclear", "missing", "total", "percentage"].every((key) => Number.isFinite(analysis.readiness[key])) ||
