@@ -26,7 +26,7 @@ FEATURES = (
     ("Project updates", r"update projects"),
     ("Downloadable resume", r"(?:downloadable )?resume"),
     ("Mobile support", r"mobile (?:phones?|devices?)|mobile (?:mein|par) (?:bhi )?(?:properly )?work|mobile[- ](?:friendly|responsive)"),
-    ("Product listings", r"product listings?|products? dekh|see our products"),
+    ("Product listings", r"product listings?|products? dekh|see (?:our )?products?|view products?|browse products?"),
     ("Menu", r"view the menu"),
     ("Opening hours", r"(?:restaurant )?timings|opening hours|consultation timings"),
     ("Contact", r"contact(?: us| information| page)?"),
@@ -43,6 +43,7 @@ FEATURES = (
     ("Advanced features", r"advanced features"),
     ("Home page", r"Home(?=,)"),
     ("About page", r"About(?=,| and| page)"),
+    ("Services page", r"Services(?=,| and| page)"),
 )
 COMPETITOR_CONTEXT = re.compile(
     r"\b(?:competitor|competitors|other company|another company|"
