@@ -14,6 +14,7 @@ from .services.ai_extractor import ClaudeExtractor, ExtractionError, LocalExtrac
 from .services.field_rules import project_fields
 from .services.quote_checker import build_analysis
 from .services.checklist import build_checklist
+from .services.dynamic_requirements import include_discovered_features
 
 app = FastAPI(title="BriefReady API", version="1.0.0", description="Turn client messages into evidence-linked project briefs.")
 EXAMPLE_TEXT = "I need a modern bakery website with online ordering. Launch in two weeks; we can launch after two months."
@@ -82,7 +83,10 @@ def analyse_request(payload: AnalyseRequest, extractor, engine: str) -> AnalyseR
     analysis = build_analysis(payload.client_text, payload.reply_text, effective_project,
                               client_candidates, reply_candidates, reviewed_fields, prior_replies,
                               reviewed_evidence, reviewed_at)
-    analysis.requirements = build_checklist(payload.client_text, [*payload.prior_replies, *([payload.reply_text] if payload.reply_text else [])])
+    analysis.requirements = include_discovered_features(
+        build_checklist(payload.client_text, [*payload.prior_replies, *([payload.reply_text] if payload.reply_text else [])]),
+        analysis,
+    )
     return AnalyseResponse(request_id=str(uuid4()), project_type=effective_project,
                            client_text=payload.client_text, reply_text=payload.reply_text,
                            prior_replies=payload.prior_replies, analysis=analysis, engine=engine)
