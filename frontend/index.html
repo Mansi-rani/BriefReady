@@ -72,7 +72,7 @@
             <option value="web">Web project</option><option value="mobile">Mobile app</option><option value="branding">Branding</option>
           </select><span aria-hidden="true">⌄</span></div>
           <div class="label-row"><label class="label" for="client-text">Original client message</label><button class="text-button" type="button" id="load-example">Load example</button></div>
-          <textarea id="client-text" name="client_text" rows="8" maxlength="12000" required aria-describedby="client-text-help char-count" placeholder="Paste a WhatsApp message, email thread, or project note here…"></textarea>
+          <textarea id="client-text" name="client_text" rows="8" maxlength="12000" required aria-describedby="client-text-help char-count client-validation" placeholder="Paste a WhatsApp message, email thread, or project note here…"></textarea>
           <div class="input-meta"><span id="client-text-help">Source stays visible for review</span><span id="char-count" role="status" aria-live="polite" aria-atomic="true">0 / 12,000</span></div>
           <p id="client-validation" class="field-error" role="alert" hidden>Please enter a client request before analysing.</p>
           <button class="primary-button" id="analyse-button" type="submit"><span class="button-spark" aria-hidden="true">✦</span><span id="analyse-label" aria-live="polite" aria-atomic="true">Analyse request</span><span class="button-arrow" aria-hidden="true">→</span></button>
