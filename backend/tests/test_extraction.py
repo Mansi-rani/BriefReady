@@ -233,3 +233,24 @@ def test_vague_soon_deadline_and_undecided_budget_are_unclear():
     assert {question.field for question in analysis.questions} >= {"launch_date", "budget"}
     assert "launch_date" not in {item.field for item in analysis.missing}
     assert "budget" not in {item.field for item in analysis.missing}
+
+
+def test_local_extractor_recognises_web_based_system_and_wholesale_features():
+    from app.services.ai_extractor import LocalExtractor
+
+    source = (
+        "I need a web-based system for retailers. The system should allow retailers to place orders, "
+        "track their order status, and download invoices. I also want it to automatically compare "
+        "supplier invoices with purchase orders and flag mismatches. Staff should have different "
+        "access permissions from administrators. We may need email notifications."
+    )
+    candidates = LocalExtractor().extract(source, "software")
+    by_field = {}
+    for candidate in candidates:
+        by_field.setdefault(candidate.field, []).append(candidate.value.casefold())
+
+    assert any("web-based system" in value for value in by_field.get("deliverable", []))
+    assert any("download invoices" in value for value in by_field.get("core_features", []))
+    assert any("compare supplier invoices" in value for value in by_field.get("core_features", []))
+    assert any("flag mismatches" in value for value in by_field.get("core_features", []))
+    assert any("access permissions" in value for value in by_field.get("core_features", []))
