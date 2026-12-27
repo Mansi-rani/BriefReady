@@ -221,3 +221,15 @@ def test_hinglish_content_owner_phrase_is_detected():
     analysis = analyse("haan 40k ke aas paas, INR. Content hum provide karenge.")
     content = next(item for item in analysis.confirmed if item.field == "content_owner")
     assert "hum provide karenge" in content.value.lower()
+
+
+def test_vague_soon_deadline_and_undecided_budget_are_unclear():
+    analysis = analyse(
+        "I need a website for my bakery. I want it soon, but I'm not sure about the budget yet."
+    )
+    unclear = {item.field: item for item in analysis.unclear}
+    assert "soon" in unclear["launch_date"].value.casefold()
+    assert "not sure about the budget" in unclear["budget"].value.casefold()
+    assert {question.field for question in analysis.questions} >= {"launch_date", "budget"}
+    assert "launch_date" not in {item.field for item in analysis.missing}
+    assert "budget" not in {item.field for item in analysis.missing}
