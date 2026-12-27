@@ -1,4 +1,4 @@
-﻿from backend.app.services.checklist import build_checklist
+﻿from app.services.checklist import build_checklist
 
 
 def get_item(items, name):
