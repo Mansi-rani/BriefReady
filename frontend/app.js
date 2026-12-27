@@ -201,7 +201,7 @@ function updateControls() {
   const analysis = state.response?.analysis;
   $("char-count").textContent = `${$("client-text").value.length.toLocaleString()} / 12,000`;
   $("stale-notice").hidden = !stale;
-  $("analyse-button").disabled = state.busy || !$("client-text").value.trim();
+  $("analyse-button").disabled = state.busy;
   $("load-example").disabled = state.busy;
   $("copy-brief").disabled = state.busy || !analysis || stale;
   $("export-pdf").disabled = state.busy || !analysis || stale;
@@ -717,7 +717,17 @@ $("view-sample").addEventListener("click", loadExample);
 $("restore-draft").addEventListener("click", restoreDraft);
 $("help-open").addEventListener("click", () => $("help-dialog").showModal());
 document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => $(button.dataset.close).close()));
-$("client-text").addEventListener("input", () => { updateControls(); schedulePersist(); });
+$("client-text").addEventListener("invalid", () => {
+  $("client-validation").hidden = false;
+  $("client-text").setAttribute("aria-invalid", "true");
+});
+$("client-text").addEventListener("input", () => {
+  if ($("client-text").value.trim()) {
+    $("client-validation").hidden = true;
+    $("client-text").removeAttribute("aria-invalid");
+  }
+  updateControls(); schedulePersist();
+});
 $("project-type").addEventListener("change", () => { updateControls(); schedulePersist(); });
 $("reply-text").addEventListener("input", () => { updateControls(); schedulePersist(); });
 $("local-save-toggle").addEventListener("click", () => {
