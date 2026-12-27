@@ -380,10 +380,18 @@ function renderQuestions() {
   const questions = state.response?.analysis.questions || [];
   if (!state.response) list.append(element("p", "muted", "Questions appear after analysis."));
   else if (!questions.length) list.append(element("p", "muted", "No outstanding questions. Review the brief before sharing."));
+  if (questions.length) {
+    list.append(element("p", "question-guidance",
+      "Resolve-first questions affect scope, budget, or timeline. Helpful details can follow."));
+  }
   questions.forEach((question, index) => {
     const row = element("div", "question");
-    row.append(element("span", "question-number", String(index + 1).padStart(2, "0")), element("span", "question-text", question.text));
-    if (question.generated_by === "ai") row.append(element("span", "question-source", "AI")); 
+    const priority = Number.isFinite(question.priority) ? question.priority : 2;
+    const priorityLabel = priority <= 1 ? "Resolve first" : priority === 2 ? "Next" : "Helpful detail";
+    row.append(element("span", "question-number", String(index + 1).padStart(2, "0")),
+      element("span", "question-text", question.text),
+      element("span", `question-priority priority-${priority <= 1 ? "high" : priority === 2 ? "medium" : "low"}`, priorityLabel));
+    if (question.generated_by === "ai") row.append(element("span", "question-source", "AI"));
     list.append(row);
   });
   const replies = state.response ? [...state.response.prior_replies, state.response.reply_text].filter(Boolean) : [];
