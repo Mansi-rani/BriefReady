@@ -83,6 +83,14 @@ def analyse_request(payload: AnalyseRequest, extractor, engine: str) -> AnalyseR
     analysis = build_analysis(payload.client_text, payload.reply_text, effective_project,
                               client_candidates, reply_candidates, reviewed_fields, prior_replies,
                               reviewed_evidence, reviewed_at)
+    # AI suggestions can refine only questions already justified by the deterministic evidence audit.
+    ai_questions = {item.field: item.text for item in getattr(extractor, "question_suggestions", [])}
+    if ai_questions:
+        analysis.questions = [
+            question.model_copy(update={"text": ai_questions[question.field], "generated_by": "ai"})
+            if question.field in ai_questions else question
+            for question in analysis.questions
+        ]
     analysis.requirements = include_discovered_features(
         build_checklist(payload.client_text, [*payload.prior_replies, *([payload.reply_text] if payload.reply_text else [])]),
         analysis,
