@@ -1,4 +1,4 @@
-"""Runtime configuration. Local extraction is the default and makes no API calls."""
+"""Runtime configuration. Auto mode prefers semantic AI when credentials are configured."""
 
 import os
 from dataclasses import dataclass
