@@ -32,7 +32,7 @@ RULES = {
     "content_owner": FieldRule("Content ownership", "Who will supply the copy, images, and brand assets?", 2,
         r"\bnot sure who will (?:write|provide|supply|create|prepare)\s+(?:the\s+)?(?:website\s+)?(?:content|copy|text|descriptions?)\b|\b(?:we|I|you|our team|your team|the client|client|the agency|agency|the designer|designer)\s+(?:will|shall|must|should|can|need to|are to)\s+(?:provide|supply|write|create|produce|deliver|own|handle|prepare|be responsible for)\s+[^,.;!?]+|\b(?:content|copy|text|photos?|images?|assets?)\s+(?:I|we|hum|client|agency)\s+(?:will\s+)?(?:provide|supply|write|create|produce|deliver|handle)(?:\s+kar(?:enge|unga|ungi))?\b|\b(?:we|our team|I)\s+expect\s+(?:your|the)\s+team\s+to\s+(?:write|create|prepare|produce|provide)\s+[^,.;!?]+"),
     "page_count": FieldRule("Page count", "How many pages should the website include?", 2,
-        rf"\b{NUMBER}\s+(?:web\s+)?pages?\b"),
+        rf"\b{NUMBER}\s+(?:web\s+)?pages?\b|\b(?:home|about|services|contact)(?:\s*,\s*(?:home|about|services|contact)){1,2}\s*,?\s+and\s+(?:home|about|services|contact)\s+pages?\b"),
     "platform": FieldRule("Target platforms", "Should the app support iOS, Android, or both?", 2,
         r"\b(?:both (?:iOS and Android|Android and iOS)|iOS and Android|Android and iOS|both platforms|iOS|Android|cross[- ]platform)\b"),
     "usage": FieldRule("Brand usage", "Where will the brand assets be used?", 2,
