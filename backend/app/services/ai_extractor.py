@@ -130,8 +130,15 @@ class ClaudeExtractor:
 
 
 def create_extractor(settings: Settings) -> Extractor:
-    if settings.extraction_mode == "local":
+    mode = settings.extraction_mode
+    if mode == "local":
         return LocalExtractor()
-    if settings.extraction_mode == "claude":
+    if mode == "claude":
         return ClaudeExtractor(settings)
-    raise ExtractionError("EXTRACTION_MODE must be local or claude.")
+    if mode == "auto":
+        # Prefer semantic AI when both deployment secrets are configured.
+        # Fall back explicitly to deterministic local extraction otherwise.
+        if settings.anthropic_api_key and settings.claude_model:
+            return ClaudeExtractor(settings)
+        return LocalExtractor()
+    raise ExtractionError("EXTRACTION_MODE must be auto, local, or claude.")
