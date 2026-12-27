@@ -5,7 +5,7 @@ import re
 from ..schemas import Analysis, BriefField, Candidate, Change, Evidence, ProjectType, Question, Readiness
 from .field_rules import RULES, STYLE_REFERENCE, TEMPLATES, explicit_features, field_matches, project_fields, rule_for
 
-TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering|haven't decided|have not decided|not decided|may\s+(?:add|include|use|offer|support|want|need|be included|be added))\b", re.I)
+TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering|haven't decided|have not decided|not decided|not finali[sz]ed(?: yet)?|haven't finali[sz]ed(?: it)?|have not finali[sz]ed(?: it)?|may\s+(?:add|include|use|offer|support|want|need|be included|be added))\b", re.I)
 NEGATIVE = re.compile(r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|don['’]t|doesn['’]t|won['’]t)\b", re.I)
 RESOLUTION = re.compile(r"\b(?:actually|final|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|now|extend(?:ed|s)?|accept(?:ed)?|remains|replace(?:d|s)?)\b", re.I)
 LIMIT = re.compile(r"\b(?:only|limited to|exclud(?:e|es|ed|ing)|without)\b", re.I)
@@ -36,6 +36,14 @@ def quote_span(source: str, quote: str):
     separator = r"""[\s,.;:!?'"“”‘’–—-]*"""
     pattern = r"(?<!\w)" + separator.join(re.escape(token) for token in tokens) + r"(?!\w)"
     return re.search(pattern, source, re.UNICODE)
+
+
+def sentence_at(source: str, start: int, end: int) -> str:
+    """Return the complete sentence around a value, retaining contrast clauses."""
+    left = max(source.rfind(mark, 0, start) for mark in ".!?\n") + 1
+    boundaries = [position for mark in ".!?\n" if (position := source.find(mark, end)) >= 0]
+    right = min(boundaries) + 1 if boundaries else len(source)
+    return source[left:right].strip(" \t\r\n")
 
 
 def statement_at(source: str, start: int, end: int) -> str:
@@ -115,7 +123,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         return False, "The cited wording does not establish this field."
     start = span.start() + value_in_quote.start()
     end = span.start() + value_in_quote.end()
-    statement = statement_at(source, start, end)
+    statement = sentence_at(source, start, end) if field == "budget" else statement_at(source, start, end)
     # A question generated during clarification is not a client answer or evidence.
     # Never promote wording from an unanswered question into a confirmed requirement.
     if statement.rstrip().endswith("?") or re.match(
@@ -402,8 +410,10 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
             value_span = quote_span(span.group(), candidate.value)
             start = span.start() + (value_span.start() if value_span else 0)
             end = span.start() + (value_span.end() if value_span else len(span.group()))
-            entry = Evidence(quote=span.group(), source=origin, reply_index=reply_index,
-                             statement=statement_at(source, start, end), value=candidate.value, supported=valid)
+            evidence_quote = sentence_at(source, start, end) if field == "budget" else span.group()
+            evidence_statement = sentence_at(source, start, end) if field == "budget" else statement_at(source, start, end)
+            entry = Evidence(quote=evidence_quote, source=origin, reply_index=reply_index,
+                             statement=evidence_statement, value=candidate.value, supported=valid)
             if entry not in evidence:
                 evidence.append(entry)
             excluded = value_is_negated(entry.statement, entry.value)
