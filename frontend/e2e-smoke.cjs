@@ -47,7 +47,7 @@ const { chromium } = require("playwright");
     await page.locator("#client-text").fill("We need a website for our business. Budget $5,000.");
     await page.locator("#project-type").selectOption("web");
     await page.locator("#analyse-button").click();
-    await page.waitForFunction(() => /website include/i.test(document.querySelector("#questions").innerText()));
+    await page.waitForFunction(() => /website include/i.test(document.querySelector("#questions").innerText));
     assert.match(await page.locator("#questions").innerText(), /website include/i);
 
     await page.getByRole("button", { name: "Edit Budget" }).click();
