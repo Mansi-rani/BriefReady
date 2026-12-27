@@ -776,7 +776,10 @@ if ("IntersectionObserver" in window) {
 
 async function start() {
   updateControls();
-  if (!restoreWorkspace()) loadExample();
+  if (!restoreWorkspace()) {
+    loadExample();
+    $("sample-label").textContent = "Demo sample · Your own brief is not saved unless you select Save on this device.";
+  }
   await probeApi();
 }
 start();
