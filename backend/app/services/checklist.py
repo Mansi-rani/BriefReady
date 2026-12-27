@@ -51,7 +51,7 @@ COMPETITOR_CONTEXT = re.compile(
     re.I,
 )
 UNSURE = re.compile(
-    r"\b(?:not sure|unsure|undecided|maybe|perhaps|might|may|(?:have not|haven't|not) (?:yet )?decided|decide nahi)\b",
+    r"\b(?:not sure|unsure|undecided|maybe|perhaps|might|may\s+(?:need|want|require)|(?:have not|haven't|not) (?:yet )?decided|decide nahi)\b",
     re.I,
 )
 EXCLUDED = re.compile(
