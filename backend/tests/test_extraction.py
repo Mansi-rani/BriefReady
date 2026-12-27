@@ -172,13 +172,19 @@ def test_bare_reply_resolves_an_unanswered_launch_date_question():
     assert "launch_date" in analysis.changed_fields
 
 
-def test_inr_suffix_budget_and_first_person_content_owner_are_extracted():
+def test_approximate_inr_budget_is_unclear_and_content_owner_is_confirmed():
     analysis = analyse(
         "We need a dental clinic website. Budget around 40k INR. I will provide the content."
     )
-    confirmed = {item.field: item for item in analysis.confirmed}
-    assert "40k INR" in confirmed["budget"].value
-    assert "I will provide the content" in confirmed["content_owner"].value
+    fields = {
+        item.field: item
+        for group in (analysis.confirmed, analysis.unclear, analysis.missing)
+        for item in group
+    }
+    assert "40k INR" in fields["budget"].value
+    assert fields["budget"] in analysis.unclear
+    assert "I will provide the content" in fields["content_owner"].value
+    assert fields["content_owner"] in analysis.confirmed
 
 def test_claude_request_cap_blocks_provider_calls(monkeypatch):
     from app.services import ai_extractor
