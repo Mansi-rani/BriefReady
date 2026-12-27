@@ -1,3 +1,4 @@
+from app.schemas import Candidate
 from app.services.ai_extractor import LocalExtractor
 from app.services.field_rules import field_matches
 from app.services.quote_checker import build_analysis
@@ -74,3 +75,32 @@ def test_browse_products_and_contact_are_individually_evidenced():
     quotes = [entry.statement for entry in features.evidence]
     assert any("browse products" in quote.lower() for quote in quotes)
     assert any("contact us" in quote.lower() for quote in quotes)
+
+
+
+def test_semantic_candidate_supports_unlisted_feature_and_non_english_quote():
+    source = "ग्राहक ऑर्डर की स्थिति लाइव देख सकेंगे।"
+    candidate = Candidate(
+        field="core_features",
+        value="ऑर्डर की स्थिति लाइव देख सकेंगे",
+        quote=source,
+        semantic=True,
+    )
+    result = build_analysis(source, "", "web", [candidate], [], {})
+    feature = by_field(result)["core_features"]
+    assert feature in result.confirmed
+    assert feature.evidence[0].quote == source
+
+
+def test_semantic_tentative_candidate_stays_unclear():
+    source = "The client may include live delivery tracking."
+    candidate = Candidate(
+        field="core_features",
+        value="live delivery tracking",
+        quote=source,
+        semantic=True,
+        tentative=True,
+    )
+    result = build_analysis(source, "", "web", [candidate], [], {})
+    feature = by_field(result)["core_features"]
+    assert feature in result.unclear
