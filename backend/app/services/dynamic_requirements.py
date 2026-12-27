@@ -22,10 +22,12 @@ def include_discovered_features(requirements, analysis):
                 continue
             for evidence in field.evidence:
                 value = (evidence.value or "").strip()
-                quote = (evidence.statement or evidence.quote or "").strip()
+                quote = (evidence.quote or "").strip()
                 if not value or not quote:
                     continue
-                status = "confirmed" if evidence.supported and evidence.active else "unclear"
+                # A field may be Unclear because two individually supported candidates conflict.
+                # Never promote either candidate to Confirmed.
+                status = "confirmed" if group == "confirmed" and evidence.supported and evidence.active else "unclear"
                 key = (value.casefold(), evidence.source, evidence.reply_index, quote)
                 if key in seen:
                     continue
