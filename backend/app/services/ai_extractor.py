@@ -69,6 +69,7 @@ class ClaudeExtractor:
         self.model = settings.claude_model
         self.max_tokens = settings.max_tokens
         self.max_requests = max(1, settings.claude_max_requests)
+        self.question_suggestions = []
 
     def extract(self, source: str, project_type: ProjectType) -> list[Candidate]:
         global _CLAUDE_REQUESTS_USED
@@ -107,7 +108,9 @@ class ClaudeExtractor:
         except Exception as exc:
             raise ExtractionError("The analysis provider is unavailable. Please try again or view the cached sample.") from exc
         try:
-            parsed = CandidateList.model_validate_json(result).candidates
+            parsed_output = CandidateList.model_validate_json(result)
+            self.question_suggestions = parsed_output.questions
+            parsed = parsed_output.candidates
             # Semantic candidates can use natural wording in any language. The quote
             # checker still verifies exact source spans and applies negation/conflict checks.
             return [item.model_copy(update={"semantic": True}) for item in parsed]
