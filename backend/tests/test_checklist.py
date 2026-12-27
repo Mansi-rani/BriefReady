@@ -1,4 +1,4 @@
-﻿from app.services.checklist import build_checklist
+from app.services.checklist import build_checklist
 
 
 def get_item(items, name):
@@ -72,3 +72,18 @@ def test_negation_does_not_affect_another_feature():
 
     assert get_item(result, "User accounts / login")["status"] == "confirmed"
     assert get_item(result, "Online payment")["status"] == "excluded"
+
+
+def test_may_need_email_notifications_is_unclear():
+    result = build_checklist("We may need email notifications, but haven't decided yet.", [])
+    assert get_item(result, "Email notifications")["status"] == "unclear"
+
+
+def test_wholesale_system_features_are_detected_individually():
+    result = build_checklist(
+        "The system should allow retailers to place orders, track their order status, and download invoices. "
+        "I also want it to automatically compare supplier invoices with purchase orders and flag mismatches. "
+        "Staff should have different access permissions from administrators.",
+        [],
+    )
+    assert get_item(result, "Order tracking")["status"] == "confirmed"
