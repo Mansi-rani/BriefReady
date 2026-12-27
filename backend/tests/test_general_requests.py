@@ -1,0 +1,76 @@
+from app.services.ai_extractor import LocalExtractor
+from app.services.field_rules import field_matches
+from app.services.quote_checker import build_analysis
+
+
+def analyse(client_text, reply_text=""):
+    extractor = LocalExtractor()
+    return build_analysis(
+        client_text,
+        reply_text,
+        "web",
+        extractor.extract(client_text, "web"),
+        extractor.extract(reply_text, "web") if reply_text else [],
+        {},
+    )
+
+
+def by_field(analysis):
+    return {
+        item.field: item
+        for group in (analysis.confirmed, analysis.unclear, analysis.missing)
+        for item in group
+    }
+
+
+def test_unfinalized_approximate_budget_is_unclear():
+    result = analyse(
+        "I need a portfolio website. The budget is around ₹15,000, "
+        "but I have not finalized it."
+    )
+    fields = by_field(result)
+    assert "budget" in fields
+    assert fields["budget"] in result.unclear
+    assert "₹15,000" in fields["budget"].value
+    assert any("not finalized" in evidence.statement.lower()
+               for evidence in fields["budget"].evidence)
+
+
+def test_explicit_budget_reply_resolves_prior_estimate():
+    client = (
+        "I need a portfolio website. The budget is around ₹15,000, "
+        "but I have not finalized it."
+    )
+    reply = "My budget is ₹20,000."
+    extractor = LocalExtractor()
+    result = build_analysis(
+        client, reply, "web",
+        extractor.extract(client, "web"),
+        extractor.extract(reply, "web"),
+        {},
+    )
+    budget = by_field(result)["budget"]
+    assert budget in result.confirmed
+    assert budget.value == "₹20,000"
+    assert any(e.source == "client" and e.active is False for e in budget.evidence)
+    assert any(e.source == "reply" and e.active is True for e in budget.evidence)
+
+
+def test_four_named_pages_are_extracted_as_page_count():
+    text = "I need Home, About, Services and Contact pages."
+    matches = list(field_matches("page_count", text))
+    assert matches
+    result = analyse(text)
+    page_count = by_field(result)["page_count"]
+    assert page_count in result.confirmed
+    assert page_count.value == matches[0].group()
+
+
+def test_browse_products_and_contact_are_individually_evidenced():
+    text = "Customers should be able to browse products and contact us."
+    result = analyse(text)
+    features = by_field(result)["core_features"]
+    assert features in result.confirmed
+    quotes = [entry.statement for entry in features.evidence]
+    assert any("browse products" in quote.lower() for quote in quotes)
+    assert any("contact us" in quote.lower() for quote in quotes)
