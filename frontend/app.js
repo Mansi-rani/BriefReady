@@ -382,7 +382,8 @@ function renderQuestions() {
   else if (!questions.length) list.append(element("p", "muted", "No outstanding questions. Review the brief before sharing."));
   questions.forEach((question, index) => {
     const row = element("div", "question");
-    row.append(element("span", "question-number", String(index + 1).padStart(2, "0")), element("span", "", question.text));
+    row.append(element("span", "question-number", String(index + 1).padStart(2, "0")), element("span", "question-text", question.text));
+    if (question.generated_by === "ai") row.append(element("span", "question-source", "AI")); 
     list.append(row);
   });
   const replies = state.response ? [...state.response.prior_replies, state.response.reply_text].filter(Boolean) : [];
