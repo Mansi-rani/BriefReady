@@ -31,6 +31,11 @@ const { chromium } = require("playwright");
 
     assert.equal(await page.evaluate(() => localStorage.getItem("briefready.workspace.optin.v1")), null,
       "client data must not be stored before the user opts in");
+    await page.locator("#client-text").fill("   ");
+    await page.locator("#analyse-button").click();
+    await page.waitForFunction(() => !document.querySelector("#api-notice").hidden);
+    assert.match(await page.locator("#api-error").innerText(), /enter a client request/i,
+      "empty submissions should show clear validation feedback");
     await page.locator("#local-save-toggle").click();
     assert.equal(await page.locator("#local-save-toggle").getAttribute("aria-pressed"), "true");
     await page.locator("#client-text").fill("We need a website for our business. Budget $5,000.");
