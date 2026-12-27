@@ -22,6 +22,8 @@ EXAMPLE_TEXT = "I need a modern bakery website with online ordering. Launch in t
 PROJECT_TERMS = {
     "mobile": re.compile(r"\bmobile\s+app(?:lication)?\b", re.I),
     "branding": re.compile(r"\b(?:brand\s+identity|branding\s+kit)\b", re.I),
+    "software": re.compile(r"\b(?:software\s+project|SaaS\s+product|internal\s+tool|API\s+service|ERP|CRM)\b", re.I),
+    "business": re.compile(r"\b(?:business\s+project|business\s+workflow|operations\s+system|process\s+automation)\b", re.I),
     "web": re.compile(r"\b(?:website|web\s+site|web\s+app(?:lication)?|web\s+portal|landing\s+page|online\s+store)\b", re.I),
 }
 
