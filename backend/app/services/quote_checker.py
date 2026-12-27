@@ -165,7 +165,12 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         undecided_statement = field == "launch_date" and bool(re.search(
             r"\b(?:not decided|haven't decided|have not decided)\b", statement, re.I
         ))
-        if tentative_in_value or tentative_before or tentative_after or undecided_statement:
+        tentative_budget = field == "budget" and bool(re.search(
+            r"\b(?:around|about|approx(?:imately)?|roughly|estimated?|not finali[sz]ed|"
+            r"not decided|haven't decided|have not decided|not sure|undecided)\b",
+            statement, re.I,
+        ))
+        if tentative_in_value or tentative_before or tentative_after or undecided_statement or tentative_budget:
             return False, "This specific requirement is tentative."
     if field == "launch_date":
         if re.search(r"\b(?:not|never|must not|should not)\b.{0,50}\b(?:launch|go live|release)\b.{0,25}\bbefore\b", statement, re.I):
