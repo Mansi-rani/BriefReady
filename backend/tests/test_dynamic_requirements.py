@@ -80,3 +80,16 @@ def test_non_feature_fields_are_not_added_to_discovery_checklist():
     )
 
     assert result == []
+
+
+
+def test_conflicting_but_individually_supported_candidates_stay_unclear():
+    result = include_discovered_features(
+        [],
+        analysis(unclear=[brief_field("core_features", [
+            evidence("weekly supplier report", "weekly supplier report"),
+            evidence("daily supplier report", "daily supplier report"),
+        ])]),
+    )
+
+    assert [item["status"] for item in result] == ["unclear", "unclear"]
