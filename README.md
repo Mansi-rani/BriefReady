@@ -62,6 +62,8 @@ The benchmark evaluates 21 labelled web requests using the local extractor (10 o
 
 The [Round 3 readiness map and release checklist](docs/round_3_readiness.md) maps the implementation to the judging criteria, separates repository evidence from production verification, and lists the final demo checks.
 
+The [optional n8n integration plan](docs/n8n_integration_plan.md) defines a secure webhook contract and fallback behaviour; it is a plan, not a claim that n8n is already connected.
+
 The [illustrated MP4 walkthrough](docs/briefready_walkthrough.mp4) shows the capture, review, question-copy, and reply stages using actual local analysis results. It is a rendered illustration of the workflow. The [Round 2 report](docs/round_2_report.md) records the implementation and validation status. A [task-based usability test protocol](docs/usability_test_protocol.md) is provided; participant sessions must be completed and honestly recorded before claiming usability-study results.
 
 To regenerate the video, install `docs/demo-requirements.txt` into the virtual environment and run `python docs/render_demo.py` from the repository root.
