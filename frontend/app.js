@@ -587,7 +587,18 @@ async function copyText(text, success) {
 
 $("request-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  if (!state.busy && $("client-text").value.trim()) analyse({ client_text: $("client-text").value, project_type: $("project-type").value });
+  if (state.busy) return;
+  const clientText = $("client-text").value;
+  if (!clientText.trim()) {
+    $("api-error").textContent = "Please enter a client request before analysing.";
+    $("api-notice").hidden = false;
+    $("api-notice").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("client-text").setAttribute("aria-invalid", "true");
+    $("client-text").focus();
+    return;
+  }
+  $("client-text").removeAttribute("aria-invalid");
+  analyse({ client_text: clientText, project_type: $("project-type").value });
 });
 function looksLikeGeneratedQuestions(text) {
   return /^\s*Hi!\s+To finalise the project brief, could you clarify the following\?/i.test(text);
