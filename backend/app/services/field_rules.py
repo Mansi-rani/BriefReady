@@ -48,8 +48,8 @@ TEMPLATES = {
     "mobile": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "platform"),
     "branding": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "usage"),
     "software": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "platform"),
-    "business": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "scope"),
-    "other": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner", "scope"),
+    "business": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner"),
+    "other": ("deliverable", "core_features", "design_style", "launch_date", "budget", "content_owner"),
 }
 OPTIONAL_FIELDS = ("scope",)
 
