@@ -36,6 +36,12 @@ const { chromium } = require("playwright");
     await page.waitForFunction(() => !document.querySelector("#api-notice").hidden);
     assert.match(await page.locator("#api-error").innerText(), /enter a client request/i,
       "empty submissions should show clear validation feedback");
+    await page.locator("#client-text").fill("We need an internal tool for finance operations.");
+    await page.locator("#project-type").selectOption("software");
+    await page.locator("#analyse-button").click();
+    await page.waitForFunction(() => document.querySelector("#project-type").value === "software");
+    assert.match(await page.locator("#review-content").innerText(), /Deliverable/i,
+      "software projects should be accepted by the analysis workflow");
     await page.locator("#local-save-toggle").click();
     assert.equal(await page.locator("#local-save-toggle").getAttribute("aria-pressed"), "true");
     await page.locator("#client-text").fill("We need a website for our business. Budget $5,000.");
