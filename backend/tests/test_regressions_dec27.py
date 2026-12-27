@@ -5,6 +5,7 @@ import pytest
 
 from app.schemas import AnalyseRequest
 from app.services.ai_extractor import LocalExtractor
+from app.services.checklist import build_checklist
 from app.services.quote_checker import build_analysis
 
 
@@ -91,3 +92,14 @@ def test_reply_updates_budget_and_page_count_without_erasing_deliverable():
 def test_blank_client_message_is_rejected_by_api_schema():
     with pytest.raises(ValidationError):
         AnalyseRequest(client_text="   ")
+
+
+def test_checklist_tracks_product_browsing_contact_and_all_named_pages():
+    source = "Customers should see products and contact us. I need Home, About, Services and Contact pages."
+    items = build_checklist(source, [])
+    names = {item["name"] for item in items}
+    assert "Product listings" in names
+    assert "Contact" in names
+    assert "Home page" in names
+    assert "About page" in names
+    assert "Services page" in names
