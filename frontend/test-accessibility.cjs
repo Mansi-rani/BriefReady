@@ -8,7 +8,7 @@ const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 
 assert.match(html, /<a class="skip-link" href="#capture">Skip to client request<\/a>/,
   "keyboard users need a skip link to the first workflow step");
-assert.match(html, /id="client-text"[^>]*aria-describedby="client-text-help char-count"/,
+assert.match(html, /id="client-text"[^>]*aria-describedby="client-text-help char-count client-validation"/,
   "the request textarea must expose its helper and character limit");
 assert.match(html, /id="char-count" role="status" aria-live="polite" aria-atomic="true"/,
   "character-count updates must be announced politely");
