@@ -732,7 +732,11 @@ $("copy-brief").addEventListener("click", () => {
 });
 $("copy-questions").addEventListener("click", () => {
   if (!state.response || isStale()) return;
-  const lines = state.response.analysis.questions.map((question, index) => `${index + 1}. ${question.text}`);
+  const lines = state.response.analysis.questions.map((question, index) => {
+    const priority = Number.isFinite(question.priority) ? question.priority : 2;
+    const label = priority <= 1 ? "RESOLVE FIRST" : priority === 2 ? "NEXT" : "HELPFUL DETAIL";
+    return `${index + 1}. [${label}] ${question.text}`;
+  });
   const message = `Hi! To finalise the project brief, could you clarify the following?\n\n${lines.join("\n")}\n\nThank you!`;
   copyText(state.sample ? `Cached sample\n\n${message}` : message, "Questions copied for messaging.");
 });
