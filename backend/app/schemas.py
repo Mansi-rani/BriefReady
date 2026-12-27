@@ -54,8 +54,14 @@ class Candidate(StrictModel):
     tentative: bool = False
 
 
+class AgentQuestion(StrictModel):
+    field: FieldName
+    text: str = Field(min_length=8, max_length=500)
+
+
 class CandidateList(StrictModel):
     candidates: list[Candidate] = Field(default_factory=list, max_length=100)
+    questions: list[AgentQuestion] = Field(default_factory=list, max_length=10)
 
 
 class BriefField(StrictModel):
@@ -93,6 +99,7 @@ class Question(StrictModel):
     field: FieldName
     text: str
     priority: int
+    generated_by: Literal["rules", "ai"] = "rules"
 
 
 class Analysis(StrictModel):
