@@ -199,7 +199,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         prefix = statement[:position.start()] if position else ""
         suffix = statement[position.end():] if position else ""
         date_link = re.search(
-            r"\b(?:launch(?:ed)?|deadline|deliver(?:y|ed)?|due|finish|completed?|need(?:ed)?(?: it| the (?:website|app))?|go live|go-live|release)"
+            r"\b(?:launch(?:ed)?|deadline|deliver(?:y|ed)?|due|finish|completed?|ready|need(?:ed)?(?: it| the (?:website|app))?|go live|go-live|release)"
             r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|of|will|should|later|than|as))*\s*$",
             prefix, re.I)
         alternative = re.search(r"\bor\s*$", prefix, re.I)
