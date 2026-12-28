@@ -63,18 +63,9 @@
         <div class="step-icon input-icon" aria-hidden="true">◎</div>
         <div><div class="step-label">WORKSPACE</div><h2 id="projects-title">Clients &amp; projects</h2></div>
       </div>
-      <p class="panel-description">Manage your clients and projects in your secure cloud workspace.</p>
-      <p class="muted" id="workspace-connect-status" role="status">Local workspace loading…</p>
-      <form id="workspace-login-form" class="management-form">
-        <h3>Workspace login</h3>
-        <label class="label" for="workspace-token">Workspace access token</label>
-        <input id="workspace-token" type="password" autocomplete="current-password" required placeholder="Enter workspace access token">
-        <button class="outline-button" type="submit">Sign in</button>
-      </form>
-      <div id="workspace-manager" hidden>
-        <div class="management-history-actions">
-          <button class="outline-button" id="workspace-logout" type="button">Sign out</button>
-        </div>
+      <p class="panel-description">Try client and project management without signing in.</p>
+      <p class="muted" id="workspace-connect-status" role="status">Connecting to the public demo workspace…</p>
+      <div id="workspace-manager">
         <div class="management-grid">
           <form id="client-create-form" class="management-form">
             <h3>Add a client</h3>
@@ -121,7 +112,7 @@
           <ol id="project-history-list" class="project-history-list" aria-live="polite"></ol>
         </section>
         <div class="management-history-actions"><button class="outline-button" id="workspace-export" type="button">Export backup</button><label class="outline-button" for="workspace-import">Import backup</label><input id="workspace-import" type="file" accept="application/json,.json" hidden></div>
-        <p class="muted">Cloud workspace ? Client and project records are stored in the connected database.</p>
+        <p class="muted">Shared public demo workspace. Use fictional data only; other visitors may be able to see demo records. Private workspace records are kept separate.</p>
       </div>
     </section>
 
