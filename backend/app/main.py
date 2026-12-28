@@ -171,6 +171,30 @@ def _project_json(project):
             "created_at": project.created_at.isoformat(), "updated_at": project.updated_at.isoformat()}
 
 
+def _automation_summary(project):
+    analysis = project.analysis if isinstance(project.analysis, dict) else {}
+    confirmed = analysis.get("confirmed", []) if isinstance(analysis, dict) else []
+    missing = analysis.get("missing", []) if isinstance(analysis, dict) else []
+    return {
+        "project_id": project.id,
+        "client_id": project.client_id,
+        "project_title": project.title,
+        "project_type": project.project_type,
+        "status": project.status,
+        "deadline": project.deadline,
+        "budget": project.budget,
+        "confirmed_requirements": [
+            {"field": item.get("field", ""), "label": item.get("label", ""),
+             "value": item.get("value", "")}
+            for item in confirmed if isinstance(item, dict)
+        ],
+        "missing_requirements": [
+            {"field": item.get("field", ""), "label": item.get("label", "")}
+            for item in missing if isinstance(item, dict)
+        ],
+    }
+
+
 def _activity_json(item):
     return {"id": item.id, "project_id": item.project_id, "event": item.event,
             "detail": item.detail, "created_at": item.created_at.isoformat()}
@@ -202,18 +226,18 @@ def list_clients(_=Depends(require_workspace_token)):
 def create_project(payload: ProjectCreate, _=Depends(require_workspace_token)):
     project = Project(id=str(uuid4()), **payload.model_dump())
     with session_scope() as session:
-        if not session.get(Client, payload.client_id):
+        client = session.get(Client, payload.client_id)
+        if not client:
             raise HTTPException(status_code=404, detail="Client not found.")
         session.add(project)
         session.flush()
         session.add(Activity(id=str(uuid4()), project_id=project.id, event="project_created",
                              detail={"title": project.title, "status": project.status}))
         result = _project_json(project)
-    delivery = notify_n8n("project.created", {
-        "project_id": result["id"], "client_id": result["client_id"],
-        "project_title": result["title"], "project_type": result["project_type"],
-        "status": result["status"], "deadline": result["deadline"], "budget": result["budget"],
-    })
+        result["client_name"] = client.name
+        automation_payload = _automation_summary(project)
+        automation_payload["client_name"] = client.name
+    delivery = notify_n8n("project.created", automation_payload)
     result["automation"] = delivery
     return result
 
@@ -255,12 +279,9 @@ def update_project(project_id: str, payload: ProjectUpdate, _=Depends(require_wo
                              detail={"changed_fields": sorted(changes)}))
         session.flush()
         result = _project_json(project)
-    delivery = notify_n8n("project.updated", {
-        "project_id": result["id"], "client_id": result["client_id"],
-        "project_title": result["title"], "project_type": result["project_type"],
-        "status": result["status"], "deadline": result["deadline"], "budget": result["budget"],
-        "changed_fields": sorted(changes),
-    })
+        automation_payload = _automation_summary(project)
+        automation_payload["changed_fields"] = sorted(changes)
+    delivery = notify_n8n("project.updated", automation_payload)
     result["automation"] = delivery
     return result
 
