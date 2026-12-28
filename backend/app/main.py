@@ -156,10 +156,8 @@ def require_workspace_token(x_workspace_token: str = Header(default="")):
         raise HTTPException(status_code=401, detail="A valid workspace token is required.")
 
 
-@app.on_event("startup")
-def initialize_workspace_database():
-    storage.init_database()
-
+# The current browser workspace is local-first. Legacy SQL routes initialize
+# storage only when explicitly configured and called; startup does not create a database.
 
 def _client_json(client):
     return {"id": client.id, "name": client.name, "email": client.email,
