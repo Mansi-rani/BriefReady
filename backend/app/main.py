@@ -272,18 +272,42 @@ def update_project(project_id: str, payload: ProjectUpdate, _=Depends(require_wo
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(status_code=422, detail="Provide at least one field to update.")
+    # Optional PATCH fields may be omitted, but non-nullable database columns
+    # must not be overwritten with JSON null.
+    nullable_fields = {"analysis"}
+    null_fields = sorted(key for key, value in changes.items()
+                         if value is None and key not in nullable_fields)
+    if null_fields:
+        raise HTTPException(
+            status_code=422,
+            detail=f"These fields cannot be null: {', '.join(null_fields)}.",
+        )
     with session_scope() as session:
         project = session.get(Project, project_id)
         if not project:
             raise HTTPException(status_code=404, detail="Project not found.")
+        # Keep a before/after audit trail so a judge or workspace user can see
+        # what changed, not merely which field names were submitted.
+        before_after = {
+            key: {"before": getattr(project, key), "after": value}
+            for key, value in changes.items()
+            if getattr(project, key) != value
+        }
         for key, value in changes.items():
             setattr(project, key, value)
-        session.add(Activity(id=str(uuid4()), project_id=project.id, event="project_updated",
-                             detail={"changed_fields": sorted(changes)}))
+        session.add(Activity(
+            id=str(uuid4()),
+            project_id=project.id,
+            event="project_updated",
+            detail={
+                "changed_fields": sorted(before_after),
+                "changes": before_after,
+            },
+        ))
         session.flush()
         result = _project_json(project)
         automation_payload = _automation_summary(project)
-        automation_payload["changed_fields"] = sorted(changes)
+        automation_payload["changed_fields"] = sorted(before_after)
     delivery = notify_n8n("project.updated", automation_payload)
     result["automation"] = delivery
     return result
