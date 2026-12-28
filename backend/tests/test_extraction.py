@@ -492,6 +492,7 @@ def test_explicit_bare_deadline_correction_uses_prior_conversation_state():
         "We need a website. The agreed launch deadline is 2 weeks.",
         "Actually, 3 weeks.",
     )
+    print("DEADLINE_DEBUG", [(group, [(item.field, item.value, item.reason, [(entry.value, entry.statement, entry.supported) for entry in item.evidence]) for item in getattr(analysis, group)]) for group in ("confirmed", "unclear", "missing")])
     launch = next(item for item in analysis.confirmed if item.field == "launch_date")
     assert launch.value == "3 weeks"
     assert any(
