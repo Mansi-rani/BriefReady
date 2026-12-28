@@ -1,6 +1,6 @@
 # BriefReady
 
-**Live workspace:** [https://briefready-2026.vercel.app](https://briefready-puce-one.vercel.app)
+**Live workspace:** [https://briefready-2026.vercel.app](https://briefready-2026.vercel.app)
 
 BriefReady turns unstructured client messages into editable, evidence-linked project briefs. The workspace preserves the original message, groups requirements as confirmed, unclear, or missing, and supports a clarification reply loop.
 
@@ -19,7 +19,7 @@ Set-Location backend
 
 Open [the workspace](http://127.0.0.1:8000) or [the API documentation](http://127.0.0.1:8000/docs). On macOS or Linux, use `.venv/bin/python` in place of the Windows interpreter path. The server serves the static frontend from the same origin.
 
-Open the workspace on port 8000 to use the API. The frontend calls its own origin by default. If hosting the frontend separately, rewrite `/analyse`, `/review`, `/example`, and `/health` to the backend as shown in `docs/vercel.example.json`.
+Open the workspace on port 8000 to use the API. The frontend calls its own origin by default. If hosting the frontend separately on Vercel, the tracked `frontend/vercel.json` forwards `/api/*` and the analysis routes to the Render API. Keep that backend URL current when changing services.
 
 The default **auto** mode tries configured semantic providers in this order: Gemini, Groq, then Claude. If a provider is unavailable, rate-limited, or returns invalid output, the next configured provider is tried; if all fail or none are configured, BriefReady uses the deterministic **local** extractor. The API response reports the engine actually used, and `/health` lists configured provider names without exposing keys. Local mode works without credentials but only recognises a limited vocabulary. Select **Load example**, edit the message, and choose **Analyse request**. Select a source quote to locate its original wording. Use **Edit** to supply a value and supporting client quote. Edits without valid evidence remain unclear. Copy questions or paste a reply to update the brief and view its change history. BriefReady does not store client text by default. Users may explicitly choose **Save on this device** to store and restore a workspace in the current browser profile; it is not synced to an account or uploaded to the server. Choosing **Stop saving** clears the local copy. Browser storage is not encrypted by this application, so do not opt in on a shared device or with sensitive client data.
 
@@ -74,30 +74,26 @@ To regenerate the video, install `docs/demo-requirements.txt` into the virtual e
 
 The browser posts the message to FastAPI. The configured extractor returns candidate values, tentative markers, and source quotes. Pydantic validates the candidate structure; exact source-span checks, uncertainty checks, negation checks, and reply conflict handling classify candidates. Semantic AI candidates can represent unfamiliar wording and languages, while the offline local extractor remains a deterministic fallback. Project templates identify missing fields and rank questions. Later replies update relevant fields. A human can explicitly review a value in the interface.
 
-The field checks are conservative heuristics. Exact quote matching alone does not establish semantic correctness, and the local pattern set covers a limited vocabulary. Human review remains necessary. The current Clients & projects interface is local-first: client records, original requests, the latest reply, the evidence-checked analysis, project status, deadline, budget, and before/after activity history are stored in browser localStorage. No SQL database, workspace token, or n8n account is needed for this workflow. Data is limited to the current browser/device, so users should export JSON backups regularly. This is a single-device prototype, not shared multi-user storage. Legacy SQL-backed workspace API modules remain in the backend for compatibility but are not called by the current frontend. Hosting infrastructure and optional AI providers may have their own logging or retention practices.
+The field checks are conservative heuristics. Exact quote matching alone does not establish semantic correctness, and the local pattern set covers a limited vocabulary. Human review remains necessary. The Clients & projects panel uses a public demo workspace backed by separate SQL tables. It requires no login, but its records are shared with visitors and are not private: use fictional demonstration data only. Private legacy workspace routes remain token-protected and are isolated from public demo tables. Brief text is not automatically stored in browser localStorage; users may explicitly choose Save on this device. Hosting infrastructure and optional AI providers may have their own logging or retention practices.
 
 ## Deployment
 
 The complete workspace is deployed on Vercel at the live link above. Its API uses the configured auto fallback order: Gemini, Groq, Claude, then local extraction. To prepare an updated deployment bundle, run `python deploy/prepare_vercel.py`, then deploy from `.deploy/briefready` with the Vercel CLI. The bundle includes a 60-second function duration setting and serves the frontend and API from the same origin.
 
-The included `render.yaml` defines a backend service using automatic Gemini → Groq → Claude → local fallback; add provider keys as private Render environment variables. Deploy the repository to Render and use the resulting service URL. To host the static frontend on Vercel, use `frontend` as the project directory and copy `docs/vercel.example.json` to `frontend/vercel.json`, replacing the example origin with the actual backend origin. The rewrites keep browser API calls on the frontend origin. Deploy the frontend after updating the URL.
+The included `render.yaml` defines a backend service using automatic Gemini → Groq → Claude → local fallback; add provider keys as private Render environment variables. The frontend Vercel project should use `frontend` as its project directory. The tracked `frontend/vercel.json` forwards `/api/*`, `/analyse`, `/review`, `/example`, and `/health` to the configured Render service so the browser can use same-origin requests. Update the backend origin in that file if the Render service changes. `docs/vercel.example.json` is the placeholder template for other deployments.
 
 Gemini and Groq extraction require their respective provider keys and model IDs. Never commit provider keys or paste them into chat; set them as private environment secrets in the deployment platform. The included MP4 is an illustrated walkthrough. A live screen recording can be produced during deployment review.
 
-## Client and project management (no SQL or n8n required)
+## Client and project management (public demo workspace)
 
-The current frontend manages clients and projects locally in the browser. It does not call the legacy SQL-backed workspace endpoints or send project events to n8n.
-
-1. Open **Clients & projects**. No workspace token or database setup is required.
+1. Open **Clients & projects**. No login or workspace token is required.
 2. Add a client with a name; email and company are optional.
 3. Analyse a client request in Capture. Select **Use the brief from Capture** to prefill a project, or enter the original request manually.
-4. Create the project. Its original request, current evidence-checked analysis, status, deadline, budget, and activity history are saved in this browser.
+4. Create the project. Its original request, current evidence-checked analysis, status, deadline, budget, and activity history are saved in the public demo database.
 5. Change the project status or update it with a revised brief. Use **View selected project history** to inspect timestamped before/after changes.
-6. Use **Export backup** to download a JSON copy. **Import backup** restores a valid BriefReady JSON backup in another browser.
+6. Use **Export backup** to download a JSON copy. Backup import is currently unavailable.
 
-**Storage limitation:** browser localStorage is device- and browser-specific. Clearing site data or switching devices can remove access to the saved workspace. Export backups regularly. This mode is suitable for a hackathon prototype/demo; it is not secure shared SaaS storage or a multi-user database.
-
-The backend still contains legacy SQL workspace routes and an optional n8n integration module, but the current frontend workflow does not depend on either. Do not claim cross-device synchronization or n8n automation in the demo.
+**Privacy limitation:** the public demo workspace is shared. Other visitors may be able to see records entered there, so use fictional data only—never real client names, contact details, or confidential requests. Public demo tables are separate from the legacy private workspace tables, whose API routes still require authentication. The public demo does not trigger n8n automation.
 
 ## Repository layout
 
