@@ -72,7 +72,7 @@ def requirements_from_analysis(analysis):
                 row = rows.setdefault(key, {"name": name, "history": [], "_active": []})
                 is_excluded = bool(excluded.search(evidence.statement or evidence.quote))
                 if not evidence.active:
-                    status = "superseded"
+                    status = "unclear"
                 elif is_excluded:
                     status = "excluded"
                 elif field.conflict or not evidence.supported:
@@ -93,7 +93,7 @@ def requirements_from_analysis(analysis):
     for row in rows.values():
         active = row.pop("_active")
         if not active:
-            row["status"] = "superseded"
+            row["status"] = "unclear"
         elif "unclear" in active:
             row["status"] = "unclear"
         elif "confirmed" in active:
