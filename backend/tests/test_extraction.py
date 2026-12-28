@@ -484,3 +484,18 @@ def test_local_engine_surfaces_novel_capabilities_for_shared_human_review():
         entry.value.casefold() for entry in feature_field.evidence
     }
     assert all(entry.quote in source for entry in feature_field.evidence)
+
+
+
+def test_explicit_bare_deadline_correction_uses_prior_conversation_state():
+    analysis = analyse(
+        "We need a website. The agreed launch deadline is 2 weeks.",
+        "Actually, 3 weeks.",
+    )
+    launch = next(item for item in analysis.confirmed if item.field == "launch_date")
+    assert launch.value == "3 weeks"
+    assert any(
+        entry.source == "reply" and entry.active and entry.value == "3 weeks"
+        for entry in launch.evidence
+    )
+    assert "launch_date" in analysis.changed_fields
