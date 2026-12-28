@@ -99,6 +99,13 @@
         </div>
         <div class="management-list-heading"><h3>Saved projects</h3><button class="text-button" id="workspace-refresh" type="button">Refresh</button></div>
         <div id="workspace-project-list" class="workspace-project-list" aria-live="polite"><p class="muted">No projects loaded.</p></div>
+        <div class="management-sync-row">
+          <label class="label" for="saved-project-select">Update a saved project with the current brief</label>
+          <div class="workspace-connect-row">
+            <select id="saved-project-select"><option value="">Select a saved project</option></select>
+            <button class="outline-button" id="sync-current-brief" type="button">Update saved project</button>
+          </div>
+        </div>
         <p class="muted" id="workspace-automation-status" role="status">Automation status appears after saving a project.</p>
       </div>
     </section>
