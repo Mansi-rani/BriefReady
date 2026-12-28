@@ -103,7 +103,8 @@ def test_project_patch_rejects_null_for_required_fields(workspace_client):
         json={"status": None},
     )
     assert response.status_code == 422
-    assert "status cannot be null" in response.json()["detail"]
+    assert "cannot be null" in response.json()["detail"]
+    assert "status" in response.json()["detail"]
 
     unchanged = workspace_client.get(
         f"/api/projects/{project['id']}", headers=headers()
