@@ -473,7 +473,7 @@ def test_local_engine_surfaces_novel_capabilities_for_shared_human_review():
         for candidate in candidates
         if candidate.field == "core_features"
     }
-    assert {"loyalty points", "referral rewards", "AI-generated weekly sales summary"} <= novel
+    assert {"loyalty points", "referral rewards", "ai-generated weekly sales summary"} <= novel
 
     analysis = build_analysis(source, "", "software", candidates, [], {})
     feature_field = next(
