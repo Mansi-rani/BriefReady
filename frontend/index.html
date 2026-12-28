@@ -63,16 +63,9 @@
         <div class="step-icon input-icon" aria-hidden="true">◎</div>
         <div><div class="step-label">WORKSPACE</div><h2 id="projects-title">Clients &amp; projects</h2></div>
       </div>
-      <p class="panel-description">Manage client records and keep project briefs, status and activity in one database.</p>
-      <div class="workspace-connect" id="workspace-connect">
-        <label class="label" for="workspace-token">Workspace access token</label>
-        <div class="workspace-connect-row">
-          <input id="workspace-token" type="password" autocomplete="off" placeholder="Enter the token configured by the workspace administrator">
-          <button class="primary-button" id="workspace-connect-button" type="button">Connect</button>
-        </div>
-        <p class="muted" id="workspace-connect-status" role="status">Workspace management is locked until you connect.</p>
-      </div>
-      <div id="workspace-manager" hidden>
+      <p class="panel-description">Manage clients and projects on this device. Project history is saved locally; export a backup to move it to another browser.</p>
+      <p class="muted" id="workspace-connect-status" role="status">Local workspace loading…</p>
+      <div id="workspace-manager">
         <div class="management-grid">
           <form id="client-create-form" class="management-form">
             <h3>Add a client</h3>
@@ -109,7 +102,6 @@
           <div class="workspace-connect-row">
             <select id="saved-project-select"><option value="">Select a saved project</option></select>
             <button class="outline-button" id="sync-current-brief" type="button">Update saved project</button>
-            <button class="text-button" id="retry-project-automation" type="button">Retry n8n event</button>
           </div>
         </div>
         <div class="management-history-actions">
@@ -119,7 +111,8 @@
           <h3 id="project-history-title">Project history</h3>
           <ol id="project-history-list" class="project-history-list" aria-live="polite"></ol>
         </section>
-        <p class="muted" id="workspace-automation-status" role="status">Automation status appears after saving a project.</p>
+        <div class="management-history-actions"><button class="outline-button" id="workspace-export" type="button">Export backup</button><label class="outline-button" for="workspace-import">Import backup</label><input id="workspace-import" type="file" accept="application/json,.json" hidden></div>
+        <p class="muted">Local-only storage · Data remains in this browser and is not shared across devices. Export a backup regularly.</p>
       </div>
     </section>
 
