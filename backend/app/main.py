@@ -112,6 +112,9 @@ def health():
     return {"status": "ok", "extraction_mode": settings.extraction_mode,
             "active_engine": configured_engine if settings.extraction_mode == "auto" else settings.extraction_mode,
             "ai_configured": bool(settings.anthropic_api_key and settings.claude_model),
+            "workspace_database": storage.engine.dialect.name,
+            "workspace_api_enabled": bool(os.getenv("WORKSPACE_API_TOKEN", "")),
+            "n8n_configured": bool(os.getenv("N8N_BRIEFREADY_WEBHOOK_URL", "").strip()),
             "build_commit": os.getenv("RENDER_GIT_COMMIT", os.getenv("VERCEL_GIT_COMMIT_SHA", "unknown"))}
 
 
