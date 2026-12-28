@@ -8,7 +8,7 @@ from typing import Protocol
 from ..config import Settings
 from ..schemas import Candidate, CandidateList, ProjectType
 from .field_rules import RULES, TEMPLATES, explicit_features, field_matches
-from .quote_checker import NEGATIVE, quote_span, statement_at
+from .quote_checker import FEATURE_REQUEST_WORDS, NEGATIVE, quote_span, statement_at
 
 
 _CLAUDE_REQUEST_LOCK = Lock()
@@ -73,6 +73,8 @@ class LocalExtractor:
                 flags=re.I,
             )
             statement = statement_at(source, intro.start(), intro.end())
+            if not FEATURE_REQUEST_WORDS.search(statement):
+                continue
             for raw in re.split(r",\s*|\s+and\s+|\s+or\s+", tail, flags=re.I):
                 words = raw.strip(" ,").split()
                 while words and words[0].casefold() in {"and", "or", "a", "an", "the", "to"}:
