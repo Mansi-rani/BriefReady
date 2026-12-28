@@ -289,6 +289,22 @@ def update_project(project_id: str, payload: ProjectUpdate, _=Depends(require_wo
     return result
 
 
+@app.post("/api/projects/{project_id}/automation/retry")
+def retry_project_automation(project_id: str, _=Depends(require_workspace_token)):
+    with session_scope() as session:
+        project = session.get(Project, project_id)
+        if not project:
+            raise HTTPException(status_code=404, detail="Project not found.")
+        client = session.get(Client, project.client_id)
+        payload = _automation_summary(project)
+        payload["client_name"] = client.name if client else ""
+    delivery = notify_n8n("project.updated", payload)
+    with session_scope() as session:
+        session.add(Activity(id=str(uuid4()), project_id=project_id, event="automation_delivery",
+                             detail={"event": "project.updated", **delivery}))
+    return {"project_id": project_id, "automation": delivery}
+
+
 @app.post("/api/projects/{project_id}/activity", status_code=201)
 def add_project_activity(project_id: str, payload: ActivityCreate, _=Depends(require_workspace_token)):
     with session_scope() as session:
