@@ -150,18 +150,27 @@ async function request(path, body) {
   }
 }
 
-function showApiMode(mode, aiConfigured = mode === "claude") {
+function showApiMode(mode, aiConfigured = false) {
   document.body.dataset.connection = "connected";
-  const aiEnabled = mode === "claude" && aiConfigured;
-  const claudeUnavailable = mode === "claude" && !aiConfigured;
-  const label = claudeUnavailable ? "API · Claude not configured" :
-    aiEnabled ? "API · Claude AI" : "API · Local rules";
-  $("mode-note").replaceChildren(element("span", "status-dot"), document.createTextNode(label));
-  $("mode-note").title = claudeUnavailable
-    ? "The API is reachable, but Claude mode is selected without both required Anthropic credentials. Configure ANTHROPIC_API_KEY and CLAUDE_MODEL on the backend before analysing."
-    : aiEnabled
-      ? "Semantic AI extraction is active. Client messages are sent to the configured AI provider."
-      : "Local keyword rules are active. They work offline but have limited language and feature coverage; configure the AI provider for broader requests.";
+
+  const aiEnabled = mode !== "local" && aiConfigured;
+  const label = aiEnabled
+    ? `API ? ${mode.toUpperCase()} AI`
+    : mode === "local"
+      ? "API ? Local rules"
+      : `API ? ${mode.toUpperCase()} not configured`;
+
+  $("mode-note").replaceChildren(
+    element("span", "status-dot"),
+    document.createTextNode(label)
+  );
+
+  $("mode-note").title = aiEnabled
+    ? `AI extraction is active using ${mode}.`
+    : mode === "local"
+      ? "Local rules are active. Configure an AI provider for broader request coverage."
+      : `The API is reachable, but ${mode} is not configured.`;
+
   $("connection-retry").hidden = true;
   $("local-server-link").hidden = true;
 }
@@ -179,7 +188,7 @@ async function probeApi() {
   try {
     const health = await request("/health");
     const activeEngine = health.active_engine || health.extraction_mode;
-    if (health.status !== "ok" || !["local", "claude"].includes(activeEngine)) throw new Error("Unexpected API status.");
+    if (health.status !== "ok" || !(activeEngine === "local" || (typeof activeEngine === "string" && activeEngine.length > 0))) throw new Error("Unexpected API status.");
     showApiMode(activeEngine, health.ai_configured === true);
     return true;
   } catch (_) { showDisconnected(); return false; }
@@ -193,7 +202,7 @@ function isStale() {
 function validateAnalysisResponse(result) {
   const analysis = result?.analysis;
   if (!result || typeof result.client_text !== "string" || !["web", "mobile", "branding", "software", "business", "other"].includes(result.project_type) ||
-      !["local", "claude"].includes(result.engine) || !Array.isArray(result.prior_replies) ||
+      !(typeof result.engine === "string" && result.engine.length > 0) || !Array.isArray(result.prior_replies) ||
       typeof result.reply_text !== "string" || !analysis || !analysis.readiness ||
       !["confirmed", "unclear", "missing", "total", "percentage"].every((key) => Number.isFinite(analysis.readiness[key])) ||
       !groups.every((group) => Array.isArray(analysis[group]) && analysis[group].every((field) =>
@@ -827,8 +836,7 @@ if ("IntersectionObserver" in window) {
 }
 
 
-/* Local-first client and project management. No SQL server or automation is required. */
-const LOCAL_WORKSPACE_KEY = "briefready.clients-projects.v1";
+/* Authenticated PostgreSQL client and project workspace. */
 const PROJECT_STATUSES = ["discovery", "awaiting_client", "ready", "in_progress", "completed", "archived"];
 let workspaceClients = [];
 let workspaceProjects = [];
@@ -840,72 +848,55 @@ function workspaceMessage(message, isError = false) {
   node.classList.toggle("field-error", isError);
 }
 
-function loadLocalWorkspace() {
-  try {
-    const raw = window.localStorage.getItem(LOCAL_WORKSPACE_KEY);
-    if (!raw) return { version: 1, clients: [], projects: [] };
-    const data = JSON.parse(raw);
-    if (data?.version !== 1 || !Array.isArray(data.clients) || !Array.isArray(data.projects)) {
-      throw new Error("The saved workspace format is not supported.");
-    }
-    return data;
-  } catch (error) {
-    workspaceMessage(error.message || "Local storage is unavailable. Export a backup before clearing browser data.", true);
-    return { version: 1, clients: [], projects: [] };
+async function workspaceApi(path, options = {}) {
+  const response = await fetch(apiBase + path, {
+    ...options,
+    credentials: "same-origin",
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {}),
+    },
+  });
+
+  let data = null;
+  try { data = await response.json(); } catch (_) {}
+
+  if (!response.ok) {
+    const error = new Error(
+      typeof data?.detail === "string"
+        ? data.detail
+        : "Workspace request failed. Please try again."
+    );
+    error.httpStatus = response.status;
+    throw error;
   }
+  return data;
 }
 
-function saveLocalWorkspace() {
-  try {
-    window.localStorage.setItem(LOCAL_WORKSPACE_KEY, JSON.stringify({
-      version: 1, saved_at: new Date().toISOString(),
-      clients: workspaceClients, projects: workspaceProjects,
-    }));
-    return true;
-  } catch (_) {
-    workspaceMessage("Could not save. Browser storage may be full or disabled. Export your data before leaving.", true);
-    return false;
-  }
+function setWorkspaceSignedIn(signedIn) {
+  $("workspace-login-form").hidden = signedIn;
+  $("workspace-manager").hidden = !signedIn;
 }
 
-function newWorkspaceId() {
-  return globalThis.crypto?.randomUUID?.() || ("local-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10));
+async function refreshWorkspace() {
+  const [clients, projects] = await Promise.all([
+    workspaceApi("/api/clients"),
+    workspaceApi("/api/projects"),
+  ]);
+  workspaceClients = clients;
+  workspaceProjects = projects;
+  renderWorkspace();
 }
 
-function renderProjectHistory(project) {
-  const entries = Array.isArray(project.activity) ? project.activity : [];
-  $("project-history-title").textContent = "History · " + project.title;
-  $("project-history-list").replaceChildren();
-  if (!entries.length) {
-    $("project-history-list").append(element("li", "", "No activity has been recorded for this project yet."));
-  } else {
-    entries.slice().reverse().forEach((entry) => {
-      const item = element("li", "project-history-entry");
-      const heading = element("div");
-      heading.append(element("strong", "", entry.event === "project_created" ? "Project created" :
-        entry.event === "project_updated" ? "Project updated" : "Project status changed"));
-      heading.append(element("time", "", new Date(entry.created_at).toLocaleString()));
-      item.append(heading);
-      Object.entries(entry.changes || {}).forEach(([field, values]) => {
-        const line = element("p");
-        line.append(element("strong", "", field.replaceAll("_", " ") + ": "),
-          document.createTextNode((values.before || "—") + " → " + (values.after || "—")));
-        item.append(line);
-      });
-      $("project-history-list").append(item);
-    });
-  }
-  $("project-history-panel").hidden = false;
-}
-
-function refreshWorkspace() {
+function renderWorkspace() {
   const select = $("project-client-select");
   select.replaceChildren();
+
   if (workspaceClients.length) {
     workspaceClients.forEach((client) => {
       const option = document.createElement("option");
       option.value = client.id;
-      option.textContent = client.name + (client.company ? " · " + client.company : "");
+      option.textContent = client.name + (client.company ? " ? " + client.company : "");
       select.append(option);
     });
   } else {
@@ -914,38 +905,55 @@ function refreshWorkspace() {
     option.textContent = "Add a client first";
     select.append(option);
   }
+
   const savedSelect = $("saved-project-select");
   savedSelect.replaceChildren();
   const placeholder = document.createElement("option");
   placeholder.value = "";
   placeholder.textContent = workspaceProjects.length ? "Select a saved project" : "No saved projects";
   savedSelect.append(placeholder);
+
   workspaceProjects.forEach((project) => {
     const option = document.createElement("option");
-    option.value = project.id; option.textContent = project.title; savedSelect.append(option);
+    option.value = project.id;
+    option.textContent = project.title;
+    savedSelect.append(option);
   });
+
   const list = $("workspace-project-list");
   list.replaceChildren();
+
   if (!workspaceProjects.length) {
     list.append(element("p", "muted", "No saved projects yet. Add a client and create your first project."));
   } else {
-    workspaceProjects.slice().sort((a, b) => b.updated_at.localeCompare(a.updated_at)).forEach((project) => {
+    workspaceProjects.slice().sort((a, b) =>
+      String(b.updated_at || "").localeCompare(String(a.updated_at || ""))
+    ).forEach((project) => {
       const card = element("article", "workspace-project-card");
       const copy = element("div", "workspace-project-copy");
       const client = workspaceClients.find((item) => item.id === project.client_id);
-      copy.append(element("strong", "", project.title),
-        element("span", "", (client?.name || "Client") + " · " + project.project_type),
-        element("small", "", "Updated " + new Date(project.updated_at).toLocaleString()));
+
+      copy.append(
+        element("strong", "", project.title),
+        element("span", "", (client?.name || "Client") + " ? " + project.project_type),
+        element("small", "", "Updated " + new Date(project.updated_at).toLocaleString())
+      );
+
       const status = document.createElement("select");
       status.className = "project-status-select";
       status.setAttribute("aria-label", "Status for " + project.title);
       status.dataset.projectStatus = project.id;
+
       PROJECT_STATUSES.forEach((value) => {
         const option = document.createElement("option");
-        option.value = value; option.textContent = value.replaceAll("_", " ");
-        option.selected = project.status === value; status.append(option);
+        option.value = value;
+        option.textContent = value.replaceAll("_", " ");
+        option.selected = project.status === value;
+        status.append(option);
       });
-      card.append(copy, status); list.append(card);
+
+      card.append(copy, status);
+      list.append(card);
     });
   }
   list.dataset.loaded = "true";
@@ -955,38 +963,147 @@ function confirmedBriefValue(field) {
   return state.response?.analysis?.confirmed?.find((item) => item.field === field)?.value || "";
 }
 
-$("workspace-connect")?.remove();
-$("workspace-manager").hidden = false;
-const localWorkspace = loadLocalWorkspace();
-workspaceClients = localWorkspace.clients;
-workspaceProjects = localWorkspace.projects;
-refreshWorkspace();
-workspaceMessage("Local workspace ready. Data stays in this browser on this device; export backups regularly.");
+function renderProjectHistory(project) {
+  const entries = Array.isArray(project.activity) ? project.activity : [];
+  $("project-history-title").textContent = "History ? " + project.title;
+  $("project-history-list").replaceChildren();
 
-$("client-create-form")?.addEventListener("submit", (event) => {
+  if (!entries.length) {
+    $("project-history-list").append(
+      element("li", "", "No activity has been recorded for this project yet.")
+    );
+  } else {
+    entries.slice().reverse().forEach((entry) => {
+      const item = element("li", "project-history-entry");
+      const heading = element("div");
+      heading.append(
+        element("strong", "", entry.event === "project_created" ? "Project created" :
+          entry.event === "project_updated" ? "Project updated" :
+          entry.event === "project_status_changed" ? "Project status changed" : "Activity"),
+        element("time", "", new Date(entry.created_at).toLocaleString())
+      );
+      item.append(heading);
+
+      const changes = entry.detail?.changes || entry.changes || {};
+      Object.entries(changes).forEach(([field, values]) => {
+        const line = element("p");
+        line.append(
+          element("strong", "", field.replaceAll("_", " ") + ": "),
+          document.createTextNode(
+            String(values.before ?? "?") + " ? " + String(values.after ?? "?")
+          )
+        );
+        item.append(line);
+      });
+      $("project-history-list").append(item);
+    });
+  }
+  $("project-history-panel").hidden = false;
+}
+
+$("workspace-connect")?.remove();
+setWorkspaceSignedIn(false);
+$("workspace-import").disabled = true;
+$("workspace-import").hidden = true;
+document.querySelector('label[for="workspace-import"]')?.setAttribute("hidden", "");
+
+$("workspace-login-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const input = $("workspace-token");
+  const token = input.value.trim();
+  if (!token) return workspaceMessage("Enter your workspace access token.", true);
+
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  workspaceMessage("Signing in?");
+
+  try {
+    await workspaceApi("/api/workspace/login", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+    input.value = "";
+    setWorkspaceSignedIn(true);
+    await refreshWorkspace();
+    workspaceMessage("Signed in. Your cloud workspace is connected.");
+  } catch (error) {
+    input.value = "";
+    setWorkspaceSignedIn(false);
+    workspaceMessage(error.message || "Could not sign in.", true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("workspace-logout")?.addEventListener("click", async () => {
+  try {
+    await workspaceApi("/api/workspace/logout", { method: "POST" });
+  } catch (error) {
+    workspaceMessage(error.message || "Sign-out request failed.", true);
+  }
+  workspaceClients = [];
+  workspaceProjects = [];
+  $("project-history-panel").hidden = true;
+  setWorkspaceSignedIn(false);
+  workspaceMessage("Signed out of the cloud workspace.");
+});
+
+async function initializeCloudWorkspace() {
+  setWorkspaceSignedIn(false);
+  workspaceMessage("Checking secure workspace session?");
+  try {
+    await workspaceApi("/api/workspace/status");
+    setWorkspaceSignedIn(true);
+    await refreshWorkspace();
+    workspaceMessage("Cloud workspace connected.");
+  } catch (error) {
+    if (error.httpStatus === 401) {
+      workspaceMessage("Sign in to access your secure cloud workspace.");
+    } else {
+      workspaceMessage(error.message || "Could not connect to the cloud workspace.", true);
+    }
+    setWorkspaceSignedIn(false);
+  }
+}
+initializeCloudWorkspace();
+
+$("client-create-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const name = $("new-client-name").value.trim();
   const email = $("new-client-email").value.trim();
   const company = $("new-client-company").value.trim();
+
   if (!name || name.length > 160 || email.length > 254 || company.length > 160) {
     return workspaceMessage("Check the client name, email, and company lengths.", true);
   }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return workspaceMessage("Enter a valid email address or leave it blank.", true);
   }
-  if (workspaceClients.some((client) => client.name.toLowerCase() === name.toLowerCase() &&
-      (client.email || "").toLowerCase() === email.toLowerCase())) {
+  if (workspaceClients.some((client) =>
+    client.name.toLowerCase() === name.toLowerCase() &&
+    (client.email || "").toLowerCase() === email.toLowerCase()
+  )) {
     return workspaceMessage("This client already exists. Select the existing client instead.", true);
   }
-  workspaceClients.push({ id: newWorkspaceId(), name, email, company, created_at: new Date().toISOString() });
-  if (!saveLocalWorkspace()) { workspaceClients.pop(); return; }
-  event.currentTarget.reset(); refreshWorkspace();
-  workspaceMessage("Client saved on this device.");
+
+  try {
+    await workspaceApi("/api/clients", {
+      method: "POST",
+      body: JSON.stringify({ name, email, company }),
+    });
+    event.currentTarget.reset();
+    await refreshWorkspace();
+    workspaceMessage("Client saved to your cloud workspace.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not save client.", true);
+  }
 });
 
 $("use-current-brief")?.addEventListener("click", () => {
   if (!state.response || state.response.client_text !== $("client-text").value) {
-    workspaceMessage("Analyse the current client request first, then use this shortcut.", true); return;
+    workspaceMessage("Analyse the current client request first, then use this shortcut.", true);
+    return;
   }
   $("new-project-title").value = "New " + state.response.project_type + " project";
   $("new-project-type").value = state.response.project_type;
@@ -996,145 +1113,150 @@ $("use-current-brief")?.addEventListener("click", () => {
   workspaceMessage("Current request copied. The evidence-checked brief will be saved with the project.");
 });
 
-$("project-create-form")?.addEventListener("submit", (event) => {
+$("project-create-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const clientId = $("project-client-select").value;
   const title = $("new-project-title").value.trim();
   const originalRequest = $("new-project-request").value.trim();
-  if (!workspaceClients.some((client) => client.id === clientId)) return workspaceMessage("Add and select a client first.", true);
+
+  if (!workspaceClients.some((client) => client.id === clientId)) {
+    return workspaceMessage("Add and select a client first.", true);
+  }
   if (!title || title.length > 200 || !originalRequest || originalRequest.length > 12000) {
     return workspaceMessage("Enter a project title and original request within the allowed limits.", true);
   }
-  const now = new Date().toISOString();
-  const project = {
-    id: newWorkspaceId(), client_id: clientId, title, project_type: $("new-project-type").value,
-    deadline: $("new-project-deadline").value.trim(), budget: $("new-project-budget").value.trim(),
+
+  const payload = {
+    client_id: clientId,
+    title,
+    project_type: $("new-project-type").value,
+    deadline: $("new-project-deadline").value.trim(),
+    budget: $("new-project-budget").value.trim(),
     original_request: originalRequest,
-    latest_reply: state.response?.client_text === $("client-text").value ? state.response.reply_text : $("reply-text").value,
-    analysis: state.response && state.response.client_text === $("client-text").value ? state.response.analysis : null,
-    status: "discovery", created_at: now, updated_at: now,
-    activity: [{ event: "project_created", created_at: now, changes: {
-      status: { before: "—", after: "discovery" },
-      original_request: { before: "—", after: originalRequest },
-    } }],
+    latest_reply: state.response?.client_text === $("client-text").value
+      ? (state.response.reply_text || "") : $("reply-text").value,
+    analysis: state.response?.client_text === $("client-text").value
+      ? state.response.analysis : null,
+    status: "discovery",
   };
-  workspaceProjects.push(project);
-  if (!saveLocalWorkspace()) { workspaceProjects.pop(); return; }
-  event.currentTarget.reset(); refreshWorkspace();
-  $("saved-project-select").value = project.id;
-  workspaceMessage("Project saved locally with its original request and creation history.");
+
+  try {
+    const project = await workspaceApi("/api/projects", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    event.currentTarget.reset();
+    await refreshWorkspace();
+    $("saved-project-select").value = project.id;
+    workspaceMessage("Project saved to PostgreSQL with its original request and creation history.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not save project.", true);
+  }
 });
 
-$("sync-current-brief")?.addEventListener("click", () => {
-  const project = workspaceProjects.find((item) => item.id === $("saved-project-select").value);
+$("sync-current-brief")?.addEventListener("click", async () => {
+  const projectId = $("saved-project-select").value;
+  const project = workspaceProjects.find((item) => item.id === projectId);
   if (!project) return workspaceMessage("Select a saved project first.", true);
+
   if (!state.response || state.response.client_text !== $("client-text").value) {
     return workspaceMessage("Analyse the current request or client reply before updating a saved project.", true);
   }
-  const next = {
-    latest_reply: state.response.reply_text || "", analysis: state.response.analysis,
-    deadline: confirmedBriefValue("launch_date") || project.deadline,
-    budget: confirmedBriefValue("budget") || project.budget,
+
+  const payload = {
+    latest_reply: state.response.reply_text || "",
+    analysis: state.response.analysis,
+    deadline: confirmedBriefValue("launch_date") || project.deadline || "",
+    budget: confirmedBriefValue("budget") || project.budget || "",
   };
-  const changes = {};
-  ["latest_reply", "deadline", "budget"].forEach((field) => {
-    if ((project[field] || "") !== (next[field] || "")) changes[field] = {
-      before: project[field] || "", after: next[field] || "",
-    };
-  });
-  if (JSON.stringify(project.analysis) !== JSON.stringify(next.analysis)) {
-    changes.analysis = { before: "Previous evidence-checked brief", after: "Updated evidence-checked brief" };
+
+  try {
+    await workspaceApi("/api/projects/" + encodeURIComponent(project.id), {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+    await refreshWorkspace();
+    $("saved-project-select").value = project.id;
+    workspaceMessage("Cloud project updated. Previous and new values are recorded in its history.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not update project.", true);
   }
-  if (!Object.keys(changes).length) return workspaceMessage("No project changes were detected; nothing new was saved.");
-  const previousProject = JSON.parse(JSON.stringify(project));
-  Object.assign(project, next, { updated_at: new Date().toISOString() });
-  project.activity = Array.isArray(project.activity) ? project.activity : [];
-  project.activity.push({ event: "project_updated", created_at: project.updated_at, changes });
-  if (!saveLocalWorkspace()) { Object.assign(project, previousProject); return; }
-  refreshWorkspace(); $("saved-project-select").value = project.id;
-  workspaceMessage("Saved project updated. Previous and new values are in its history.");
 });
 
-$("view-project-history")?.addEventListener("click", () => {
-  const project = workspaceProjects.find((item) => item.id === $("saved-project-select").value);
-  if (!project) return workspaceMessage("Select a saved project to view its history.", true);
-  renderProjectHistory(project); workspaceMessage("Project history loaded from this device.");
+$("view-project-history")?.addEventListener("click", async () => {
+  const projectId = $("saved-project-select").value;
+  if (!projectId) return workspaceMessage("Select a saved project to view its history.", true);
+
+  try {
+    const project = await workspaceApi("/api/projects/" + encodeURIComponent(projectId));
+    renderProjectHistory(project);
+    workspaceMessage("Project history loaded from PostgreSQL.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not load project history.", true);
+  }
 });
 
-$("workspace-refresh")?.addEventListener("click", () => {
-  const data = loadLocalWorkspace();
-  workspaceClients = data.clients; workspaceProjects = data.projects;
-  refreshWorkspace(); workspaceMessage("Local client and project list refreshed.");
+$("workspace-refresh")?.addEventListener("click", async () => {
+  try {
+    await refreshWorkspace();
+    workspaceMessage("Cloud client and project list refreshed.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not refresh workspace.", true);
+  }
 });
 
-$("workspace-project-list")?.addEventListener("change", (event) => {
+$("workspace-project-list")?.addEventListener("change", async (event) => {
   const project = workspaceProjects.find((item) => item.id === event.target.dataset.projectStatus);
   if (!project || !PROJECT_STATUSES.includes(event.target.value)) return;
-  const before = project.status, after = event.target.value;
+
+  const before = project.status;
+  const after = event.target.value;
   if (before === after) return;
-  project.status = after; project.updated_at = new Date().toISOString();
-  project.activity = Array.isArray(project.activity) ? project.activity : [];
-  project.activity.push({ event: "project_status_changed", created_at: project.updated_at,
-    changes: { status: { before, after } } });
-  if (!saveLocalWorkspace()) { project.status = before; project.activity.pop(); event.target.value = before; return; }
-  workspaceMessage("Project status and its before/after history were saved locally.");
-});
 
-$("workspace-export")?.addEventListener("click", () => {
-  const payload = { format: "briefready-local-workspace", version: 1,
-    exported_at: new Date().toISOString(), clients: workspaceClients, projects: workspaceProjects };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a"); link.href = url; link.download = "briefready-workspace-backup.json";
-  link.click(); URL.revokeObjectURL(url);
-  workspaceMessage("Workspace backup exported. Keep the JSON file somewhere safe.");
-});
-
-$("workspace-import")?.addEventListener("change", async (event) => {
-  const file = event.target.files?.[0];
-  if (!file) return;
+  event.target.disabled = true;
   try {
-    if (file.size > 5 * 1024 * 1024) throw new Error("Backup file is too large (maximum 5 MB).");
-    const data = JSON.parse(await file.text());
-    if (data?.format !== "briefready-local-workspace" || data.version !== 1 ||
-        !Array.isArray(data.clients) || !Array.isArray(data.projects)) {
-      throw new Error("This is not a valid BriefReady workspace backup.");
-    }
-    const validText = (value, max, allowEmpty = true) =>
-      typeof value === "string" && value.length <= max && (allowEmpty || !!value.trim());
-    const validIds = (items) => items.every((item) => typeof item.id === "string" && !!item.id.trim()) &&
-      new Set(items.map((item) => item.id)).size === items.length;
-    const validClients = data.clients.every((client) => client && typeof client === "object" &&
-      validText(client.id, 120, false) && validText(client.name, 160, false) &&
-      validText(client.email, 254) && validText(client.company, 160));
-    const clientIds = new Set(data.clients.map((client) => client.id));
-    const validProjects = data.projects.every((project) => project && typeof project === "object" &&
-      validText(project.id, 120, false) && validText(project.title, 200, false) &&
-      clientIds.has(project.client_id) && validText(project.project_type, 40, false) &&
-      validText(project.deadline, 120) && validText(project.budget, 120) &&
-      validText(project.original_request, 12000, false) && validText(project.latest_reply, 12000) &&
-      PROJECT_STATUSES.includes(project.status) &&
-      validText(project.created_at, 80, false) && Number.isFinite(Date.parse(project.created_at)) &&
-      validText(project.updated_at, 80, false) && Number.isFinite(Date.parse(project.updated_at)) &&
-      (project.analysis === null || (project.analysis && typeof project.analysis === "object" && !Array.isArray(project.analysis))) &&
-      Array.isArray(project.activity) && project.activity.every((entry) => entry && typeof entry === "object" &&
-        ["project_created", "project_updated", "project_status_changed"].includes(entry.event) &&
-        validText(entry.created_at, 80, false) && Number.isFinite(Date.parse(entry.created_at)) &&
-        entry.changes && typeof entry.changes === "object" && !Array.isArray(entry.changes) &&
-        Object.values(entry.changes).every((change) => change && typeof change === "object" &&
-          validText(change.before, 12000) && validText(change.after, 12000))));
-    if (!validIds(data.clients) || !validIds(data.projects) || !validClients || !validProjects) {
-      throw new Error("The backup contains invalid or duplicate client/project records, or malformed history.");
-    }
-    const previousClients = workspaceClients, previousProjects = workspaceProjects;
-    workspaceClients = data.clients; workspaceProjects = data.projects;
-    if (!saveLocalWorkspace()) {
-      workspaceClients = previousClients; workspaceProjects = previousProjects;
-      throw new Error("Could not restore this backup to browser storage.");
-    }
-    refreshWorkspace(); workspaceMessage("Workspace backup restored successfully.");
-  } catch (error) { workspaceMessage(error.message || "Could not read the backup.", true); }
-  finally { event.target.value = ""; }
+    await workspaceApi("/api/projects/" + encodeURIComponent(project.id), {
+      method: "PATCH",
+      body: JSON.stringify({ status: after }),
+    });
+    await refreshWorkspace();
+    workspaceMessage("Project status and its change history were saved to PostgreSQL.");
+  } catch (error) {
+    event.target.value = before;
+    workspaceMessage(error.message || "Could not update project status.", true);
+  } finally {
+    event.target.disabled = false;
+  }
+});
+
+$("workspace-export")?.addEventListener("click", async () => {
+  try {
+    workspaceMessage("Preparing cloud workspace backup?");
+    const projects = await Promise.all(workspaceProjects.map((project) =>
+      workspaceApi("/api/projects/" + encodeURIComponent(project.id))
+    ));
+    const payload = {
+      format: "briefready-cloud-workspace",
+      version: 1,
+      exported_at: new Date().toISOString(),
+      clients: workspaceClients,
+      projects,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "briefready-cloud-workspace-backup.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    workspaceMessage("Cloud workspace backup exported. Keep the JSON file somewhere safe.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not export cloud backup.", true);
+  }
+});
+
+$("workspace-import")?.addEventListener("change", () => {
+  workspaceMessage("Cloud backup import is not available yet. Your existing backup file has not been changed.", true);
 });
 
 async function start() {

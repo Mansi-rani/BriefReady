@@ -6,7 +6,11 @@ import re
 from uuid import uuid4
 import secrets
 
-from fastapi import FastAPI, HTTPException, Depends, Header
+from fastapi import FastAPI, HTTPException, Depends, Header, Request, Response
+from urllib.parse import urlparse
+import hashlib
+import hmac
+import time
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -171,14 +175,87 @@ def review(payload: ReviewRequest):
     raise HTTPException(status_code=422, detail="The field does not belong to this project type.")
 
 
+SESSION_COOKIE = "briefready_workspace_session"
+SESSION_MAX_AGE = 12 * 60 * 60
 
-def require_workspace_token(x_workspace_token: str = Header(default="")):
+
+def require_workspace_token(
+    request: Request,
+    x_workspace_token: str = Header(default=""),
+):
     expected = os.getenv("WORKSPACE_API_TOKEN", "")
     if not expected:
-        raise HTTPException(status_code=503, detail="Workspace management is disabled until WORKSPACE_API_TOKEN is configured.")
-    if not x_workspace_token or not secrets.compare_digest(x_workspace_token, expected):
-        raise HTTPException(status_code=401, detail="A valid workspace token is required.")
+        raise HTTPException(status_code=503, detail="Workspace management is disabled.")
 
+    if x_workspace_token and secrets.compare_digest(x_workspace_token, expected):
+        return
+
+    secret = os.getenv("WORKSPACE_SESSION_SECRET", "")
+    cookie = request.cookies.get(SESSION_COOKIE, "")
+
+    try:
+        timestamp, signature = cookie.split(".", 1)
+        age = int(time.time()) - int(timestamp)
+        valid = (
+            bool(secret)
+            and 0 <= age <= SESSION_MAX_AGE
+            and hmac.compare_digest(
+                signature, _session_signature(timestamp, secret)
+            )
+        )
+    except (ValueError, TypeError):
+        valid = False
+
+    if not valid:
+        raise HTTPException(status_code=401, detail="Workspace login required.")
+
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and not _valid_origin(request):
+        raise HTTPException(status_code=403, detail="Invalid request origin.")
+
+
+@app.post("/api/workspace/login")
+def workspace_login(payload: dict, request: Request, response: Response):
+    expected = os.getenv("WORKSPACE_API_TOKEN", "")
+    secret = os.getenv("WORKSPACE_SESSION_SECRET", "")
+
+    if not expected or not secret:
+        raise HTTPException(status_code=503, detail="Workspace login is not configured.")
+
+    if not _valid_origin(request):
+        raise HTTPException(status_code=403, detail="Invalid request origin.")
+
+    token = payload.get("token", "")
+    if not isinstance(token, str) or not secrets.compare_digest(token, expected):
+        raise HTTPException(status_code=401, detail="Invalid workspace token.")
+
+    timestamp = str(int(time.time()))
+    signature = _session_signature(timestamp, secret)
+
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=f"{timestamp}.{signature}",
+        max_age=SESSION_MAX_AGE,
+        httponly=True,
+        secure=bool(os.getenv("RENDER")) or request.url.scheme == "https",
+        samesite="strict",
+        path="/",
+    )
+    return {"status": "ok"}
+
+
+@app.post("/api/workspace/logout")
+def workspace_logout(request: Request, response: Response):
+    if not _valid_origin(request):
+        raise HTTPException(status_code=403, detail="Invalid request origin.")
+
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path="/",
+        httponly=True,
+        secure=bool(os.getenv("RENDER")) or request.url.scheme == "https",
+        samesite="strict",
+    )
+    return {"status": "logged_out"}
 
 # The current browser workspace is local-first. Legacy SQL routes initialize
 # storage only when explicitly configured and called; startup does not create a database.
