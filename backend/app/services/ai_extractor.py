@@ -153,7 +153,7 @@ class OpenAICompatibleExtractor:
                 self.url,
                 headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
                 json={"model": self.model, "temperature": 0,
-                      "max_tokens": settings.max_tokens if False else 4096,
+                      "max_tokens": 4096,
                       "response_format": {"type": "json_object"},
                       "messages": [{"role": "system", "content": instruction},
                                    {"role": "user", "content": source}]},
