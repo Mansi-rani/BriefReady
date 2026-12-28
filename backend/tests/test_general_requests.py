@@ -178,3 +178,28 @@ def test_fitness_studio_request_keeps_all_features_budget_and_split_asset_owners
     content_values = " ".join(entry.value.casefold() for entry in content.evidence)
     assert "logo" in content_values
     assert "graphics" in content_values
+
+
+
+def test_mobile_app_capabilities_and_first_version_ready_deadline_are_extracted():
+    source = (
+        "I want to build a mobile app for a college library. "
+        "Students should be able to search books, check availability and reserve books. "
+        "It should support Android and iOS. "
+        "We need the first version ready in 6 weeks."
+    )
+    result = analyse(source, project="mobile")
+    fields = by_field(result)
+
+    assert fields["core_features"] in result.confirmed
+    feature_values = {
+        entry.value.casefold()
+        for entry in fields["core_features"].evidence
+        if entry.active and entry.supported
+    }
+    assert {"search books", "check availability", "reserve books"} <= feature_values
+
+    assert fields["launch_date"] in result.confirmed
+    assert "6 weeks" in fields["launch_date"].value.casefold()
+    assert any("first version ready in 6 weeks" in entry.statement.casefold()
+               for entry in fields["launch_date"].evidence)
