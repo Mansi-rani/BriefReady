@@ -1046,10 +1046,11 @@ $("sync-current-brief")?.addEventListener("click", () => {
     changes.analysis = { before: "Previous evidence-checked brief", after: "Updated evidence-checked brief" };
   }
   if (!Object.keys(changes).length) return workspaceMessage("No project changes were detected; nothing new was saved.");
+  const previousProject = JSON.parse(JSON.stringify(project));
   Object.assign(project, next, { updated_at: new Date().toISOString() });
   project.activity = Array.isArray(project.activity) ? project.activity : [];
   project.activity.push({ event: "project_updated", created_at: project.updated_at, changes });
-  if (!saveLocalWorkspace()) return;
+  if (!saveLocalWorkspace()) { Object.assign(project, previousProject); return; }
   refreshWorkspace(); $("saved-project-select").value = project.id;
   workspaceMessage("Saved project updated. Previous and new values are in its history.");
 });
@@ -1075,7 +1076,7 @@ $("workspace-project-list")?.addEventListener("change", (event) => {
   project.activity = Array.isArray(project.activity) ? project.activity : [];
   project.activity.push({ event: "project_status_changed", created_at: project.updated_at,
     changes: { status: { before, after } } });
-  if (!saveLocalWorkspace()) { project.status = before; event.target.value = before; return; }
+  if (!saveLocalWorkspace()) { project.status = before; project.activity.pop(); event.target.value = before; return; }
   workspaceMessage("Project status and its before/after history were saved locally.");
 });
 
