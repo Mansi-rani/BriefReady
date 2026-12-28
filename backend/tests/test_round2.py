@@ -513,6 +513,7 @@ def test_grocery_multi_reply_preserves_requirements_and_additive_deliverables():
     assert "web application" in deliverable.value.casefold() or "admin dashboard" in deliverable.value.casefold()
 
     status, features = find(result, "core_features")
+    print("FEATURE_EVIDENCE_DEBUG", [(entry.value, entry.statement, entry.supported, entry.active) for entry in features.evidence])
     assert status == "confirmed", (
         features.reason,
         features.value,
