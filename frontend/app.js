@@ -826,6 +826,142 @@ if ("IntersectionObserver" in window) {
   observer.observe($("clarify"));
 }
 
+
+/* Client and project management. The access token is kept in memory only. */
+let workspaceApiToken = "";
+let workspaceClients = [];
+
+async function workspaceApi(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Workspace-Token": workspaceApiToken,
+      ...(options.headers || {}),
+    },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || "Workspace request failed.");
+  return data;
+}
+
+function workspaceMessage(message, isError = false) {
+  const node = $("workspace-connect-status");
+  if (!node) return;
+  node.textContent = message;
+  node.classList.toggle("field-error", isError);
+}
+
+async function refreshWorkspace() {
+  const [clients, projects] = await Promise.all([
+    workspaceApi("/api/clients"),
+    workspaceApi("/api/projects"),
+  ]);
+  workspaceClients = clients;
+  const select = $("project-client-select");
+  select.innerHTML = clients.length
+    ? clients.map((client) => `<option value="${escapeHtml(client.id)}">${escapeHtml(client.name)}${client.company ? " · " + escapeHtml(client.company) : ""}</option>`).join("")
+    : '<option value="">Add a client first</option>';
+  const clientNames = new Map(clients.map((client) => [client.id, client.name]));
+  $("workspace-project-list").innerHTML = projects.length ? projects.map((project) => `
+    <article class="workspace-project-card">
+      <div class="workspace-project-copy">
+        <strong>${escapeHtml(project.title)}</strong>
+        <span>${escapeHtml(clientNames.get(project.client_id) || "Client")} · ${escapeHtml(project.project_type)}</span>
+        <small>Updated ${escapeHtml(new Date(project.updated_at).toLocaleString())}</small>
+      </div>
+      <label class="sr-only" for="project-status-${escapeHtml(project.id)}">Project status</label>
+      <select id="project-status-${escapeHtml(project.id)}" class="project-status-select" data-project-status="${escapeHtml(project.id)}">
+        ${["discovery","awaiting_client","ready","in_progress","completed","archived"].map((status) => `<option value="${status}" ${project.status === status ? "selected" : ""}>${status.replaceAll("_"," ")}</option>`).join("")}
+      </select>
+    </article>`).join("") : '<p class="muted">No saved projects yet. Add a client and create your first project.</p>';
+  $("workspace-project-list").dataset.loaded = "true";
+}
+
+$("workspace-connect-button")?.addEventListener("click", async () => {
+  const token = $("workspace-token").value.trim();
+  if (!token) return workspaceMessage("Enter the workspace token first.", true);
+  workspaceApiToken = token;
+  $("workspace-connect-button").disabled = true;
+  try {
+    const status = await workspaceApi("/api/workspace/status");
+    $("workspace-connect").hidden = true;
+    $("workspace-manager").hidden = false;
+    await refreshWorkspace();
+    $("workspace-automation-status").textContent = status.n8n_configured
+      ? "n8n webhook is configured on the server. Delivery is reported per saved event."
+      : "n8n is not connected yet. Add its webhook URL in server environment settings.";
+  } catch (error) {
+    workspaceApiToken = "";
+    workspaceMessage(error.message, true);
+  } finally {
+    $("workspace-connect-button").disabled = false;
+  }
+});
+
+$("client-create-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await workspaceApi("/api/clients", { method: "POST", body: JSON.stringify({
+      name: $("new-client-name").value.trim(),
+      email: $("new-client-email").value.trim(),
+      company: $("new-client-company").value.trim(),
+    }) });
+    event.currentTarget.reset();
+    await refreshWorkspace();
+    workspaceMessage("Client saved to the connected database.");
+  } catch (error) { workspaceMessage(error.message, true); }
+  finally { button.disabled = false; }
+});
+
+$("project-create-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const result = await workspaceApi("/api/projects", { method: "POST", body: JSON.stringify({
+      client_id: $("project-client-select").value,
+      title: $("new-project-title").value.trim(),
+      project_type: $("new-project-type").value,
+      original_request: $("new-project-request").value,
+    }) });
+    event.currentTarget.reset();
+    await refreshWorkspace();
+    const automation = result.automation || {};
+    $("workspace-automation-status").textContent = automation.delivered
+      ? "Project saved. n8n accepted the project.created event."
+      : automation.configured
+        ? "Project saved. n8n delivery failed; check the server webhook configuration and n8n execution log."
+        : "Project saved. n8n is not configured yet; no automation was triggered.";
+    workspaceMessage("Project saved. Original request and activity history are stored.");
+  } catch (error) { workspaceMessage(error.message, true); }
+  finally { button.disabled = false; }
+});
+
+$("workspace-refresh")?.addEventListener("click", async () => {
+  try { await refreshWorkspace(); workspaceMessage("Client and project list refreshed."); }
+  catch (error) { workspaceMessage(error.message, true); }
+});
+
+$("workspace-project-list")?.addEventListener("change", async (event) => {
+  const projectId = event.target.dataset.projectStatus;
+  if (!projectId) return;
+  try {
+    const result = await workspaceApi(`/api/projects/${encodeURIComponent(projectId)}`, {
+      method: "PATCH", body: JSON.stringify({ status: event.target.value }),
+    });
+    const automation = result.automation || {};
+    $("workspace-automation-status").textContent = automation.delivered
+      ? "Status saved and n8n accepted the project.updated event."
+      : automation.configured
+        ? "Status saved, but n8n delivery failed."
+        : "Status saved. n8n is not configured yet.";
+    workspaceMessage("Project status updated.");
+  } catch (error) { workspaceMessage(error.message, true); }
+});
+
 async function start() {
   updateControls();
   if (!restoreWorkspace()) {
