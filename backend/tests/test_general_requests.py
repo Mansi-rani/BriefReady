@@ -1,6 +1,6 @@
 from app.config import Settings
 from app.schemas import Candidate
-from app.services.ai_extractor import LocalExtractor, create_extractor
+from app.services.ai_extractor import FallbackExtractor, LocalExtractor, create_extractor
 from app.services.field_rules import field_matches, project_fields
 from app.services.quote_checker import build_analysis
 
@@ -113,7 +113,9 @@ def test_auto_mode_uses_local_extractor_when_provider_is_not_configured():
         anthropic_api_key="",
         claude_model="",
     ))
-    assert isinstance(extractor, LocalExtractor)
+    assert isinstance(extractor, FallbackExtractor)
+    assert extractor.providers == []
+    assert extractor.active_engine == "local"
 
 
 
