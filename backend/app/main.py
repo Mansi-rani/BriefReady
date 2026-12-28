@@ -26,6 +26,7 @@ from .workspace_schemas import ClientCreate, ProjectCreate, ProjectUpdate, Activ
 from . import storage
 from .storage import Client, Project, Activity, session_scope
 from .integrations.n8n import notify_n8n
+from .demo_workspace import router as demo_workspace_router
 
 
 @asynccontextmanager
@@ -448,6 +449,9 @@ def list_project_activity(project_id: str, _=Depends(require_workspace_token)):
         items = session.scalars(select(Activity).where(Activity.project_id == project_id)
                                 .order_by(Activity.created_at.asc())).all()
         return [_activity_json(item) for item in items]
+
+
+app.include_router(demo_workspace_router)
 
 
 frontend = Path(__file__).resolve().parents[2] / "frontend"

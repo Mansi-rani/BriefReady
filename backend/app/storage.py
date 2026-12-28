@@ -43,6 +43,45 @@ class Activity(Base):
     detail: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+
+class DemoBase(DeclarativeBase):
+    """Separate table namespace for the unauthenticated public demo workspace."""
+    pass
+
+
+class DemoClient(DemoBase):
+    __tablename__ = "demo_clients"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), default="", nullable=False)
+    company: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DemoProject(DemoBase):
+    __tablename__ = "demo_projects"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("demo_clients.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    project_type: Mapped[str] = mapped_column(String(20), default="web", nullable=False)
+    original_request: Mapped[str] = mapped_column(Text, nullable=False)
+    latest_reply: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    analysis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="discovery", nullable=False)
+    deadline: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    budget: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class DemoActivity(DemoBase):
+    __tablename__ = "demo_project_activity"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("demo_projects.id", ondelete="CASCADE"), index=True)
+    event: Mapped[str] = mapped_column(String(80), nullable=False)
+    detail: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
 def _database_url():
     url = os.getenv("DATABASE_URL", "sqlite:///./briefready.db")
     if url.startswith("postgres://"):
@@ -63,6 +102,7 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 def init_database():
     Base.metadata.create_all(engine)
+    DemoBase.metadata.create_all(engine)
 
 @contextmanager
 def session_scope():

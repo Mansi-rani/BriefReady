@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://briefready-jrqq.onrender.com/api/:path*" },
+    { "source": "/analyse", "destination": "https://briefready-jrqq.onrender.com/analyse" },
+    { "source": "/review", "destination": "https://briefready-jrqq.onrender.com/review" },
+    { "source": "/example", "destination": "https://briefready-jrqq.onrender.com/example" },
+    { "source": "/health", "destination": "https://briefready-jrqq.onrender.com/health" }
+  ]
+}
