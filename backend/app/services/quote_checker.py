@@ -7,7 +7,7 @@ from .field_rules import RULES, STYLE_REFERENCE, TEMPLATES, explicit_features, f
 
 TENTATIVE = re.compile(r"\b(?:maybe|perhaps|might|could|possibly|optional|undecided|either|not sure|considering|haven't decided|have not decided|not decided|not finali[sz]ed(?: yet)?|haven't finali[sz]ed(?: it)?|have not finali[sz]ed(?: it)?|may\s+(?:add|include|use|offer|support|want|need|be included|be added)|soon|asap|as soon as possible|urgently)\b", re.I)
 NEGATIVE = re.compile(r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|don['’]t|doesn['’]t|won['’]t)\b", re.I)
-RESOLUTION = re.compile(r"\b(?:actually|final|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|now|extend(?:ed|s)?|accept(?:ed)?|remains|replace(?:d|s)?)\b", re.I)
+RESOLUTION = re.compile(r"\b(?:actually|final(?:ly|ise|ize|ised|ized)?|confirmed|agreed|decided|correction|corrected|updated|change|instead|use|settled|now|extend(?:ed|s)?|accept(?:ed)?|remains|replace(?:d|s)?|maximum|max(?:imum)?|at most|go with|settle on|lock in)\b", re.I)
 LIMIT = re.compile(r"\b(?:only|limited to|exclud(?:e|es|ed|ing)|without)\b", re.I)
 SEPARATOR = re.compile(r"[.!?](?=\s|$)|[;\n]|,(?=\s*(?:iOS|Android)\b)|\s+but\s+", re.I)
 FEATURE_REQUEST_WORDS = re.compile(r"\b(?:need|needs|needed|want|wants|build|create|design|develop|deliver|make|request|requested|require|required|include|add|should|must|would like|looking for)\b", re.I)
@@ -181,7 +181,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         suffix = statement[position.end():] if position else ""
         date_link = re.search(
             r"\b(?:launch(?:ed)?|deadline|deliver(?:y|ed)?|due|finish|completed?|need(?:ed)?(?: it| the (?:website|app))?|go live|go-live|release)"
-            r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|of|will|should|later|than))*\s*$",
+            r"(?:\s+(?:is|in|on|by|after|before|within|must|happen|be|around|at|for|to|the|date|of|will|should|later|than|as))*\s*$",
             prefix, re.I)
         alternative = re.search(r"\bor\s*$", prefix, re.I)
         direct_answer = (allow_bare_launch_date and not prefix.strip() and not suffix.strip()) or (not prefix.strip() and re.match(r"\s*(?:is (?:the|our) (?:launch|deadline)|until launch)", suffix, re.I))
