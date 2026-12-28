@@ -92,6 +92,8 @@ Claude extraction requires a configured provider key and model. The included MP4
 4. Analyse a request in Capture, then use **Use the brief from Capture** in Create a project. The project saves the original client text, current reply, and current evidence-checked analysis.
 5. Client/project endpoints are protected by `X-Workspace-Token`. Without a server-side token, these endpoints return 503 rather than exposing shared client data.
 
+6. In **Saved projects**, choose a project and select **View selected project history**. The history panel shows creation, status changes, and field-level before/after values returned by the activity API. Refresh the history after making a change to see the latest event.
+
 For a temporary local development database, leave `DATABASE_URL` unset; SQLite writes to `backend/briefready.db`. Do not use the ephemeral Render filesystem as production persistence.
 
 ### n8n connection
