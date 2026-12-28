@@ -112,7 +112,7 @@ jobs:
           grep -qi "BriefReady" /tmp/briefready-home.html
           curl --fail --silent --show-error --retry 5 --retry-delay 3 \
             "$LIVE_URL/health" -o /tmp/briefready-health.json
-          jq -e '.status == "ok" and (.active_engine == "local" or .active_engine == "claude")' \
+          jq -e '.status == "ok" and (.active_engine == "local" or .active_engine == "claude" or .active_engine == "gemini" or .active_engine == "groq")' \
             /tmp/briefready-health.json
           curl --fail --silent --show-error \
             "$LIVE_URL/example" -o /tmp/briefready-example.json
