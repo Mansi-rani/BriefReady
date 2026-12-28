@@ -186,7 +186,8 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         ))
         tentative_budget = field == "budget" and bool(re.search(
             r"\b(?:around|about|approx(?:imately)?|roughly|estimated?|not finali[sz]ed|"
-            r"not decided|haven't decided|have not decided|not sure|undecided)\b",
+            r"not decided|haven't decided|have not decided|not sure|undecided|not approved|unapproved|"
+            r"pending approval|approval pending|subject to approval)\b",
             statement, re.I,
         ))
         if candidate.tentative or tentative_in_value or tentative_before or tentative_after or undecided_statement or tentative_budget:
