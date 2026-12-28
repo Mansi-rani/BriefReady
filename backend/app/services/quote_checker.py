@@ -110,7 +110,8 @@ def value_is_negated(statement: str, value: str) -> bool:
     )
 
 
-def supported(field: str, candidate: Candidate, source: str, span, allow_bare_launch_date: bool = False) -> tuple[bool, str]:
+def supported(field: str, candidate: Candidate, source: str, span, allow_bare_launch_date: bool = False,
+              allow_bare_reply: bool = False) -> tuple[bool, str]:
     value_in_quote = quote_span(span.group(), candidate.value)
     if not value_in_quote:
         return False, "The proposed value is not present in its cited quote."
@@ -119,8 +120,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
     explicit_feature = field == "core_features" and normalize(candidate.value) in {
         normalize(value) for value in explicit_features(statement_at(source, span.start(), span.end()))
     }
-    semantic_candidate = candidate.semantic
-    if not exact_field and not explicit_feature and not semantic_candidate:
+    if not exact_field and not explicit_feature:
         return False, "The cited wording does not establish this field."
     start = span.start() + value_in_quote.start()
     end = span.start() + value_in_quote.end()
@@ -132,7 +132,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         statement, re.I,
     ):
         return False, "This is a question, not a confirmed client requirement."
-    if not semantic_candidate and RULES[field].context and not re.search(RULES[field].context, statement, re.I):
+    if RULES[field].context and not re.search(RULES[field].context, statement, re.I):
         bare_launch_reply = (
             field == "launch_date"
             and allow_bare_launch_date
@@ -141,7 +141,8 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         kickoff_anchor = field == "launch_date" and bool(re.search(
             r"\b(?:project\s+)?kickoff\s+date\b", statement, re.I
         ))
-        if not (bare_launch_reply or kickoff_anchor):
+        bare_reply_value = allow_bare_reply and normalize(statement) == normalize(candidate.value)
+        if not (bare_launch_reply or bare_reply_value or kickoff_anchor):
             return False, "The surrounding statement does not establish this field."
     value_span = quote_span(statement, candidate.value)
     if value_span:
@@ -173,7 +174,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         ))
         if candidate.tentative or tentative_in_value or tentative_before or tentative_after or undecided_statement or tentative_budget:
             return False, "This specific requirement is tentative."
-    if field == "launch_date" and not semantic_candidate:
+    if field == "launch_date":
         if re.search(r"\b(?:not|never|must not|should not)\b.{0,50}\b(?:launch|go live|release)\b.{0,25}\bbefore\b", statement, re.I):
             return False, "This is a restriction on launching before the date, not an agreed launch date."
         position = quote_span(statement, candidate.value)
@@ -201,7 +202,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         return False, "The surrounding statement is negated or excludes this value."
     if re.search(r"\b(?:for example|for instance|competitor|used to|already have|currently have|existing|previous|old|last year|last month)\b", statement, re.I):
         return False, "The statement describes an example or an existing situation."
-    if field in {"deliverable", "core_features", "platform"} and not semantic_candidate:
+    if field in {"deliverable", "core_features", "platform"}:
         value_span = quote_span(statement, candidate.value)
         starts_as_item = value_span and re.fullmatch(r"\s*(?:(?:a|an|the)\s+)?", statement[:value_span.start()], re.I)
         request_word = REQUEST_WORDS.search(statement)
@@ -224,7 +225,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             return False, "The statement describes a feature but does not request or require it."
         if not request_word and not starts_as_item and not fragment:
             return False, "The statement does not clearly request this requirement."
-    if field == "design_style" and not semantic_candidate and not STYLE_REFERENCE.search(candidate.value):
+    if field == "design_style" and not STYLE_REFERENCE.search(candidate.value):
         # Confirm a direct design instruction, not a descriptive preference
         # that remains too broad to implement. "Design should be modern and
         # simple" and "retain the modern/simple design" are explicit decisions;
@@ -356,7 +357,7 @@ def conflict_question(field: str, values: list[str], project_type: ProjectType =
 
 def audit_source(candidates: list[Candidate], source: str, origin: str, fields: tuple,
                  reply_index: int | None = None, project_type: ProjectType = "web",
-                 allow_bare_launch_date: bool = False) -> dict:
+                 allow_bare_launch_date: bool = False, allow_bare_reply: bool = False) -> dict:
     results = {}
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
@@ -412,7 +413,8 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 if value_is_negated(candidate_statement, candidate.value):
                     continue
             valid, reason = supported(field, candidate, source, span,
-                                      allow_bare_launch_date=allow_bare_launch_date and field == "launch_date")
+                                      allow_bare_launch_date=allow_bare_launch_date and field == "launch_date",
+                                      allow_bare_reply=allow_bare_reply and origin == "reply")
             value_span = quote_span(span.group(), candidate.value)
             start = span.start() + (value_span.start() if value_span else 0)
             end = span.start() + (value_span.end() if value_span else len(span.group()))
