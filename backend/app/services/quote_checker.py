@@ -580,8 +580,10 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
         tentative_values = list(dict.fromkeys(
             entry.value for entry in combined if entry.value and not entry.supported
             and not value_is_negated(entry.statement, entry.value)
+            # A weak re-extraction of a requirement already supported by earlier
+            # client evidence must not downgrade that independently confirmed item.
             and not any(same_requirement(field, entry.value, value)
-                        for value in resolved_values)
+                        for value in [*resolved_values, *active_values])
             and not any(
                 exclusion_covers(field, entry.value, exclusion)
                 for exclusion in new.evidence
