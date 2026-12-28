@@ -764,17 +764,37 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
     def record(field, before, after, source, index=None):
         old_status, old = before or ("missing", missing_field(field, project_type))
         status, item = after
-        if (old_status, old.value, old.conflict) != (status, item.value, item.conflict):
-            history.append(Change(field=field, source=source, reply_index=index, previous_status=old_status,
-                                  status=status, previous_value=old.value, value=item.value))
+        old_evidence = {
+            (entry.quote, entry.source, entry.reply_index, entry.value, entry.supported, entry.active)
+            for entry in old.evidence
+        }
+        evidence_delta = [
+            entry for entry in item.evidence
+            if (entry.quote, entry.source, entry.reply_index, entry.value, entry.supported, entry.active)
+            not in old_evidence
+        ]
+        changed = (
+            (old_status, old.value, old.conflict) != (status, item.value, item.conflict)
+            or bool(evidence_delta)
+        )
+        if changed:
+            history.append(Change(
+                field=field, source=source, reply_index=index,
+                previous_status=old_status, status=status,
+                previous_value=old.value, value=item.value,
+                evidence=evidence_delta,
+            ))
             return True
         return False
 
     for index, (text, candidates) in enumerate(replies):
         launch_before = latest.get("launch_date")
         allow_bare_launch_date = launch_before is None or launch_before[0] == "unclear"
-        updates = audit_source(candidates, text, "reply", fields, index, project_type,
-                                allow_bare_launch_date=allow_bare_launch_date)
+        updates = audit_source(
+            candidates, text, "reply", fields, index, project_type,
+            allow_bare_launch_date=allow_bare_launch_date,
+            allow_bare_reply=True,
+        )
         for field, update in updates.items():
             before = latest.get(field)
             after = merge_reply(field, before, update, project_type)
