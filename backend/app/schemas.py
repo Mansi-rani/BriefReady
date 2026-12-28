@@ -48,9 +48,6 @@ class Candidate(StrictModel):
     field: FieldName
     value: str = Field(min_length=1, max_length=500)
     quote: str = Field(min_length=1, max_length=1000)
-    # Set only for candidates returned by the configured semantic AI extractor.
-    # Evidence still has to be an exact substring of the original source.
-    semantic: bool = False
     tentative: bool = False
 
 
