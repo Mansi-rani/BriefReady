@@ -7,6 +7,7 @@ from app.schemas import BriefField, Candidate, Evidence
 from app.services.ai_extractor import ClaudeExtractor, ExtractionError, LocalExtractor
 from app.services.field_rules import TEMPLATES
 from app.services.quote_checker import build_analysis, merge_reply, quote_span
+from app.services.dynamic_requirements import requirements_from_analysis
 from tests.benchmark import DATASET, evaluate
 
 
@@ -361,3 +362,100 @@ def test_explicit_client_reply_resolves_deadline_and_budget_conflicts():
     assert "launch_date" in analysis.changed_fields
     assert "budget" in analysis.changed_fields
     assert not any(item.field in {"launch_date", "budget"} for item in analysis.unclear)
+
+
+
+def test_candidate_contract_has_no_engine_specific_verification_flag():
+    assert "semantic" not in Candidate.model_fields
+    candidate = Candidate(
+        field="core_features",
+        value="online ordering",
+        quote="We need a website with online ordering.",
+    )
+    assert Candidate.model_validate(candidate.model_dump()) == candidate
+
+
+def test_same_candidate_contract_produces_same_audit_across_extractor_paths():
+    source = "We need a website with online ordering."
+    local_candidates = LocalExtractor().extract(source, "web")
+    normalized_ai_candidates = [
+        Candidate(field="deliverable", value="website", quote=source),
+        Candidate(field="core_features", value="online ordering", quote=source),
+    ]
+    local_result = build_analysis(source, "", "web", local_candidates, [], {})
+    ai_result = build_analysis(source, "", "web", normalized_ai_candidates, [], {})
+
+    def snapshot(result):
+        return {
+            status: {
+                item.field: (
+                    item.value,
+                    item.verification,
+                    [(entry.quote, entry.value, entry.supported) for entry in item.evidence],
+                )
+                for item in getattr(result, status)
+            }
+            for status in ("confirmed", "unclear", "missing")
+        }
+
+    assert snapshot(local_result) == snapshot(ai_result)
+
+
+def test_bare_budget_reply_is_attached_to_conversation_and_resolves_conflict():
+    analysis = analyse(
+        "We need a website. Budget ₹20,000; budget ₹30,000.",
+        "₹35,000",
+    )
+    budget = next(item for item in analysis.confirmed if item.field == "budget")
+    assert budget.value == "₹35,000"
+    assert any(
+        entry.source == "reply" and entry.reply_index == 0 and entry.active
+        for entry in budget.evidence
+    )
+    assert "budget" in analysis.changed_fields
+    change = next(item for item in analysis.history if item.field == "budget")
+    assert change.evidence and change.evidence[0].source == "reply"
+
+
+def test_change_history_records_new_evidence_even_when_status_is_unchanged():
+    analysis = analyse(
+        "We need a website with online ordering.",
+        "We also need email notifications.",
+    )
+    feature_change = next(item for item in analysis.history if item.field == "core_features")
+    assert feature_change.previous_status == "confirmed"
+    assert feature_change.status == "confirmed"
+    assert any(entry.source == "reply" for entry in feature_change.evidence)
+
+
+def test_checklist_is_derived_from_the_same_verified_feature_evidence():
+    analysis = analyse(
+        "We need a website with online ordering. We may add delivery tracking later."
+    )
+    checklist = requirements_from_analysis(analysis)
+    by_name = {item["name"].casefold(): item for item in checklist}
+    assert by_name["online ordering"]["status"] == "confirmed"
+    assert by_name["delivery tracking"]["status"] == "unclear"
+    assert all(item["history"] for item in checklist)
+
+
+@pytest.mark.parametrize(
+    "project,source",
+    [
+        ("web", "We need a website with online ordering."),
+        ("mobile", "We need a mobile application for iOS and Android."),
+        ("branding", "We need a brand identity for packaging."),
+        ("software", "We need an ERP system."),
+        ("business", "We need a business workflow."),
+        ("other", "We need a logo."),
+    ],
+)
+def test_shared_audit_covers_every_project_template(project, source):
+    analysis = analyse(source, project=project)
+    assert analysis.readiness.total == len(TEMPLATES[project])
+    assert "deliverable" in {item.field for item in analysis.confirmed}
+    assert not (
+        {item.field for item in analysis.confirmed}
+        & {item.field for item in analysis.unclear}
+    )
+    assert all(question.field in TEMPLATES[project] for question in analysis.questions)
