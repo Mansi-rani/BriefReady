@@ -342,3 +342,22 @@ def test_tentative_duplicate_reply_does_not_downgrade_confirmed_features():
     assert "online payments" in merged.value
     assert any(item.source == "client" and item.supported and item.active
                for item in merged.evidence)
+
+
+def test_explicit_client_reply_resolves_deadline_and_budget_conflicts():
+    analysis = analyse(
+        "We need a website. Complete it within 10 days. "
+        "The budget is around ₹25,000, but it is not finalised.",
+        "Let's finalise the deadline as 3 weeks. My maximum budget is ₹30,000.",
+    )
+    confirmed = {item.field: item for item in analysis.confirmed}
+    assert confirmed["launch_date"].value == "3 weeks"
+    assert confirmed["budget"].value == "₹30,000"
+    assert all(
+        not (entry.source == "client" and entry.active)
+        for field in ("launch_date", "budget")
+        for entry in confirmed[field].evidence
+    )
+    assert "launch_date" in analysis.changed_fields
+    assert "budget" in analysis.changed_fields
+    assert not any(item.field in {"launch_date", "budget"} for item in analysis.unclear)
