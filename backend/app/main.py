@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .schemas import AnalyseRequest, AnalyseResponse, ReviewRequest, ReviewResponse
-from .services.ai_extractor import ClaudeExtractor, ExtractionError, LocalExtractor, create_extractor
+from .services.ai_extractor import ClaudeExtractor, FallbackExtractor, OpenAICompatibleExtractor, ExtractionError, LocalExtractor, create_extractor
 from .services.field_rules import project_fields
 from .services.quote_checker import build_analysis
 from .services.dynamic_requirements import requirements_from_analysis
@@ -101,17 +101,26 @@ def analyse_request(payload: AnalyseRequest, extractor, engine: str) -> AnalyseR
     # The checklist is a projection of the same audited evidence as the brief.
     # Do not run a parallel keyword parser that can disagree with field status.
     analysis.requirements = requirements_from_analysis(analysis)
+    actual_engine = getattr(extractor, "active_engine", engine)
     return AnalyseResponse(request_id=str(uuid4()), project_type=effective_project,
                            client_text=payload.client_text, reply_text=payload.reply_text,
-                           prior_replies=payload.prior_replies, analysis=analysis, engine=engine)
+                           prior_replies=payload.prior_replies, analysis=analysis, engine=actual_engine)
 
 
 @app.get("/health")
 def health():
-    configured_engine = "claude" if settings.anthropic_api_key and settings.claude_model else "local"
+    configured = []
+    if settings.gemini_api_key and settings.gemini_model:
+        configured.append("gemini")
+    if settings.groq_api_key and settings.groq_model:
+        configured.append("groq")
+    if settings.anthropic_api_key and settings.claude_model:
+        configured.append("claude")
     return {"status": "ok", "extraction_mode": settings.extraction_mode,
-            "active_engine": configured_engine if settings.extraction_mode == "auto" else settings.extraction_mode,
-            "ai_configured": bool(settings.anthropic_api_key and settings.claude_model),
+            "configured_ai_providers": configured,
+            "active_engine": configured[0] if configured and settings.extraction_mode == "auto" else
+                             ("local" if settings.extraction_mode == "auto" else settings.extraction_mode),
+            "ai_configured": bool(configured),
             "workspace_database": storage.engine.dialect.name,
             "workspace_api_enabled": bool(os.getenv("WORKSPACE_API_TOKEN", "")),
             "n8n_configured": bool(os.getenv("N8N_BRIEFREADY_WEBHOOK_URL", "").strip()),
@@ -128,7 +137,10 @@ def example():
 def analyse(payload: AnalyseRequest):
     try:
         extractor = create_extractor(settings)
-        engine = "claude" if isinstance(extractor, ClaudeExtractor) else "local"
+        engine = ("claude" if isinstance(extractor, ClaudeExtractor) else
+                  "gemini" if isinstance(extractor, OpenAICompatibleExtractor) and extractor.provider == "gemini" else
+                  "groq" if isinstance(extractor, OpenAICompatibleExtractor) and extractor.provider == "groq" else
+                  "local")
         return analyse_request(payload, extractor, engine)
     except ExtractionError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
