@@ -789,7 +789,11 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
 
     for index, (text, candidates) in enumerate(replies):
         launch_before = latest.get("launch_date")
-        allow_bare_launch_date = launch_before is None or launch_before[0] == "unclear"
+        allow_bare_launch_date = (
+            launch_before is None
+            or launch_before[0] == "unclear"
+            or bool(RESOLUTION.search(text))
+        )
         updates = audit_source(
             candidates, text, "reply", fields, index, project_type,
             allow_bare_launch_date=allow_bare_launch_date,
