@@ -836,7 +836,7 @@ if ("IntersectionObserver" in window) {
 }
 
 
-/* Authenticated PostgreSQL client and project workspace. */
+/* Public demo client and project workspace. */
 const PROJECT_STATUSES = ["discovery", "awaiting_client", "ready", "in_progress", "completed", "archived"];
 let workspaceClients = [];
 let workspaceProjects = [];
@@ -1129,7 +1129,7 @@ $("sync-current-brief")?.addEventListener("click", async () => {
     });
     await refreshWorkspace();
     $("saved-project-select").value = project.id;
-    workspaceMessage("Cloud project updated. Previous and new values are recorded in its history.");
+    workspaceMessage("Demo project updated. Previous and new values are recorded in its history.");
   } catch (error) {
     workspaceMessage(error.message || "Could not update project.", true);
   }
@@ -1142,7 +1142,7 @@ $("view-project-history")?.addEventListener("click", async () => {
   try {
     const project = await workspaceApi("/api/demo/projects/" + encodeURIComponent(projectId));
     renderProjectHistory(project);
-    workspaceMessage("Project history loaded from PostgreSQL.");
+    workspaceMessage("Project history loaded from the public demo workspace.");
   } catch (error) {
     workspaceMessage(error.message || "Could not load project history.", true);
   }
@@ -1151,7 +1151,7 @@ $("view-project-history")?.addEventListener("click", async () => {
 $("workspace-refresh")?.addEventListener("click", async () => {
   try {
     await refreshWorkspace();
-    workspaceMessage("Cloud client and project list refreshed.");
+    workspaceMessage("Public demo client and project list refreshed.");
   } catch (error) {
     workspaceMessage(error.message || "Could not refresh workspace.", true);
   }
@@ -1188,7 +1188,7 @@ $("workspace-export")?.addEventListener("click", async () => {
       workspaceApi("/api/demo/projects/" + encodeURIComponent(project.id))
     ));
     const payload = {
-      format: "briefready-cloud-workspace",
+      format: "briefready-public-demo-workspace",
       version: 1,
       exported_at: new Date().toISOString(),
       clients: workspaceClients,
@@ -1198,7 +1198,7 @@ $("workspace-export")?.addEventListener("click", async () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "briefready-cloud-workspace-backup.json";
+    link.download = "briefready-public-demo-workspace-backup.json";
     link.click();
     URL.revokeObjectURL(url);
     workspaceMessage("Public demo workspace backup exported. Keep the JSON file somewhere safe.");
@@ -1208,7 +1208,7 @@ $("workspace-export")?.addEventListener("click", async () => {
 });
 
 $("workspace-import")?.addEventListener("change", () => {
-  workspaceMessage("Cloud backup import is not available yet. Your existing backup file has not been changed.", true);
+  workspaceMessage("Demo backup import is not available yet. Your existing backup file has not been changed.", true);
 });
 
 async function start() {
