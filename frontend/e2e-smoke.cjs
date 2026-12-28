@@ -85,6 +85,40 @@ const { chromium } = require("playwright");
     await page.waitForFunction(() => document.querySelector("#toast").textContent === "Brief copied.");
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /mobile project/i);
 
+    assert.equal(await page.evaluate(() => localStorage.getItem("briefready.clients-projects.v1")), null,
+      "the client/project workspace should start empty");
+    await page.locator("#new-client-name").fill("Demo Bakery");
+    await page.locator("#new-client-email").fill("owner@example.com");
+    await page.locator("#new-client-company").fill("Demo Foods");
+    await page.locator("#client-create-form button[type=submit]").click();
+    await page.waitForFunction(() => document.querySelector("#workspace-project-list").innerText.includes("No saved projects"));
+    await page.locator("#new-project-title").fill("Bakery ordering app");
+    await page.locator("#new-project-type").selectOption("mobile");
+    await page.locator("#new-project-request").fill("We need a mobile app for bakery orders.");
+    await page.locator("#project-create-form button[type=submit]").click();
+    await page.waitForFunction(() => document.querySelector("#saved-project-select").options.length === 2);
+    const projectStatus = page.locator("[data-project-status]");
+    await projectStatus.selectOption("ready");
+    await page.locator("#saved-project-select").selectOption({ index: 1 });
+    await page.locator("#view-project-history").click();
+    await page.waitForFunction(() => document.querySelector("#project-history-list").innerText.includes("discovery"));
+    assert.match(await page.locator("#project-history-list").innerText(), /discovery.*ready|ready.*discovery/s);
+    await page.locator("#sync-current-brief").click();
+    await page.locator("#view-project-history").click();
+    assert.match(await page.locator("#project-history-list").innerText(), /Project updated/);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("briefready.clients-projects.v1")).projects.length), 1,
+      "client and project records should persist locally");
+
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await page.locator("#project-client-select").inputValue() !== "", true,
+      "saved client should be restored after reload");
+    assert.equal(await page.locator("#saved-project-select").locator("option").count(), 2,
+      "saved project should be restored after reload");
+    const backupDownload = page.waitForEvent("download");
+    await page.locator("#workspace-export").click();
+    const backup = await backupDownload;
+    assert.equal(backup.suggestedFilename(), "briefready-workspace-backup.json");
+
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await page.locator("#project-type").inputValue(), "mobile");
     assert.equal(await page.locator("#client-text").inputValue(), "We need a website for our business. Budget $5,000.");
