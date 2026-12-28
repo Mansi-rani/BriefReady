@@ -98,15 +98,25 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/integrate/')
     steps:
-      - name: Inspect live Vercel and Render endpoints
+      - name: Verify the deployed Render application and conversation workflow
         env:
-          PREVIEW_URL: https://briefready-2026-git-integrate-29f391-rajputanaqueen040906-3336.vercel.app
-          RENDER_API_URL: https://briefready-jrqq.onrender.com
+          LIVE_URL: https://briefready-jrqq.onrender.com
         run: |
-          set -u
-          for url in "$PREVIEW_URL/" "$PREVIEW_URL/health" "$PREVIEW_URL/example" "$RENDER_API_URL/health" "$RENDER_API_URL/example"; do
-            code=$(curl --location --silent --show-error --max-time 60 -o /tmp/briefready-response -w "%{http_code}" "$url" || true)
-            echo "GET $url -> HTTP $code"
-            head -c 500 /tmp/briefready-response || true
-            echo
-          done
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 24 --retry-delay 10 --retry-all-errors \
+            "$LIVE_URL/" -o /tmp/briefready-home.html
+          grep -qi "BriefReady" /tmp/briefready-home.html
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 \
+            "$LIVE_URL/health" -o /tmp/briefready-health.json
+          jq -e '.status == "ok" and (.active_engine == "local" or .active_engine == "claude")' \
+            /tmp/briefready-health.json
+          curl --fail --silent --show-error \
+            "$LIVE_URL/example" -o /tmp/briefready-example.json
+          jq -e '.analysis.readiness.total > 0 and (.analysis.confirmed | type == "array") and (.analysis.unclear | type == "array") and (.analysis.missing | type == "array")' \
+            /tmp/briefready-example.json
+          curl --fail --silent --show-error --retry 3 --retry-delay 3 \
+            -H "Content-Type: application/json" \
+            -d '{"client_text":"We need a mobile app for Android and iOS with order tracking. Budget is ₹50,000. Launch in 4 weeks.","project_type":"mobile","reply_text":"Actually, 6 weeks."}' \
+            "$LIVE_URL/analyse" -o /tmp/briefready-analysis.json
+          jq -e '.project_type == "mobile" and .analysis.readiness.total > 0 and (.analysis.changed_fields | index("launch_date")) != null and (.analysis.history | type == "array")' \
+            /tmp/briefready-analysis.json
