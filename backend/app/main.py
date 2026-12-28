@@ -31,7 +31,12 @@ from .demo_workspace import router as demo_workspace_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    storage.init_database()
+    # Vercel's serverless filesystem is ephemeral and does not support the
+    # default local SQLite database. Initialize storage only when a database
+    # URL is explicitly configured there; local development and Render keep
+    # their normal database initialization behavior.
+    if not (os.getenv("VERCEL") and not os.getenv("DATABASE_URL")):
+        storage.init_database()
     yield
 
 
