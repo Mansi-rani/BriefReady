@@ -62,7 +62,7 @@ The benchmark evaluates 21 labelled web requests using the local extractor (10 o
 
 The [Round 3 readiness map and release checklist](docs/round_3_readiness.md) maps the implementation to the judging criteria, separates repository evidence from production verification, and lists the final demo checks.
 
-The [optional n8n integration plan](docs/n8n_integration_plan.md) defines a secure webhook contract and fallback behaviour; it is a plan, not a claim that n8n is already connected.
+The [n8n integration guide](docs/n8n_integration_plan.md) describes the implemented server-to-server project event hook and the remaining account-side setup. n8n delivery is optional and never blocks saving a project.
 
 The [illustrated MP4 walkthrough](docs/briefready_walkthrough.mp4) shows the capture, review, question-copy, and reply stages using actual local analysis results. It is a rendered illustration of the workflow. The [Round 2 report](docs/round_2_report.md) records the implementation and validation status. A [task-based usability test protocol](docs/usability_test_protocol.md) is provided; participant sessions must be completed and honestly recorded before claiming usability-study results.
 
@@ -74,7 +74,7 @@ To regenerate the video, install `docs/demo-requirements.txt` into the virtual e
 
 The browser posts the message to FastAPI. The configured extractor returns candidate values, tentative markers, and source quotes. Pydantic validates the candidate structure; exact source-span checks, uncertainty checks, negation checks, and reply conflict handling classify candidates. Semantic AI candidates can represent unfamiliar wording and languages, while the offline local extractor remains a deterministic fallback. Project templates identify missing fields and rank questions. Later replies update relevant fields. A human can explicitly review a value in the interface.
 
-The field checks are conservative heuristics. Exact quote matching alone does not establish semantic correctness, and the local pattern set covers a limited vocabulary. Human review remains necessary. The application has no database and does not intentionally persist request bodies. Hosting infrastructure and the optional provider may have their own logging or retention practices.
+The field checks are conservative heuristics. Exact quote matching alone does not establish semantic correctness, and the local pattern set covers a limited vocabulary. Human review remains necessary. The client/project manager stores client records, original requests, the latest reply, the evidence-checked analysis, status, deadline, budget, and an activity log through SQLAlchemy. SQLite is the local default; production deployments should set DATABASE_URL to a managed PostgreSQL database. Workspace endpoints are disabled unless WORKSPACE_API_TOKEN is configured, and the token is kept in memory by the browser UI rather than browser storage. Hosting infrastructure and optional providers may have their own logging or retention practices.
 
 ## Deployment
 
@@ -83,6 +83,26 @@ The complete workspace is deployed on Vercel at the live link above. Its API use
 The included `render.yaml` defines a backend service using the local extractor by default. Deploy the repository to Render and use the resulting service URL. To host the static frontend on Vercel, use `frontend` as the project directory and copy `docs/vercel.example.json` to `frontend/vercel.json`, replacing the example origin with the actual backend origin. The rewrites keep browser API calls on the frontend origin. Deploy the frontend after updating the URL.
 
 Claude extraction requires a configured provider key and model. The included MP4 is an illustrated walkthrough. A live screen recording can be produced during deployment review.
+
+## Client and project management setup
+
+1. Create a PostgreSQL database with a provider of your choice.
+2. In the Render service environment, set `DATABASE_URL` to its PostgreSQL connection URL and set a long random `WORKSPACE_API_TOKEN`. Do not commit either value or paste them into chat.
+3. Deploy the branch. The workspace API creates its tables at service startup. Use the Clients & projects panel and enter the token to connect.
+4. Analyse a request in Capture, then use **Use the brief from Capture** in Create a project. The project saves the original client text, current reply, and current evidence-checked analysis.
+5. Client/project endpoints are protected by `X-Workspace-Token`. Without a server-side token, these endpoints return 503 rather than exposing shared client data.
+
+For a temporary local development database, leave `DATABASE_URL` unset; SQLite writes to `backend/briefready.db`. Do not use the ephemeral Render filesystem as production persistence.
+
+### n8n connection
+
+1. In n8n, create a workflow with a **Webhook** node using POST.
+2. Configure Header Auth to expect the header `X-BriefReady-Secret` and a secret value of your choice. Use the same value in Render's `N8N_BRIEFREADY_WEBHOOK_SECRET`.
+3. Set the webhook response to return HTTP 200 for accepted events. Activate the workflow and copy its **Production URL**.
+4. Set Render's `N8N_BRIEFREADY_WEBHOOK_URL` to that URL and redeploy/restart the service.
+5. Create a project or change its status. The webhook receives `project.created` or `project.updated`, project/client IDs, project title/type/status, deadline, budget, and separate confirmed/missing requirement lists. Use only confirmed requirements to create tasks; keep missing requirements as clarification items.
+
+If n8n is not configured or delivery fails, the project remains saved and BriefReady reports the automation status. The current webhook delivery is synchronous with a five-second timeout; it is not a durable queue and failed deliveries need manual retry after checking the n8n execution log. Never put the webhook URL or shared secret in frontend JavaScript.
 
 ## Repository layout
 
