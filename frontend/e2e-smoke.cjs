@@ -95,6 +95,7 @@ const { chromium } = require("playwright");
     await page.locator("#new-project-title").fill("Bakery ordering app");
     await page.locator("#new-project-type").selectOption("mobile");
     await page.locator("#new-project-request").fill("We need a mobile app for bakery orders.");
+    await page.locator("#new-project-budget").fill("₹50,000");
     await page.locator("#project-create-form button[type=submit]").click();
     await page.waitForFunction(() => document.querySelector("#saved-project-select").options.length === 2);
     const projectStatus = page.locator("[data-project-status]");
