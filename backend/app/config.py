@@ -16,9 +16,9 @@ class Settings:
     max_tokens: int = int(os.getenv("CLAUDE_MAX_TOKENS", "4096"))
     claude_max_requests: int = int(os.getenv("CLAUDE_MAX_REQUESTS", "25"))
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
-    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
     groq_api_key: str = os.getenv("GROQ_API_KEY", "")
-    groq_model: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+    groq_model: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
     provider_timeout: float = float(os.getenv("AI_PROVIDER_TIMEOUT", "25"))
 
 
