@@ -459,3 +459,28 @@ def test_shared_audit_covers_every_project_template(project, source):
         & {item.field for item in analysis.unclear}
     )
     assert all(question.field in TEMPLATES[project] for question in analysis.questions)
+
+
+
+def test_local_engine_surfaces_novel_capabilities_for_shared_human_review():
+    source = (
+        "We need a SaaS product with loyalty points, referral rewards, "
+        "and an AI-generated weekly sales summary."
+    )
+    candidates = LocalExtractor().extract(source, "software")
+    novel = {
+        candidate.value.casefold()
+        for candidate in candidates
+        if candidate.field == "core_features"
+    }
+    assert {"loyalty points", "referral rewards", "AI-generated weekly sales summary"} <= novel
+
+    analysis = build_analysis(source, "", "software", candidates, [], {})
+    feature_field = next(
+        item for item in analysis.unclear + analysis.confirmed
+        if item.field == "core_features"
+    )
+    assert {"loyalty points", "referral rewards"} <= {
+        entry.value.casefold() for entry in feature_field.evidence
+    }
+    assert all(entry.quote in source for entry in feature_field.evidence)
