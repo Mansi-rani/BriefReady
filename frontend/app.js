@@ -917,7 +917,7 @@ $("client-create-form")?.addEventListener("submit", async (event) => {
 });
 
 $("use-current-brief")?.addEventListener("click", () => {
-  if (!state.response || state.response.client_text !== $("client-text").value.trim()) {
+  if (!state.response || state.response.client_text !== $("client-text").value) {
     workspaceMessage("Analyse the current client request first, then use this shortcut.", true);
     return;
   }
