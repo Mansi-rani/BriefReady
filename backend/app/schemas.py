@@ -90,6 +90,7 @@ class Change(StrictModel):
     status: Literal["confirmed", "unclear", "missing"]
     previous_value: str = ""
     value: str = ""
+    evidence: list[Evidence] = Field(default_factory=list)
 
 
 class Question(StrictModel):
