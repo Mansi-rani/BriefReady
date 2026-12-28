@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from app.services.dynamic_requirements import include_discovered_features
+from app.services.dynamic_requirements import include_discovered_features, requirements_from_analysis
 
 
 def evidence(value, quote, *, supported=True, active=True, source="client", reply_index=None):
@@ -10,8 +10,8 @@ def evidence(value, quote, *, supported=True, active=True, source="client", repl
     )
 
 
-def brief_field(field, evidence_items):
-    return SimpleNamespace(field=field, evidence=evidence_items)
+def brief_field(field, evidence_items, *, conflict=False):
+    return SimpleNamespace(field=field, evidence=evidence_items, conflict=conflict)
 
 
 def analysis(confirmed=(), unclear=()):
@@ -93,3 +93,48 @@ def test_conflicting_but_individually_supported_candidates_stay_unclear():
     )
 
     assert [item["status"] for item in result] == ["unclear", "unclear"]
+
+
+
+def test_checklist_projection_uses_same_audited_status_and_source_history():
+    supported = evidence(
+        "online ordering", "We need online ordering.", source="client"
+    )
+    conflicting = evidence(
+        "launch in four weeks", "We can launch in four weeks.",
+        source="reply", reply_index=0,
+    )
+    excluded = evidence(
+        "customer login", "We do not need customer login.",
+    )
+    inactive = evidence(
+        "weekly report", "We first asked for a weekly report.",
+        active=False, source="reply", reply_index=0,
+    )
+    result = requirements_from_analysis(analysis(
+        confirmed=[brief_field("core_features", [supported, excluded])],
+        unclear=[
+            brief_field("core_features", [conflicting], conflict=True),
+            brief_field("core_features", [inactive]),
+        ],
+    ))
+
+    by_name = {item["name"]: item for item in result}
+    assert by_name["online ordering"]["status"] == "confirmed"
+    assert by_name["online ordering"]["history"][0]["quote"] == "We need online ordering."
+    assert by_name["launch in four weeks"]["status"] == "unclear"
+    assert by_name["customer login"]["status"] == "excluded"
+    assert by_name["weekly report"]["status"] == "unclear"
+    assert by_name["weekly report"]["history"][0]["active"] is False
+
+
+def test_checklist_does_not_mark_unsupported_active_evidence_confirmed():
+    unsupported = evidence(
+        "AI forecasting", "Maybe add AI forecasting later.", supported=False
+    )
+    result = requirements_from_analysis(analysis(
+        unclear=[brief_field("core_features", [unsupported])]
+    ))
+
+    assert result[0]["status"] == "unclear"
+    assert result[0]["history"][0]["quote"] == "Maybe add AI forecasting later."
