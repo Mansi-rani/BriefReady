@@ -18,7 +18,22 @@ const { chromium } = require("playwright");
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     page.setDefaultNavigationTimeout(15000);
+    let demoStatusAttempts = 0;
+    await page.route("**/api/demo/status", async (route) => {
+      demoStatusAttempts += 1;
+      if (demoStatusAttempts === 1) {
+        await route.fulfill({
+          status: 502,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Temporary gateway failure for retry test." }),
+        });
+      } else {
+        await route.continue();
+      }
+    });
     await page.goto("http://127.0.0.1:8000", { waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Public demo workspace connected"));
+    assert.equal(demoStatusAttempts, 2, "a transient workspace 502 should be retried once and recover");
     await page.waitForFunction(() => document.querySelector("#mode-note")?.innerText.includes("API"));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true,
       "mobile layout should not overflow horizontally");
@@ -107,43 +122,27 @@ const { chromium } = require("playwright");
     await page.locator("#sync-current-brief").click();
     await page.locator("#view-project-history").click();
     assert.match(await page.locator("#project-history-list").innerText(), /Project updated/);
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("briefready.clients-projects.v1")).projects.length), 1,
-      "client and project records should persist locally");
+    assert.equal(await page.evaluate(() => localStorage.getItem("briefready.clients-projects.v1")), null,
+      "client and project records should be stored by the demo API, not browser localStorage");
 
     await page.reload({ waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Public demo workspace connected"));
     assert.equal(await page.locator("#project-client-select").inputValue() !== "", true,
-      "saved client should be restored after reload");
+      "server-stored client should be restored after reload");
     assert.equal(await page.locator("#saved-project-select").locator("option").count(), 2,
-      "saved project should be restored after reload");
+      "server-stored project should be restored after reload");
     const backupDownload = page.waitForEvent("download");
     await page.locator("#workspace-export").click();
     const backup = await backupDownload;
-    assert.equal(backup.suggestedFilename(), "briefready-workspace-backup.json");
-
-    await page.evaluate(() => localStorage.removeItem("briefready.clients-projects.v1"));
-    await page.reload({ waitUntil: "networkidle" });
-    assert.equal(await page.locator("#saved-project-select").locator("option").count(), 1,
-      "clearing the local workspace should leave only the placeholder");
-    await page.locator("#workspace-import").setInputFiles(await backup.path());
-    await page.waitForFunction(() => document.querySelector("#workspace-connect-status").innerText.includes("restored successfully"));
-    assert.equal(await page.locator("#saved-project-select").locator("option").count(), 2,
-      "a valid backup should restore the project");
-
-    await page.evaluate(() => localStorage.removeItem("briefready.clients-projects.v1"));
-    await page.reload({ waitUntil: "networkidle" });
-    const malformedBackup = {
-      format: "briefready-local-workspace", version: 1, clients: [{ id: "c1", name: "Client", email: "", company: "" }],
-      projects: [{ id: "p1", client_id: "c1", title: "Bad history", project_type: "web", deadline: "",
-        budget: "", original_request: "Request", latest_reply: "", status: "ready",
-        created_at: new Date().toISOString(), updated_at: new Date().toISOString(), analysis: null,
-        activity: [{ event: "unexpected", created_at: new Date().toISOString(), changes: [] }] }]
-    };
-    await page.locator("#workspace-import").setInputFiles({
-      name: "malformed-backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(malformedBackup))
-    });
-    await page.waitForFunction(() => document.querySelector("#workspace-connect-status").innerText.includes("invalid or duplicate"));
-    assert.equal(await page.locator("#saved-project-select").locator("option").count(), 1,
-      "an invalid backup must not partially overwrite the workspace");
+    assert.equal(backup.suggestedFilename(), "briefready-public-demo-workspace-backup.json");
+    const backupData = JSON.parse(require("node:fs").readFileSync(await backup.path(), "utf8"));
+    assert.equal(backupData.format, "briefready-public-demo-workspace");
+    assert.equal(backupData.clients.some((client) => client.name === "Demo Bakery"), true);
+    assert.equal(backupData.projects.some((project) => project.title === "Bakery ordering app"), true);
+    assert.equal(await page.locator("#workspace-import").isDisabled(), true,
+      "public demo backup import must remain disabled until implemented");
+    assert.equal(await page.locator("#workspace-import").isHidden(), true,
+      "an unavailable import control must not be presented as a working feature");
 
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await page.locator("#project-type").inputValue(), "mobile");
