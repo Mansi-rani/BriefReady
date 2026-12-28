@@ -862,6 +862,11 @@ async function refreshWorkspace() {
   select.innerHTML = clients.length
     ? clients.map((client) => `<option value="${escapeHtml(client.id)}">${escapeHtml(client.name)}${client.company ? " · " + escapeHtml(client.company) : ""}</option>`).join("")
     : '<option value="">Add a client first</option>';
+  const savedProjectSelect = $("saved-project-select");
+  savedProjectSelect.innerHTML = projects.length
+    ? '<option value="">Select a saved project</option>' + projects.map((project) =>
+        `<option value="${escapeHtml(project.id)}">${escapeHtml(project.title)}</option>`).join("")
+    : '<option value="">No saved projects</option>';
   const clientNames = new Map(clients.map((client) => [client.id, client.name]));
   $("workspace-project-list").innerHTML = projects.length ? projects.map((project) => `
     <article class="workspace-project-card">
@@ -950,6 +955,34 @@ $("project-create-form")?.addEventListener("submit", async (event) => {
         ? "Project saved. n8n delivery failed; check the server webhook configuration and n8n execution log."
         : "Project saved. n8n is not configured yet; no automation was triggered.";
     workspaceMessage("Project saved. Original request and activity history are stored.");
+  } catch (error) { workspaceMessage(error.message, true); }
+  finally { button.disabled = false; }
+});
+
+$("sync-current-brief")?.addEventListener("click", async () => {
+  const projectId = $("saved-project-select").value;
+  if (!projectId) return workspaceMessage("Select a saved project first.", true);
+  if (!state.response || state.response.client_text !== $("client-text").value) {
+    return workspaceMessage("Analyse the current request or client reply before updating a saved project.", true);
+  }
+  const button = $("sync-current-brief");
+  button.disabled = true;
+  try {
+    const result = await workspaceApi(`/api/projects/${encodeURIComponent(projectId)}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        latest_reply: state.response.reply_text || "",
+        analysis: state.response.analysis,
+      }),
+    });
+    const automation = result.automation || {};
+    $("workspace-automation-status").textContent = automation.delivered
+      ? "Updated brief saved and n8n accepted the project.updated event."
+      : automation.configured
+        ? "Updated brief saved, but n8n delivery failed."
+        : "Updated brief saved. n8n is not configured yet.";
+    workspaceMessage("Saved project updated with the current evidence-checked brief and activity history.");
+    await refreshWorkspace();
   } catch (error) { workspaceMessage(error.message, true); }
   finally { button.disabled = false; }
 });
