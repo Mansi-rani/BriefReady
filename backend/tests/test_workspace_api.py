@@ -128,3 +128,19 @@ def test_n8n_delivery_sends_authenticated_minimal_event(monkeypatch):
     assert captured["timeout"] == 5
     assert '"event": "project.created"' in captured["body"]
     assert "original_request" not in captured["body"]
+
+
+def test_manual_automation_retry_is_audited(workspace_client):
+    client = workspace_client.post("/api/clients", headers=headers(),
+                                   json={"name": "Test client"}).json()
+    project = workspace_client.post("/api/projects", headers=headers(), json={
+        "client_id": client["id"], "title": "Test project",
+        "original_request": "Create a website.",
+    }).json()
+    retry = workspace_client.post(
+        f"/api/projects/{project['id']}/automation/retry", headers=headers()
+    )
+    assert retry.status_code == 200
+    assert retry.json()["automation"]["configured"] is False
+    detail = workspace_client.get(f"/api/projects/{project['id']}", headers=headers()).json()
+    assert detail["activity"][-1]["event"] == "automation_delivery"
