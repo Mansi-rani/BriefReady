@@ -5,14 +5,14 @@ from app.services.field_rules import field_matches, project_fields
 from app.services.quote_checker import build_analysis
 
 
-def analyse(client_text, reply_text=""):
+def analyse(client_text, reply_text="", project="web"):
     extractor = LocalExtractor()
     return build_analysis(
         client_text,
         reply_text,
-        "web",
-        extractor.extract(client_text, "web"),
-        extractor.extract(reply_text, "web") if reply_text else [],
+        project,
+        extractor.extract(client_text, project),
+        extractor.extract(reply_text, project) if reply_text else [],
         {},
     )
 
