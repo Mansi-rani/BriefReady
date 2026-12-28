@@ -849,28 +849,57 @@ function workspaceMessage(message, isError = false) {
 }
 
 async function workspaceApi(path, options = {}) {
-  const response = await fetch(apiBase + path, {
-    ...options,
-    credentials: "same-origin",
-    headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(options.headers || {}),
-    },
-  });
+  const method = String(options.method || "GET").toUpperCase();
+  // Only retry reads: retrying POST/PATCH could create duplicate records or
+  // apply the same update twice when a proxy drops the response.
+  const retryable = method === "GET" || method === "HEAD";
+  const maxAttempts = retryable ? 3 : 1;
 
-  let data = null;
-  try { data = await response.json(); } catch (_) {}
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(apiBase + path, {
+        ...options,
+        credentials: "same-origin",
+        signal: controller.signal,
+        headers: {
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
+          ...(options.headers || {}),
+        },
+      });
 
-  if (!response.ok) {
-    const error = new Error(
-      typeof data?.detail === "string"
-        ? data.detail
-        : "Workspace request failed. Please try again."
-    );
-    error.httpStatus = response.status;
-    throw error;
+      let data = null;
+      try { data = await response.json(); } catch (_) {}
+
+      if (!response.ok) {
+        if (retryable && [502, 503, 504].includes(response.status) && attempt + 1 < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+          continue;
+        }
+        const detail = typeof data?.detail === "string" ? data.detail :
+          response.status === 502 || response.status === 503 || response.status === 504
+            ? `The demo workspace is temporarily unavailable (HTTP ${response.status}). Wait a moment and select Refresh workspace.`
+            : `Workspace request failed (HTTP ${response.status}). Please try again.`;
+        const error = new Error(detail);
+        error.httpStatus = response.status;
+        throw error;
+      }
+      return data;
+    } catch (error) {
+      if (error.httpStatus) throw error;
+      if (error.name === "AbortError") {
+        throw new Error("The demo workspace timed out. Check the backend deployment and select Refresh workspace.");
+      }
+      if (error instanceof TypeError) {
+        throw new Error("Could not reach the demo workspace. Check the backend connection and select Refresh workspace.");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
   }
-  return data;
+  throw new Error("The demo workspace is temporarily unavailable. Please select Refresh workspace.");
 }
 
 function setWorkspaceSignedIn(enabled) {
