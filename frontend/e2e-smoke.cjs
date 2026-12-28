@@ -120,6 +120,31 @@ const { chromium } = require("playwright");
     const backup = await backupDownload;
     assert.equal(backup.suggestedFilename(), "briefready-workspace-backup.json");
 
+    await page.evaluate(() => localStorage.removeItem("briefready.clients-projects.v1"));
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await page.locator("#saved-project-select").locator("option").count(), 1,
+      "clearing the local workspace should leave only the placeholder");
+    await page.locator("#workspace-import").setInputFiles(await backup.path());
+    await page.waitForFunction(() => document.querySelector("#workspace-connect-status").innerText.includes("restored successfully"));
+    assert.equal(await page.locator("#saved-project-select").locator("option").count(), 2,
+      "a valid backup should restore the project");
+
+    await page.evaluate(() => localStorage.removeItem("briefready.clients-projects.v1"));
+    await page.reload({ waitUntil: "networkidle" });
+    const malformedBackup = {
+      format: "briefready-local-workspace", version: 1, clients: [{ id: "c1", name: "Client", email: "", company: "" }],
+      projects: [{ id: "p1", client_id: "c1", title: "Bad history", project_type: "web", deadline: "",
+        budget: "", original_request: "Request", latest_reply: "", status: "ready",
+        created_at: new Date().toISOString(), updated_at: new Date().toISOString(), analysis: null,
+        activity: [{ event: "unexpected", created_at: new Date().toISOString(), changes: [] }] }]
+    };
+    await page.locator("#workspace-import").setInputFiles({
+      name: "malformed-backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(malformedBackup))
+    });
+    await page.waitForFunction(() => document.querySelector("#workspace-connect-status").innerText.includes("invalid or duplicate"));
+    assert.equal(await page.locator("#saved-project-select").locator("option").count(), 1,
+      "an invalid backup must not partially overwrite the workspace");
+
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await page.locator("#project-type").inputValue(), "mobile");
     assert.equal(await page.locator("#client-text").inputValue(), "We need a website for our business. Budget $5,000.");
