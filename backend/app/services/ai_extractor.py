@@ -130,9 +130,9 @@ class ClaudeExtractor:
             parsed_output = CandidateList.model_validate_json(result)
             self.question_suggestions = parsed_output.questions
             parsed = parsed_output.candidates
-            # Semantic candidates can use natural wording in any language. The quote
-            # checker still verifies exact source spans and applies negation/conflict checks.
-            return [item.model_copy(update={"semantic": True}) for item in parsed]
+            # Both engines return the same Candidate contract. The shared audit,
+            # not the extraction provider, decides whether a value is supported.
+            return parsed
         except Exception as exc:
             raise ExtractionError("The analysis provider returned an invalid response. Please try again.", 502) from exc
 
