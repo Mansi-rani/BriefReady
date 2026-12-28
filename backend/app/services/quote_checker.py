@@ -121,8 +121,8 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
     feature_value_span = quote_span(feature_statement, candidate.value)
     feature_prefix = feature_statement[:feature_value_span.start()] if feature_value_span else ""
     explicit_feature_request = bool(re.search(
-        r"\\b(?:include|add|build|create|develop|provide|support|need|want|require)\\s+"
-        r"(?:(?:a|an|the|our|their|this|that)\\s+)?(?:[\\w'-]+\\s+){0,2}$",
+        r"\b(?:include|add|build|create|develop|provide|support|need|want|require)\s+"
+        r"(?:(?:a|an|the|our|their|this|that)\s+)?(?:[\w'-]+\s+){0,2}$",
         feature_prefix,
         re.I,
     ))
