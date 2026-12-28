@@ -33,6 +33,36 @@ def test_claude_adapter_validates_provider_output_without_a_live_call():
         extractor.extract("We need a website.", "web")
 
 
+@pytest.mark.parametrize(
+    "provider_status, expected_status",
+    [(429, 429), (401, 502), (403, 502), (500, 503)],
+)
+def test_claude_provider_failures_return_safe_actionable_errors(
+    monkeypatch, provider_status, expected_status
+):
+    from app.services import ai_extractor
+
+    monkeypatch.setattr(ai_extractor, "_CLAUDE_REQUESTS_USED", 0)
+
+    class ProviderError(Exception):
+        status_code = provider_status
+
+    def fail_request(**kwargs):
+        raise ProviderError("private provider detail")
+
+    extractor = ClaudeExtractor.__new__(ClaudeExtractor)
+    extractor.max_requests = 10
+    extractor.client = SimpleNamespace(messages=SimpleNamespace(create=fail_request))
+    extractor.model, extractor.max_tokens = "test-model", 100
+
+    with pytest.raises(ExtractionError) as error:
+        extractor.extract("We need a website.", "web")
+
+    assert error.value.status_code == expected_status
+    assert "private provider detail" not in str(error.value)
+    assert "Claude" in str(error.value)
+
+
 def test_unverified_and_unsupported_candidates_are_not_confirmed():
     text = "We need a bakery website."
     candidates = [Candidate(field="budget", value="$5,000", quote="$5,000"),
