@@ -852,6 +852,29 @@ function workspaceMessage(message, isError = false) {
   node.classList.toggle("field-error", isError);
 }
 
+function renderProjectHistory(project) {
+  const entries = project.activity || [];
+  $("project-history-title").textContent = `History · ${project.title}`;
+  $("project-history-list").innerHTML = entries.length ? entries.map((entry) => {
+    const detail = entry.detail || {};
+    const changes = detail.changes && typeof detail.changes === "object" ? detail.changes : {};
+    const changeLines = Object.entries(changes).map(([field, values]) => {
+      const before = values?.before === null || values?.before === undefined || values?.before === "" ? "—" : String(values.before);
+      const after = values?.after === null || values?.after === undefined || values?.after === "" ? "—" : String(values.after);
+      return `<li><strong>${escapeHtml(field.replaceAll("_", " "))}:</strong> ${escapeHtml(before)} → ${escapeHtml(after)}</li>`;
+    }).join("");
+    const summary = entry.event === "project_created"
+      ? `Project created · ${escapeHtml(detail.status || "discovery")}`
+      : entry.event === "project_updated"
+        ? "Project updated"
+        : entry.event.replaceAll("_", " ");
+    const fallback = !changeLines && Object.keys(detail).length
+      ? `<p>${escapeHtml(JSON.stringify(detail))}</p>` : "";
+    return `<li class="project-history-entry"><div><strong>${summary}</strong><time>${escapeHtml(new Date(entry.created_at).toLocaleString())}</time></div>${changeLines ? `<ul>${changeLines}</ul>` : fallback}</li>`;
+  }).join("") : "<li>No activity has been recorded for this project yet.</li>";
+  $("project-history-panel").hidden = false;
+}
+
 async function refreshWorkspace() {
   const [clients, projects] = await Promise.all([
     workspaceApi("/api/clients"),
@@ -1013,6 +1036,19 @@ $("retry-project-automation")?.addEventListener("click", async () => {
         ? "Retry failed. Check the n8n execution log and webhook settings."
         : "n8n is not configured. Set the webhook URL and secret on the server first.";
     workspaceMessage(automation.delivered ? "Automation event delivered." : "Project data remains saved; automation was not delivered.", !automation.delivered);
+  } catch (error) { workspaceMessage(error.message, true); }
+  finally { button.disabled = false; }
+});
+
+$("view-project-history")?.addEventListener("click", async () => {
+  const projectId = $("saved-project-select").value;
+  if (!projectId) return workspaceMessage("Select a saved project to view its history.", true);
+  const button = $("view-project-history");
+  button.disabled = true;
+  try {
+    const project = await workspaceApi(`/api/projects/${encodeURIComponent(projectId)}`);
+    renderProjectHistory(project);
+    workspaceMessage("Project history loaded.");
   } catch (error) { workspaceMessage(error.message, true); }
   finally { button.disabled = false; }
 });
