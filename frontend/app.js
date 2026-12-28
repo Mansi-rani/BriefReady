@@ -150,14 +150,18 @@ async function request(path, body) {
   }
 }
 
-function showApiMode(mode) {
+function showApiMode(mode, aiConfigured = mode === "claude") {
   document.body.dataset.connection = "connected";
-  const aiEnabled = mode === "claude";
-  $("mode-note").replaceChildren(element("span", "status-dot"), document.createTextNode(
-    aiEnabled ? "API · Claude AI" : "API · Local rules"));
-  $("mode-note").title = aiEnabled
-    ? "Semantic AI extraction is active. Client messages are sent to the configured AI provider."
-    : "Local keyword rules are active. They work offline but have limited language and feature coverage; configure the AI provider for broader requests.";
+  const aiEnabled = mode === "claude" && aiConfigured;
+  const claudeUnavailable = mode === "claude" && !aiConfigured;
+  const label = claudeUnavailable ? "API · Claude not configured" :
+    aiEnabled ? "API · Claude AI" : "API · Local rules";
+  $("mode-note").replaceChildren(element("span", "status-dot"), document.createTextNode(label));
+  $("mode-note").title = claudeUnavailable
+    ? "The API is reachable, but Claude mode is selected without both required Anthropic credentials. Configure ANTHROPIC_API_KEY and CLAUDE_MODEL on the backend before analysing."
+    : aiEnabled
+      ? "Semantic AI extraction is active. Client messages are sent to the configured AI provider."
+      : "Local keyword rules are active. They work offline but have limited language and feature coverage; configure the AI provider for broader requests.";
   $("connection-retry").hidden = true;
   $("local-server-link").hidden = true;
 }
@@ -176,7 +180,7 @@ async function probeApi() {
     const health = await request("/health");
     const activeEngine = health.active_engine || health.extraction_mode;
     if (health.status !== "ok" || !["local", "claude"].includes(activeEngine)) throw new Error("Unexpected API status.");
-    showApiMode(activeEngine);
+    showApiMode(activeEngine, health.ai_configured === true);
     return true;
   } catch (_) { showDisconnected(); return false; }
 }
