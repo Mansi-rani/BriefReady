@@ -91,3 +91,40 @@ def test_workspace_disabled_without_server_token(monkeypatch):
     with TestClient(app) as client:
         response = client.get("/api/clients", headers=headers())
     assert response.status_code == 503
+
+
+def test_n8n_delivery_requires_shared_secret(monkeypatch):
+    from app.integrations import n8n
+
+    monkeypatch.setenv("N8N_BRIEFREADY_WEBHOOK_URL", "https://example.test/webhook")
+    monkeypatch.delenv("N8N_BRIEFREADY_WEBHOOK_SECRET", raising=False)
+    result = n8n.notify_n8n("project.created", {"project_id": "p1"})
+    assert result == {"configured": True, "delivered": False, "reason": "secret_missing"}
+
+
+def test_n8n_delivery_sends_authenticated_minimal_event(monkeypatch):
+    from app.integrations import n8n
+    from contextlib import contextmanager
+
+    captured = {}
+    class Response:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["secret"] = request.get_header("X-briefready-secret")
+        captured["timeout"] = timeout
+        captured["body"] = request.data.decode("utf-8")
+        return Response()
+
+    monkeypatch.setenv("N8N_BRIEFREADY_WEBHOOK_URL", "https://example.test/webhook")
+    monkeypatch.setenv("N8N_BRIEFREADY_WEBHOOK_SECRET", "server-only-secret")
+    monkeypatch.setattr(n8n, "urlopen", fake_urlopen)
+    result = n8n.notify_n8n("project.created", {"project_id": "p1", "confirmed_requirements": []})
+    assert result == {"configured": True, "delivered": True}
+    assert captured["secret"] == "server-only-secret"
+    assert captured["timeout"] == 5
+    assert '"event": "project.created"' in captured["body"]
+    assert "original_request" not in captured["body"]
