@@ -74,7 +74,7 @@ To regenerate the video, install `docs/demo-requirements.txt` into the virtual e
 
 The browser posts the message to FastAPI. The configured extractor returns candidate values, tentative markers, and source quotes. Pydantic validates the candidate structure; exact source-span checks, uncertainty checks, negation checks, and reply conflict handling classify candidates. Semantic AI candidates can represent unfamiliar wording and languages, while the offline local extractor remains a deterministic fallback. Project templates identify missing fields and rank questions. Later replies update relevant fields. A human can explicitly review a value in the interface.
 
-The field checks are conservative heuristics. Exact quote matching alone does not establish semantic correctness, and the local pattern set covers a limited vocabulary. Human review remains necessary. The client/project manager stores client records, original requests, the latest reply, the evidence-checked analysis, status, deadline, budget, and an activity log through SQLAlchemy. SQLite is the local default; production deployments should set DATABASE_URL to a managed PostgreSQL database. Workspace endpoints are disabled unless WORKSPACE_API_TOKEN is configured, and the token is kept in memory by the browser UI rather than browser storage. Hosting infrastructure and optional providers may have their own logging or retention practices.
+The field checks are conservative heuristics. Exact quote matching alone does not establish semantic correctness, and the local pattern set covers a limited vocabulary. Human review remains necessary. The current Clients & projects interface is local-first: client records, original requests, the latest reply, the evidence-checked analysis, project status, deadline, budget, and before/after activity history are stored in browser localStorage. No SQL database, workspace token, or n8n account is needed for this workflow. Data is limited to the current browser/device, so users should export JSON backups regularly. This is a single-device prototype, not shared multi-user storage. Legacy SQL-backed workspace API modules remain in the backend for compatibility but are not called by the current frontend. Hosting infrastructure and optional AI providers may have their own logging or retention practices.
 
 ## Deployment
 
@@ -84,27 +84,20 @@ The included `render.yaml` defines a backend service using the local extractor b
 
 Claude extraction requires a configured provider key and model. The included MP4 is an illustrated walkthrough. A live screen recording can be produced during deployment review.
 
-## Client and project management setup
+## Client and project management (no SQL or n8n required)
 
-1. Create a PostgreSQL database with a provider of your choice.
-2. In the Render service environment, set `DATABASE_URL` to its PostgreSQL connection URL and set a long random `WORKSPACE_API_TOKEN`. Do not commit either value or paste them into chat.
-3. Deploy the branch. The workspace API creates its tables at service startup. Use the Clients & projects panel and enter the token to connect.
-4. Analyse a request in Capture, then use **Use the brief from Capture** in Create a project. The project saves the original client text, current reply, and current evidence-checked analysis.
-5. Client/project endpoints are protected by `X-Workspace-Token`. Without a server-side token, these endpoints return 503 rather than exposing shared client data.
+The current frontend manages clients and projects locally in the browser. It does not call the legacy SQL-backed workspace endpoints or send project events to n8n.
 
-6. In **Saved projects**, choose a project and select **View selected project history**. The history panel shows creation, status changes, and field-level before/after values returned by the activity API. Refresh the history after making a change to see the latest event.
+1. Open **Clients & projects**. No workspace token or database setup is required.
+2. Add a client with a name; email and company are optional.
+3. Analyse a client request in Capture. Select **Use the brief from Capture** to prefill a project, or enter the original request manually.
+4. Create the project. Its original request, current evidence-checked analysis, status, deadline, budget, and activity history are saved in this browser.
+5. Change the project status or update it with a revised brief. Use **View selected project history** to inspect timestamped before/after changes.
+6. Use **Export backup** to download a JSON copy. **Import backup** restores a valid BriefReady JSON backup in another browser.
 
-For a temporary local development database, leave `DATABASE_URL` unset; SQLite writes to `backend/briefready.db`. Do not use the ephemeral Render filesystem as production persistence.
+**Storage limitation:** browser localStorage is device- and browser-specific. Clearing site data or switching devices can remove access to the saved workspace. Export backups regularly. This mode is suitable for a hackathon prototype/demo; it is not secure shared SaaS storage or a multi-user database.
 
-### n8n connection
-
-1. In n8n, create a workflow with a **Webhook** node using POST.
-2. Configure Header Auth to expect the header `X-BriefReady-Secret` and a secret value of your choice. Use the same value in Render's `N8N_BRIEFREADY_WEBHOOK_SECRET`.
-3. Set the webhook response to return HTTP 200 for accepted events. Activate the workflow and copy its **Production URL**.
-4. Set Render's `N8N_BRIEFREADY_WEBHOOK_URL` to that URL and redeploy/restart the service.
-5. Create a project or change its status. The webhook receives `project.created` or `project.updated`, project/client IDs, project title/type/status, deadline, budget, and separate confirmed/missing requirement lists. Use only confirmed requirements to create tasks; keep missing requirements as clarification items.
-
-If n8n is not configured or delivery fails, the project remains saved and BriefReady reports the automation status. The current webhook delivery is synchronous with a five-second timeout; it is not a durable queue and failed deliveries need manual retry after checking the n8n execution log. Never put the webhook URL or shared secret in frontend JavaScript.
+The backend still contains legacy SQL workspace routes and an optional n8n integration module, but the current frontend workflow does not depend on either. Do not claim cross-device synchronization or n8n automation in the demo.
 
 ## Repository layout
 
