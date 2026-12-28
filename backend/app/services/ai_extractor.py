@@ -75,6 +75,7 @@ class LocalExtractor:
             statement = statement_at(source, intro.start(), intro.end())
             for raw in re.split(r",\s*|\s+and\s+|\s+or\s+", tail, flags=re.I):
                 value = re.sub(r"^\s*(?:(?:a|an|the)\s+|to\s+)", "", raw).strip(" ,")
+                value = re.sub(r"^(?:and|or)\s+", "", value, flags=re.I)
                 value = re.sub(r"\s+(?:but|and|or)$", "", value, flags=re.I).strip()
                 if not value or len(value) > 120 or len(value.split()) < 2:
                     continue
