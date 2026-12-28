@@ -145,7 +145,7 @@ class OpenAICompatibleExtractor:
             "Each value must be an exact substring of quote, and quote an exact substring of the client text. "
             "Preserve both sides of conflicts. Mark approximate, proposed, optional, conditional or undecided values tentative. "
             "Do not turn questions, examples, existing features or rejected ideas into requests. "
-            "Suggest questions only for genuine unresolved fields. Available fields: "
+            "For content ownership, capture each explicitly assigned responsibility, including who supplies the logo and who creates other graphics. Do not mark the whole field missing when partial responsibilities are stated. Suggest questions only for genuine unresolved fields. Available fields: "
             + json.dumps(fields, ensure_ascii=False)
         )
         try:
