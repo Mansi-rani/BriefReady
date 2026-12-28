@@ -123,3 +123,36 @@ def test_software_and_business_projects_have_supported_requirement_templates():
     assert "platform" in project_fields("software")
     assert "scope" in project_fields("business")
     assert "scope" in project_fields("other")
+
+
+
+def test_unapproved_approximate_budget_is_unclear():
+    result = analyse(
+        "A fitness studio wants a mobile app and website. Their budget is around ₹50,000, "
+        "although the owner has not approved it."
+    )
+    budget = by_field(result)["budget"]
+    assert budget in result.unclear
+    assert "₹50,000" in budget.value
+
+
+def test_class_booking_and_attendance_tracking_are_extracted_individually():
+    source = (
+        "They need user registration, class booking, online payments and attendance tracking."
+    )
+    result = analyse(source, project="mobile")
+    features = by_field(result)["core_features"]
+    evidence_values = {entry.value.casefold() for entry in features.evidence}
+    assert "class booking" in evidence_values
+    assert "attendance tracking" in evidence_values
+
+
+def test_split_content_responsibilities_are_captured():
+    source = (
+        "They will provide the logo but expect us to create all other graphics."
+    )
+    result = analyse(source)
+    content = by_field(result)["content_owner"]
+    assert content in result.confirmed or content in result.unclear
+    assert any("logo" in entry.value.casefold() for entry in content.evidence)
+    assert any("graphics" in entry.value.casefold() for entry in content.evidence)
