@@ -197,8 +197,16 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
                                   and re.search(r"\b(?:launch|deadline|go live|release)\b",
                                                 candidate.value + " " + suffix, re.I))
         reverse_date_link = bool(re.search(r"\b(?:launch|deadline|go[- ]live|release)\s+(?:date|target|window)\b", suffix, re.I))
+        # Replies commonly place the duration before the noun: "We agreed on a
+        # 6-week launch." Treat that as a deadline only when the reply itself
+        # contains an explicit resolution signal; do not generalize bare durations.
+        resolved_duration_label = bool(
+            allow_bare_launch_date
+            and RESOLUTION.search(prefix)
+            and re.match(r"\s+(?:launch|release|deadline)\b", suffix, re.I)
+        )
         direct_answer = direct_answer or bool(re.match(r"\s*(?:mein|me)\s+chahiye", suffix, re.I))
-        reverse_date_link = reverse_date_link or bool(re.match(r"\s*deadline\b", suffix, re.I))
+        reverse_date_link = reverse_date_link or bool(re.match(r"\s*deadline\b", suffix, re.I)) or resolved_duration_label
         # A kickoff date is an anchor for an already agreed relative duration,
         # not itself the launch deadline. Accept it as supporting evidence here;
         # merge_reply combines it with the earlier duration and calculates the target.
