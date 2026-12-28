@@ -62,15 +62,32 @@ class LocalExtractor:
         # keyword catalogue does not know their domain vocabulary. The shared
         # evidence audit will mark them Unclear until their wording is verifiable.
         for intro in FEATURE_INTRODUCER.finditer(source):
+            # Stop at contrast clauses and remove trailing list descriptions before
+            # splitting; otherwise phrases such as "with our team" or
+            # "cash on delivery as payment methods, but ..." become fake features.
+            tail = re.split(r"\\b(?:but|however)\\b", intro.group(1), maxsplit=1, flags=re.I)[0]
+            tail = re.sub(
+                r"\\s+as\\s+(?:the\\s+)?(?:payment|feature|service)\\s+methods?\\b.*$",
+                "",
+                tail,
+                flags=re.I,
+            )
             statement = statement_at(source, intro.start(), intro.end())
-            for raw in re.split(r",\s*|\s+and\s+|\s+or\s+", intro.group(1), flags=re.I):
-                value = re.sub(r"^\s*(?:(?:a|an|the)\s+|to\s+)", "", raw).strip(" ,")
-                value = re.sub(r"\s+(?:but|and|or)$", "", value, flags=re.I).strip()
+            for raw in re.split(r",\\s*|\\s+and\\s+|\\s+or\\s+", tail, flags=re.I):
+                value = re.sub(r"^\\s*(?:(?:a|an|the)\\s+|to\\s+)", "", raw).strip(" ,")
+                value = re.sub(r"\\s+(?:but|and|or)$", "", value, flags=re.I).strip()
                 if not value or len(value) > 120 or len(value.split()) < 2:
+                    continue
+                if re.match(
+                    r"^(?:(?:our|the|my|your)\\s+)?(?:team|management|company|business|"
+                    r"client|customer|customers|users|everyone|people|staff)\\b",
+                    value,
+                    re.I,
+                ):
                     continue
                 if any(list(field_matches(field, value)) for field in ("core_features", "deliverable", "design_style")):
                     continue
-                if re.search(r"\b(?:content|copy|text|photos?|images?|assets?|budget|deadline|launch)\b", value, re.I):
+                if re.search(r"\\b(?:content|copy|text|photos?|images?|assets?|budget|deadline|launch)\\b", value, re.I):
                     continue
                 span = re.search(re.escape(value), source, re.I)
                 if not span:
