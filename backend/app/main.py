@@ -4,8 +4,12 @@ from pathlib import Path
 import os
 import re
 from uuid import uuid4
+import secrets
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends, Header
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
@@ -14,6 +18,10 @@ from .services.ai_extractor import ClaudeExtractor, ExtractionError, LocalExtrac
 from .services.field_rules import project_fields
 from .services.quote_checker import build_analysis
 from .services.dynamic_requirements import requirements_from_analysis
+from .workspace_schemas import ClientCreate, ProjectCreate, ProjectUpdate, ActivityCreate
+from . import storage
+from .storage import Client, Project, Activity, session_scope
+from .integrations.n8n import notify_n8n
 
 app = FastAPI(title="BriefReady API", version="1.0.0", description="Turn client messages into evidence-linked project briefs.")
 EXAMPLE_TEXT = "I need a modern bakery website with online ordering. Launch in two weeks; we can launch after two months."
@@ -134,6 +142,149 @@ def review(payload: ReviewRequest):
             if field.field == payload.field:
                 return ReviewResponse(status=status, field=field)
     raise HTTPException(status_code=422, detail="The field does not belong to this project type.")
+
+
+
+def require_workspace_token(x_workspace_token: str = Header(default="")):
+    expected = os.getenv("WORKSPACE_API_TOKEN", "")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Workspace management is disabled until WORKSPACE_API_TOKEN is configured.")
+    if not x_workspace_token or not secrets.compare_digest(x_workspace_token, expected):
+        raise HTTPException(status_code=401, detail="A valid workspace token is required.")
+
+
+@app.on_event("startup")
+def initialize_workspace_database():
+    storage.init_database()
+
+
+def _client_json(client):
+    return {"id": client.id, "name": client.name, "email": client.email,
+            "company": client.company, "created_at": client.created_at.isoformat()}
+
+
+def _project_json(project):
+    return {"id": project.id, "client_id": project.client_id, "title": project.title,
+            "project_type": project.project_type, "original_request": project.original_request,
+            "latest_reply": project.latest_reply, "analysis": project.analysis,
+            "status": project.status, "deadline": project.deadline, "budget": project.budget,
+            "created_at": project.created_at.isoformat(), "updated_at": project.updated_at.isoformat()}
+
+
+def _activity_json(item):
+    return {"id": item.id, "project_id": item.project_id, "event": item.event,
+            "detail": item.detail, "created_at": item.created_at.isoformat()}
+
+
+@app.get("/api/workspace/status")
+def workspace_status(_=Depends(require_workspace_token)):
+    return {"status": "ok", "database": storage.engine.dialect.name,
+            "n8n_configured": bool(os.getenv("N8N_BRIEFREADY_WEBHOOK_URL", "").strip())}
+
+
+@app.post("/api/clients", status_code=201)
+def create_client(payload: ClientCreate, _=Depends(require_workspace_token)):
+    client = Client(id=str(uuid4()), **payload.model_dump())
+    with session_scope() as session:
+        session.add(client)
+        session.flush()
+        result = _client_json(client)
+    return result
+
+
+@app.get("/api/clients")
+def list_clients(_=Depends(require_workspace_token)):
+    with session_scope() as session:
+        return [_client_json(item) for item in session.scalars(select(Client).order_by(Client.created_at.desc())).all()]
+
+
+@app.post("/api/projects", status_code=201)
+def create_project(payload: ProjectCreate, _=Depends(require_workspace_token)):
+    project = Project(id=str(uuid4()), **payload.model_dump())
+    with session_scope() as session:
+        if not session.get(Client, payload.client_id):
+            raise HTTPException(status_code=404, detail="Client not found.")
+        session.add(project)
+        session.flush()
+        session.add(Activity(id=str(uuid4()), project_id=project.id, event="project_created",
+                             detail={"title": project.title, "status": project.status}))
+        result = _project_json(project)
+    delivery = notify_n8n("project.created", {
+        "project_id": result["id"], "client_id": result["client_id"],
+        "project_title": result["title"], "project_type": result["project_type"],
+        "status": result["status"], "deadline": result["deadline"], "budget": result["budget"],
+    })
+    result["automation"] = delivery
+    return result
+
+
+@app.get("/api/projects")
+def list_projects(client_id: str | None = None, _=Depends(require_workspace_token)):
+    with session_scope() as session:
+        query = select(Project).order_by(Project.updated_at.desc())
+        if client_id:
+            query = query.where(Project.client_id == client_id)
+        return [_project_json(item) for item in session.scalars(query).all()]
+
+
+@app.get("/api/projects/{project_id}")
+def get_project(project_id: str, _=Depends(require_workspace_token)):
+    with session_scope() as session:
+        project = session.get(Project, project_id)
+        if not project:
+            raise HTTPException(status_code=404, detail="Project not found.")
+        activities = session.scalars(select(Activity).where(Activity.project_id == project_id)
+                                     .order_by(Activity.created_at.asc())).all()
+        result = _project_json(project)
+        result["activity"] = [_activity_json(item) for item in activities]
+        return result
+
+
+@app.patch("/api/projects/{project_id}")
+def update_project(project_id: str, payload: ProjectUpdate, _=Depends(require_workspace_token)):
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="Provide at least one field to update.")
+    with session_scope() as session:
+        project = session.get(Project, project_id)
+        if not project:
+            raise HTTPException(status_code=404, detail="Project not found.")
+        for key, value in changes.items():
+            setattr(project, key, value)
+        session.add(Activity(id=str(uuid4()), project_id=project.id, event="project_updated",
+                             detail={"changed_fields": sorted(changes)}))
+        session.flush()
+        result = _project_json(project)
+    delivery = notify_n8n("project.updated", {
+        "project_id": result["id"], "client_id": result["client_id"],
+        "project_title": result["title"], "project_type": result["project_type"],
+        "status": result["status"], "deadline": result["deadline"], "budget": result["budget"],
+        "changed_fields": sorted(changes),
+    })
+    result["automation"] = delivery
+    return result
+
+
+@app.post("/api/projects/{project_id}/activity", status_code=201)
+def add_project_activity(project_id: str, payload: ActivityCreate, _=Depends(require_workspace_token)):
+    with session_scope() as session:
+        if not session.get(Project, project_id):
+            raise HTTPException(status_code=404, detail="Project not found.")
+        item = Activity(id=str(uuid4()), project_id=project_id, event=payload.event,
+                        detail=payload.detail)
+        session.add(item)
+        session.flush()
+        return _activity_json(item)
+
+
+@app.get("/api/projects/{project_id}/activity")
+def list_project_activity(project_id: str, _=Depends(require_workspace_token)):
+    with session_scope() as session:
+        if not session.get(Project, project_id):
+            raise HTTPException(status_code=404, detail="Project not found.")
+        items = session.scalars(select(Activity).where(Activity.project_id == project_id)
+                                .order_by(Activity.created_at.asc())).all()
+        return [_activity_json(item) for item in items]
 
 
 frontend = Path(__file__).resolve().parents[2] / "frontend"
