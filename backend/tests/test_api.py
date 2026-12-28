@@ -139,7 +139,7 @@ def test_realistic_mobile_brief_reply_resolves_everything_consistently():
     assert fields["budget"][0] == "confirmed"
     assert "60,000" in fields["budget"][1]["value"]
     assert fields["content_owner"][0] == "confirmed"
-    assert fields["core_features"][0] == "confirmed"
+    assert fields["core_features"][0] == "confirmed", repr(fields["core_features"])
 
     questions = {item["field"] for item in analysis["questions"]}
     assert "launch_date" not in questions
