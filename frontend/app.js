@@ -916,6 +916,17 @@ $("client-create-form")?.addEventListener("submit", async (event) => {
   finally { button.disabled = false; }
 });
 
+$("use-current-brief")?.addEventListener("click", () => {
+  if (!state.response || state.response.client_text !== $("client-text").value.trim()) {
+    workspaceMessage("Analyse the current client request first, then use this shortcut.", true);
+    return;
+  }
+  $("new-project-title").value = `New ${state.response.project_type} project`;
+  $("new-project-type").value = state.response.project_type;
+  $("new-project-request").value = $("client-text").value;
+  workspaceMessage("Current request copied. The evidence-checked brief will be saved with the project.");
+});
+
 $("project-create-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = event.currentTarget.querySelector('button[type="submit"]');
