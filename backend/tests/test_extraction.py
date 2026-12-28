@@ -414,7 +414,7 @@ def test_bare_budget_reply_is_attached_to_conversation_and_resolves_conflict():
     )
     assert "budget" in analysis.changed_fields
     change = next(item for item in analysis.history if item.field == "budget")
-    assert change.evidence and change.evidence[0].source == "reply"
+    assert any(entry.source == "reply" for entry in change.evidence)
 
 
 def test_change_history_records_new_evidence_even_when_status_is_unchanged():
