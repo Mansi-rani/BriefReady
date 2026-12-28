@@ -14,8 +14,8 @@ from .quote_checker import NEGATIVE, quote_span, statement_at
 _CLAUDE_REQUEST_LOCK = Lock()
 _CLAUDE_REQUESTS_USED = 0
 FEATURE_INTRODUCER = re.compile(
-    r"\\b(?:with|includes?|including|featuring|features?\\s+include|"
-    r"functionality\\s+includes?)\\s+([^.!?;\\n]+)",
+    r"\b(?:with|includes?|including|featuring|features?\s+include|"
+    r"functionality\s+includes?)\s+([^.!?;\n]+)",
     re.I,
 )
 
@@ -63,14 +63,14 @@ class LocalExtractor:
         # evidence audit will mark them Unclear until their wording is verifiable.
         for intro in FEATURE_INTRODUCER.finditer(source):
             statement = statement_at(source, intro.start(), intro.end())
-            for raw in re.split(r",\\s*|\\s+and\\s+|\\s+or\\s+", intro.group(1), flags=re.I):
-                value = re.sub(r"^\\s*(?:(?:a|an|the)\\s+|to\\s+)", "", raw).strip(" ,")
-                value = re.sub(r"\\s+(?:but|and|or)$", "", value, flags=re.I).strip()
+            for raw in re.split(r",\s*|\s+and\s+|\s+or\s+", intro.group(1), flags=re.I):
+                value = re.sub(r"^\s*(?:(?:a|an|the)\s+|to\s+)", "", raw).strip(" ,")
+                value = re.sub(r"\s+(?:but|and|or)$", "", value, flags=re.I).strip()
                 if not value or len(value) > 120 or len(value.split()) < 2:
                     continue
                 if any(list(field_matches(field, value)) for field in ("core_features", "deliverable", "design_style")):
                     continue
-                if re.search(r"\\b(?:content|copy|text|photos?|images?|assets?|budget|deadline|launch)\\b", value, re.I):
+                if re.search(r"\b(?:content|copy|text|photos?|images?|assets?|budget|deadline|launch)\b", value, re.I):
                     continue
                 span = re.search(re.escape(value), source, re.I)
                 if not span:
