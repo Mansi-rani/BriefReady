@@ -117,13 +117,22 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         return False, "The proposed value is not present in its cited quote."
     matches = list(field_matches(field, candidate.value))
     exact_field = any(normalize(match.group()) == normalize(candidate.value) for match in matches)
+    feature_statement = statement_at(source, span.start(), span.end())
+    feature_value_span = quote_span(feature_statement, candidate.value)
+    feature_prefix = feature_statement[:feature_value_span.start()] if feature_value_span else ""
+    explicit_feature_request = bool(re.search(
+        r"\\b(?:include|add|build|create|develop|provide|support|need|want|require)\\s+"
+        r"(?:(?:a|an|the|our|their|this|that)\\s+)?(?:[\\w'-]+\\s+){0,2}$",
+        feature_prefix,
+        re.I,
+    ))
     explicit_feature = field == "core_features" and (
         normalize(candidate.value) in {
-            normalize(value) for value in explicit_features(statement_at(source, span.start(), span.end()))
+            normalize(value) for value in explicit_features(feature_statement)
         }
-        # Novel feature names are valid when the same cited sentence explicitly
-        # requests or includes them; they need not already exist in our keyword list.
-        or bool(FEATURE_REQUEST_WORDS.search(statement_at(source, span.start(), span.end())))
+        # Accept a novel feature when an action verb directly introduces it,
+        # but do not borrow "need" from an unrelated deliverable earlier in the sentence.
+        or explicit_feature_request
     )
     if not exact_field and not explicit_feature:
         return False, "The cited wording does not establish this field."
