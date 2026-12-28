@@ -799,7 +799,7 @@ def build_analysis(client_text: str, reply_text: str, project_type: ProjectType,
             before = latest.get(field)
             after = merge_reply(field, before, update, project_type)
             latest[field] = after
-            if record(field, before, after, "reply", index):
+            if record(field, before, after, "reply", index) and field not in changed:
                 changed.append(field)
 
     sources = [client_text] + [text for text, _ in replies]
