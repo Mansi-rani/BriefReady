@@ -1,5 +1,5 @@
 """BriefReady API and same-origin frontend host."""
-
+from contextlib import asynccontextmanager
 from pathlib import Path
 import os
 import re
@@ -23,7 +23,19 @@ from . import storage
 from .storage import Client, Project, Activity, session_scope
 from .integrations.n8n import notify_n8n
 
-app = FastAPI(title="BriefReady API", version="1.0.0", description="Turn client messages into evidence-linked project briefs.")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    storage.init_database()
+    yield
+
+
+app = FastAPI(
+    title="BriefReady API",
+    version="1.0.0",
+    description="Turn client messages into evidence-linked project briefs.",
+    lifespan=lifespan,
+)
 EXAMPLE_TEXT = "I need a modern bakery website with online ordering. Launch in two weeks; we can launch after two months."
 
 
