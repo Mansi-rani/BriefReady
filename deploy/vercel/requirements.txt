@@ -3,3 +3,5 @@ pydantic==2.14.4
 anthropic==0.125.0
 python-dotenv==1.2.4
 httpx==0.29.0
+sqlalchemy>=2.0.36,<3
+psycopg[binary]>=3.2,<4
