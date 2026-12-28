@@ -1,6 +1,9 @@
 name: Public demo workspace validation
 
 on:
+  push:
+    branches:
+      - feature/public-demo-workspace
   pull_request:
     branches:
       - integrate/final-qubit
