@@ -320,3 +320,6 @@ dialog::backdrop { background: #122b3380; }
   .workspace-project-card { align-items: stretch; flex-direction: column; }
   .project-status-select { max-width: none; }
 }
+
+.management-sync-row { display: grid; gap: 8px; margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line); }
+.management-sync-row .workspace-connect-row select { flex: 1; }
