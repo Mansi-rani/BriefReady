@@ -128,4 +128,4 @@ class AnalyseResponse(StrictModel):
     reply_text: str
     prior_replies: list[str] = Field(default_factory=list)
     analysis: Analysis
-    engine: Literal["local", "claude"]
+    engine: Literal["local", "claude", "gemini", "groq"]
