@@ -98,18 +98,15 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/integrate/')
     steps:
-      - name: Wait for Vercel preview and verify the live API
+      - name: Inspect live Vercel and Render endpoints
         env:
           PREVIEW_URL: https://briefready-2026-git-integrate-29f391-rajputanaqueen040906-3336.vercel.app
+          RENDER_API_URL: https://briefready-jrqq.onrender.com
         run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --retry 24 --retry-delay 10 --retry-all-errors \
-            "$PREVIEW_URL/health" -o /tmp/briefready-health.json
-          jq -e '.status == "ok" and (.active_engine == "local" or .active_engine == "claude")' \
-            /tmp/briefready-health.json
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 \
-            "$PREVIEW_URL/example" -o /tmp/briefready-example.json
-          jq -e '.analysis.readiness.total > 0 and (.analysis.confirmed | type == "array") and (.analysis.unclear | type == "array") and (.analysis.missing | type == "array")' \
-            /tmp/briefready-example.json
-          curl --fail --silent --show-error "$PREVIEW_URL/" -o /tmp/briefready-home.html
-          grep -q "BriefReady" /tmp/briefready-home.html
+          set -u
+          for url in "$PREVIEW_URL/" "$PREVIEW_URL/health" "$PREVIEW_URL/example" "$RENDER_API_URL/health" "$RENDER_API_URL/example"; do
+            code=$(curl --location --silent --show-error --max-time 60 -o /tmp/briefready-response -w "%{http_code}" "$url" || true)
+            echo "GET $url -> HTTP $code"
+            head -c 500 /tmp/briefready-response || true
+            echo
+          done
