@@ -1,0 +1,93 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.main import app
+from app import storage
+
+
+@pytest.fixture
+def workspace_client(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    storage.engine = engine
+    storage.SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+    storage.Base.metadata.create_all(engine)
+    monkeypatch.setenv("WORKSPACE_API_TOKEN", "test-workspace-token")
+    with TestClient(app) as client:
+        yield client
+    storage.Base.metadata.drop_all(engine)
+    engine.dispose()
+
+
+def headers():
+    return {"X-Workspace-Token": "test-workspace-token"}
+
+
+def test_workspace_api_requires_token(workspace_client):
+    response = workspace_client.get("/api/clients")
+    assert response.status_code == 401
+
+
+def test_client_project_persistence_and_activity(workspace_client):
+    client_response = workspace_client.post(
+        "/api/clients",
+        headers=headers(),
+        json={"name": "Bakery owner", "email": "owner@example.test", "company": "Sweet Treats"},
+    )
+    assert client_response.status_code == 201, client_response.text
+    client_id = client_response.json()["id"]
+
+    project_response = workspace_client.post(
+        "/api/projects",
+        headers=headers(),
+        json={
+            "client_id": client_id,
+            "title": "Bakery ordering website",
+            "project_type": "web",
+            "original_request": "We need a bakery website with online ordering.",
+            "status": "discovery",
+        },
+    )
+    assert project_response.status_code == 201, project_response.text
+    project = project_response.json()
+    project_id = project["id"]
+    assert project["automation"]["configured"] is False
+
+    update = workspace_client.patch(
+        f"/api/projects/{project_id}",
+        headers=headers(),
+        json={"status": "awaiting_client", "budget": "₹40,000–₹60,000"},
+    )
+    assert update.status_code == 200
+    assert update.json()["status"] == "awaiting_client"
+
+    fetched = workspace_client.get(f"/api/projects/{project_id}", headers=headers())
+    assert fetched.status_code == 200
+    assert fetched.json()["budget"] == "₹40,000–₹60,000"
+    assert [item["event"] for item in fetched.json()["activity"]] == ["project_created", "project_updated"]
+
+    listed = workspace_client.get("/api/projects", headers=headers())
+    assert listed.status_code == 200
+    assert len(listed.json()) == 1
+
+
+def test_project_requires_existing_client(workspace_client):
+    response = workspace_client.post(
+        "/api/projects",
+        headers=headers(),
+        json={"client_id": "missing", "title": "Test", "original_request": "Build a site."},
+    )
+    assert response.status_code == 404
+
+
+def test_workspace_disabled_without_server_token(monkeypatch):
+    monkeypatch.delenv("WORKSPACE_API_TOKEN", raising=False)
+    with TestClient(app) as client:
+        response = client.get("/api/clients", headers=headers())
+    assert response.status_code == 503
