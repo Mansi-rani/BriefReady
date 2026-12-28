@@ -66,6 +66,13 @@ class LocalExtractor:
             # splitting; otherwise phrases such as "with our team" or
             # "cash on delivery as payment methods, but ..." become fake features.
             tail = re.split(r"\b(?:but|however)\b", intro.group(1), maxsplit=1, flags=re.I)[0]
+            # Keep scope qualifiers in the evidence quote, not in the feature name.
+            tail = re.sub(
+                r"\s+(?:in|for)\s+(?:the\s+)?(?:first|initial|current)\s+(?:release|version|phase)\b.*$",
+                "",
+                tail,
+                flags=re.I,
+            )
             tail = re.sub(
                 r"\s+as\s+(?:the\s+)?(?:payment|feature|service)\s+methods?\b.*$",
                 "",
