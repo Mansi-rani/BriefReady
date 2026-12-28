@@ -136,7 +136,10 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         bare_launch_reply = (
             field == "launch_date"
             and allow_bare_launch_date
-            and normalize(statement) == normalize(candidate.value)
+            and (
+                normalize(statement) == normalize(candidate.value)
+                or bool(RESOLUTION.search(statement))
+            )
         )
         kickoff_anchor = field == "launch_date" and bool(re.search(
             r"\b(?:project\s+)?kickoff\s+date\b", statement, re.I
