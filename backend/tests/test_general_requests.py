@@ -156,3 +156,25 @@ def test_split_content_responsibilities_are_captured():
     assert content in result.confirmed or content in result.unclear
     assert any("logo" in entry.value.casefold() for entry in content.evidence)
     assert any("graphics" in entry.value.casefold() for entry in content.evidence)
+
+
+def test_fitness_studio_request_keeps_all_features_budget_and_split_asset_ownership():
+    source = (
+        "A fitness studio wants a mobile app and website. Initially they requested "
+        "delivery in 15 days, but later mentioned 30 days. Their budget is around "
+        "₹50,000, although the owner has not approved it. They need user registration, "
+        "class booking, online payments and attendance tracking. They will provide "
+        "the logo but expect us to create all other graphics."
+    )
+    result = analyse(source, project="mobile")
+    fields = by_field(result)
+    budget = fields["budget"]
+    assert budget in result.unclear
+    assert "₹50,000" in budget.value
+    features = fields["core_features"]
+    feature_values = {entry.value.casefold() for entry in features.evidence}
+    assert {"user registration", "class booking", "online payments", "attendance tracking"} <= feature_values
+    content = fields["content_owner"]
+    content_values = " ".join(entry.value.casefold() for entry in content.evidence)
+    assert "logo" in content_values
+    assert "graphics" in content_values
