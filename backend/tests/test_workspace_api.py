@@ -70,11 +70,66 @@ def test_client_project_persistence_and_activity(workspace_client):
     fetched = workspace_client.get(f"/api/projects/{project_id}", headers=headers())
     assert fetched.status_code == 200
     assert fetched.json()["budget"] == "₹40,000–₹60,000"
-    assert [item["event"] for item in fetched.json()["activity"]] == ["project_created", "project_updated"]
+    activity = fetched.json()["activity"]
+    assert [item["event"] for item in activity] == ["project_created", "project_updated"]
+    update_audit = activity[-1]["detail"]
+    assert update_audit["changed_fields"] == ["budget", "status"]
+    assert update_audit["changes"]["status"] == {
+        "before": "discovery", "after": "awaiting_client"
+    }
+    assert update_audit["changes"]["budget"] == {
+        "before": "", "after": "₹40,000–₹60,000"
+    }
 
     listed = workspace_client.get("/api/projects", headers=headers())
     assert listed.status_code == 200
     assert len(listed.json()) == 1
+
+
+
+def test_project_patch_rejects_null_for_required_fields(workspace_client):
+    client = workspace_client.post(
+        "/api/clients", headers=headers(), json={"name": "Test client"}
+    ).json()
+    project = workspace_client.post("/api/projects", headers=headers(), json={
+        "client_id": client["id"],
+        "title": "Test project",
+        "original_request": "Create a website.",
+    }).json()
+
+    response = workspace_client.patch(
+        f"/api/projects/{project['id']}",
+        headers=headers(),
+        json={"status": None},
+    )
+    assert response.status_code == 422
+    assert "status cannot be null" in response.json()["detail"]
+
+    unchanged = workspace_client.get(
+        f"/api/projects/{project['id']}", headers=headers()
+    ).json()
+    assert unchanged["status"] == "discovery"
+    assert [item["event"] for item in unchanged["activity"]] == ["project_created"]
+
+
+def test_project_patch_allows_clearing_nullable_analysis(workspace_client):
+    client = workspace_client.post(
+        "/api/clients", headers=headers(), json={"name": "Test client"}
+    ).json()
+    project = workspace_client.post("/api/projects", headers=headers(), json={
+        "client_id": client["id"],
+        "title": "Test project",
+        "original_request": "Create a website.",
+        "analysis": {"confirmed": [{"field": "goal", "value": "Website"}]},
+    }).json()
+
+    response = workspace_client.patch(
+        f"/api/projects/{project['id']}",
+        headers=headers(),
+        json={"analysis": None},
+    )
+    assert response.status_code == 200
+    assert response.json()["analysis"] is None
 
 
 def test_project_requires_existing_client(workspace_client):
