@@ -410,6 +410,12 @@ function renderQuestions() {
     row.append(element("strong", "", `${source} · ${change.field.replaceAll("_", " ")}`),
       element("div", "", `${groupNames[change.previous_status]} → ${groupNames[change.status]}`),
       element("div", "muted", `${change.previous_value || "Not specified"} → ${change.value || "Not specified"}`));
+    (change.evidence || []).forEach((entry) => {
+      const origin = entry.source === "client"
+        ? "Original client message"
+        : `Reply ${(entry.reply_index ?? 0) + 1}`;
+      row.append(element("div", "requirement-quote", `${origin}: ${entry.statement || entry.quote || ""}`));
+    });
     return row;
   }));
   updateControls();
