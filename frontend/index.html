@@ -111,6 +111,13 @@
             <button class="text-button" id="retry-project-automation" type="button">Retry n8n event</button>
           </div>
         </div>
+        <div class="management-history-actions">
+          <button class="outline-button" id="view-project-history" type="button">View selected project history</button>
+        </div>
+        <section id="project-history-panel" class="project-history-panel" aria-label="Project update history" hidden>
+          <h3 id="project-history-title">Project history</h3>
+          <ol id="project-history-list" class="project-history-list" aria-live="polite"></ol>
+        </section>
         <p class="muted" id="workspace-automation-status" role="status">Automation status appears after saving a project.</p>
       </div>
     </section>
