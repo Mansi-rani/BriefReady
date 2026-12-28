@@ -1,88 +1,69 @@
-# n8n integration plan
+# n8n project automation integration
 
-## Goal
+## Implemented connection
 
-Add an optional n8n-assisted question-suggestion workflow to BriefReady without replacing its FastAPI extraction, evidence verification, or reply-history logic.
+BriefReady's FastAPI server can send project lifecycle events to an n8n webhook. The integration is optional: project records are committed to the database before webhook delivery, and an n8n outage does not make a saved project appear to fail.
 
-The existing local extractor must remain the reliable default. A missing, slow, or unavailable n8n workflow must never turn a failed analysis into a success-looking result.
+The server reads these environment variables:
 
-## Intended request flow
+- `N8N_BRIEFREADY_WEBHOOK_URL`: n8n Production Webhook URL.
+- `N8N_BRIEFREADY_WEBHOOK_SECRET`: shared secret sent in `X-BriefReady-Secret`.
 
-1. The browser submits the original client message to the existing FastAPI `/analyse` endpoint.
-2. FastAPI runs its current deterministic extraction and evidence audit.
-3. Only unresolved fields may be sent to the optional n8n workflow for question wording suggestions.
-4. FastAPI accepts suggestions only for fields that its own evidence audit has already marked unresolved.
-5. FastAPI returns the normal `AnalyseResponse` schema. The browser continues to render the same Confirmed / Unclear / Missing workflow.
-6. If n8n is unavailable or returns invalid data, FastAPI keeps the rule-generated clarification questions and records a safe diagnostic; it does not fabricate an AI result.
+The webhook call uses HTTPS, a five-second timeout, and a small JSON payload. Credentials remain server-side. Do not put either value in frontend files or source control.
 
-## Webhook contract (planned)
+## Webhook event contract
 
-### Incoming JSON
+A project create sends `event: "project.created"`; a project update sends `event: "project.updated"`.
+
+Example payload:
 
 ```json
 {
-  "request_id": "server-generated-id",
+  "event": "project.created",
+  "project_id": "server-generated-id",
+  "client_id": "server-generated-id",
+  "client_name": "Example client",
+  "project_title": "Bakery ordering website",
   "project_type": "web",
-  "client_text": "Original client message",
-  "unresolved_fields": [
-    {
-      "field": "budget",
-      "label": "Budget",
-      "status": "missing",
-      "reason": "No budget amount was provided"
-    }
+  "status": "discovery",
+  "deadline": "",
+  "budget": "",
+  "confirmed_requirements": [
+    {"field": "core_features", "label": "Core features", "value": "Browse cakes; place orders"}
+  ],
+  "missing_requirements": [
+    {"field": "budget", "label": "Budget"}
   ]
 }
 ```
 
-Send only the minimum text needed for the requested task. Do not send browser storage, account details, or unrelated project history.
+An update also includes `changed_fields`. Confirmed and missing requirement arrays come from the stored evidence-checked analysis. n8n must not promote a missing or unclear requirement to confirmed.
 
-### Expected JSON response
+## Configure n8n Cloud
 
-```json
-{
-  "questions": [
-    {
-      "field": "budget",
-      "text": "What budget range has been approved?"
-    }
-  ]
-}
-```
+1. Create a workflow and add a **Webhook** trigger.
+2. Set HTTP Method to POST and choose a unique path.
+3. Set Authentication to Header Auth. Configure the header name as `X-BriefReady-Secret` and the value as the same secret used in Render.
+4. Use the Production URL, not the temporary test URL.
+5. Add an IF/Switch node on `event`. For `project.created`, create/update a project record; for `project.updated`, update its status and activity.
+6. Create tasks only by iterating `confirmed_requirements`. Keep `missing_requirements` as clarification tasks, never implementation tasks.
+7. Return a successful 2xx response after accepting the event. Activate the workflow.
+8. In Render, set `N8N_BRIEFREADY_WEBHOOK_URL` and `N8N_BRIEFREADY_WEBHOOK_SECRET`, then restart/redeploy the service.
 
-The backend must validate field names, question lengths, response size, and that every returned field belongs to the unresolved-field allowlist. A workflow response must never set a requirement status or provide evidence.
+## Delivery and safety behaviour
 
-## n8n workflow outline
+- BriefReady saves the database record before calling n8n.
+- The webhook call has a five-second timeout. n8n failure does not roll back the saved client/project.
+- The UI reports whether the webhook was not configured, accepted, or failed.
+- Delivery is currently synchronous and is not a durable queue. If it fails, inspect the n8n execution log and retry the corresponding action manually after the service is healthy.
+- Never send credentials to the browser, log the shared secret, or let an n8n-generated value change BriefReady's evidence statuses.
+- Test with synthetic client data before using real client information.
 
-1. Webhook (POST) receives the payload.
-2. Validate required properties and reject malformed requests.
-3. Generate one concise clarification question per unresolved field.
-4. Validate the generated JSON structure.
-5. Respond to Webhook with the JSON response.
+## Remaining production work
 
-For the first test, use a fixed sample response before adding any AI node. This verifies transport and response handling separately from model quality.
+- Add a durable outbox and bounded background retry policy before relying on automation for critical deadlines or task creation.
+- Add user accounts/roles and per-workspace authorization before offering this as a multi-tenant SaaS. The current shared workspace token protects the management API but is not a multi-user identity system.
+- Add an administrator-facing automation delivery log and retry action.
+- Validate webhook TLS and endpoint configuration in the deployed environment.
 
-## Security and reliability requirements
-
-- Keep the webhook URL and any shared secret in server-side environment variables; never put secrets in frontend JavaScript or a public repository.
-- Before production use, enable authentication (for example, a shared header secret) and verify it in FastAPI.
-- Use HTTPS, request timeouts, bounded retries, and response-size limits.
-- Do not log full client messages or webhook secrets.
-- Do not let n8n mark fields Confirmed, change evidence, or overwrite the original client message.
-- Preserve local/rule-based questions as fallback when n8n times out or returns invalid JSON.
-- Do not activate the production workflow until the test webhook has passed valid, malformed, and timeout tests.
-- Do not send real client messages during initial tests; use synthetic examples.
-
-## Acceptance checks
-
-- A valid sample request receives a valid JSON response.
-- Missing or malformed fields are rejected safely.
-- Unexpected fields and invented field names are ignored or rejected.
-- A suggestion for an already-confirmed field is rejected.
-- A timeout or unavailable n8n workflow preserves the existing BriefReady response.
-- The normal /analyse, /review, reply-history, evidence, and PDF workflows continue to pass their existing tests.
-- The public application never exposes the n8n credential or webhook authentication secret.
-
-## Current status
-
-This document is an implementation plan, not a claim that n8n is connected. The production application remains on its existing FastAPI workflow until the integration is implemented, tested, and deployed.
+This document distinguishes the implemented webhook sender from the n8n workflow, which still needs to be created and configured in the user's n8n account.
