@@ -187,7 +187,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         alternative = re.search(r"\bor\s*$", prefix, re.I)
         direct_answer = (
             allow_bare_launch_date
-            and not suffix.strip()
+            and not suffix.strip(" .,!;:?")
             and (not prefix.strip() or bool(RESOLUTION.search(prefix)))
         ) or (not prefix.strip() and re.match(r"\s*(?:is (?:the|our) (?:launch|deadline)|until launch)", suffix, re.I))
         preferred_deadline = bool(re.search(r"\b(?:prefer|choose|select|want|use)\b", prefix, re.I)
