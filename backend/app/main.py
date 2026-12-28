@@ -13,8 +13,7 @@ from .schemas import AnalyseRequest, AnalyseResponse, ReviewRequest, ReviewRespo
 from .services.ai_extractor import ClaudeExtractor, ExtractionError, LocalExtractor, create_extractor
 from .services.field_rules import project_fields
 from .services.quote_checker import build_analysis
-from .services.checklist import build_checklist
-from .services.dynamic_requirements import include_discovered_features
+from .services.dynamic_requirements import requirements_from_analysis
 
 app = FastAPI(title="BriefReady API", version="1.0.0", description="Turn client messages into evidence-linked project briefs.")
 EXAMPLE_TEXT = "I need a modern bakery website with online ordering. Launch in two weeks; we can launch after two months."
@@ -91,10 +90,9 @@ def analyse_request(payload: AnalyseRequest, extractor, engine: str) -> AnalyseR
             if question.field in ai_questions else question
             for question in analysis.questions
         ]
-    analysis.requirements = include_discovered_features(
-        build_checklist(payload.client_text, [*payload.prior_replies, *([payload.reply_text] if payload.reply_text else [])]),
-        analysis,
-    )
+    # The checklist is a projection of the same audited evidence as the brief.
+    # Do not run a parallel keyword parser that can disagree with field status.
+    analysis.requirements = requirements_from_analysis(analysis)
     return AnalyseResponse(request_id=str(uuid4()), project_type=effective_project,
                            client_text=payload.client_text, reply_text=payload.reply_text,
                            prior_replies=payload.prior_replies, analysis=analysis, engine=engine)
