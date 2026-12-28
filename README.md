@@ -27,7 +27,7 @@ The default **auto** mode tries configured semantic providers in this order: Gem
 
 Copy `backend/.env.example` to `backend/.env`. For the free-tier-first setup, set `GEMINI_API_KEY` and `GEMINI_MODEL`; optionally add `GROQ_API_KEY` and `GROQ_MODEL` as the backup. Keep `EXTRACTION_MODE=auto` for Gemini → Groq → optional Claude → LocalExtractor fallback. Gemini and Groq free-tier availability and request limits depend on their current model, account, region, and policies. Claude is optional and may incur API charges. The request counter is process-local and resets when the backend process restarts; it is not a global or daily billing ceiling and can be bypassed by multiple server instances. Configure a provider-side spend limit and platform-level rate limiting before exposing Claude mode publicly. Never commit the API key or paste it into chat; store it as a private environment secret in the deployment platform. Review your data-handling requirements before enabling it.
 
-Set a model ID available to your Anthropic account. The cached example and local mode make no provider calls.
+Set model IDs available to the corresponding provider accounts. The cached example and explicit local mode make no provider calls.
 
 ## API
 
@@ -78,9 +78,9 @@ The field checks are conservative heuristics. Exact quote matching alone does no
 
 ## Deployment
 
-The complete workspace is deployed on Vercel at the live link above. Its API uses automatic extraction selection: Claude when provider secrets are configured, otherwise local extraction. To prepare an updated deployment bundle, run `python deploy/prepare_vercel.py`, then deploy from `.deploy/briefready` with the Vercel CLI. The bundle includes a 60-second function duration setting and serves the frontend and API from the same origin.
+The complete workspace is deployed on Vercel at the live link above. Its API uses the configured auto fallback order: Gemini, Groq, Claude, then local extraction. To prepare an updated deployment bundle, run `python deploy/prepare_vercel.py`, then deploy from `.deploy/briefready` with the Vercel CLI. The bundle includes a 60-second function duration setting and serves the frontend and API from the same origin.
 
-The included `render.yaml` defines a backend service using the local extractor by default. Deploy the repository to Render and use the resulting service URL. To host the static frontend on Vercel, use `frontend` as the project directory and copy `docs/vercel.example.json` to `frontend/vercel.json`, replacing the example origin with the actual backend origin. The rewrites keep browser API calls on the frontend origin. Deploy the frontend after updating the URL.
+The included `render.yaml` defines a backend service using automatic Gemini → Groq → Claude → local fallback; add provider keys as private Render environment variables. Deploy the repository to Render and use the resulting service URL. To host the static frontend on Vercel, use `frontend` as the project directory and copy `docs/vercel.example.json` to `frontend/vercel.json`, replacing the example origin with the actual backend origin. The rewrites keep browser API calls on the frontend origin. Deploy the frontend after updating the URL.
 
 Gemini and Groq extraction require their respective provider keys and model IDs. Never commit provider keys or paste them into chat; set them as private environment secrets in the deployment platform. The included MP4 is an illustrated walkthrough. A live screen recording can be produced during deployment review.
 
