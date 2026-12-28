@@ -10,3 +10,11 @@ services:
         value: 3.12.8
       - key: EXTRACTION_MODE
         value: local
+      - key: DATABASE_URL
+        sync: false
+      - key: WORKSPACE_API_TOKEN
+        sync: false
+      - key: N8N_BRIEFREADY_WEBHOOK_URL
+        sync: false
+      - key: N8N_BRIEFREADY_WEBHOOK_SECRET
+        sync: false
