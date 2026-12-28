@@ -926,6 +926,9 @@ $("project-create-form")?.addEventListener("submit", async (event) => {
       title: $("new-project-title").value.trim(),
       project_type: $("new-project-type").value,
       original_request: $("new-project-request").value,
+      latest_reply: $("reply-text").value,
+      analysis: state.response && state.response.client_text === $("client-text").value
+        ? state.response.analysis : null,
     }) });
     event.currentTarget.reset();
     await refreshWorkspace();
