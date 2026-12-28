@@ -499,3 +499,47 @@ def test_explicit_bare_deadline_correction_uses_prior_conversation_state():
         for entry in launch.evidence
     )
     assert "launch_date" in analysis.changed_fields
+
+
+def test_auto_mode_prefers_gemini_then_groq_then_local(monkeypatch):
+    from app.services import ai_extractor
+
+    monkeypatch.setattr(ai_extractor, "OpenAICompatibleExtractor",
+                        lambda settings, provider: SimpleNamespace(provider=provider))
+    settings = SimpleNamespace(
+        extraction_mode="auto", gemini_api_key="g", gemini_model="gm",
+        groq_api_key="q", groq_model="qm",
+        anthropic_api_key="", claude_model=""
+    )
+    result = ai_extractor.create_extractor(settings)
+    assert [name for name, _ in result.providers] == ["gemini", "groq"]
+
+
+def test_fallback_extractor_uses_groq_when_gemini_fails():
+    from app.services.ai_extractor import FallbackExtractor
+
+    class Fails:
+        def extract_many(self, sources, project_type):
+            raise ExtractionError("provider unavailable")
+
+    class Works:
+        question_suggestions = []
+        def extract_many(self, sources, project_type):
+            return [[Candidate(field="deliverable", value="website", quote="website")]]
+
+    fallback = FallbackExtractor([("gemini", Fails()), ("groq", Works())])
+    result = fallback.extract_many(["We need a website."], "web")
+    assert fallback.active_engine == "groq"
+    assert result[0][0].value == "website"
+
+
+def test_fallback_extractor_uses_local_when_all_providers_fail():
+    from app.services.ai_extractor import FallbackExtractor
+
+    class Fails:
+        def extract_many(self, sources, project_type):
+            raise ExtractionError("provider unavailable")
+
+    fallback = FallbackExtractor([("gemini", Fails()), ("groq", Fails())])
+    fallback.extract_many(["We need a bakery website."], "web")
+    assert fallback.active_engine == "local"
