@@ -997,6 +997,26 @@ $("sync-current-brief")?.addEventListener("click", async () => {
   finally { button.disabled = false; }
 });
 
+$("retry-project-automation")?.addEventListener("click", async () => {
+  const projectId = $("saved-project-select").value;
+  if (!projectId) return workspaceMessage("Select a saved project first.", true);
+  const button = $("retry-project-automation");
+  button.disabled = true;
+  try {
+    const result = await workspaceApi(`/api/projects/${encodeURIComponent(projectId)}/automation/retry`, {
+      method: "POST", body: JSON.stringify({}),
+    });
+    const automation = result.automation || {};
+    $("workspace-automation-status").textContent = automation.delivered
+      ? "n8n accepted the retried project event."
+      : automation.configured
+        ? "Retry failed. Check the n8n execution log and webhook settings."
+        : "n8n is not configured. Set the webhook URL and secret on the server first.";
+    workspaceMessage(automation.delivered ? "Automation event delivered." : "Project data remains saved; automation was not delivered.", !automation.delivered);
+  } catch (error) { workspaceMessage(error.message, true); }
+  finally { button.disabled = false; }
+});
+
 $("workspace-refresh")?.addEventListener("click", async () => {
   try { await refreshWorkspace(); workspaceMessage("Client and project list refreshed."); }
   catch (error) { workspaceMessage(error.message, true); }
