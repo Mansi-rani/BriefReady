@@ -73,16 +73,18 @@ Complete these checks against the deployed application immediately before submis
 ### After the competition
 1. Expand the independently labelled dataset across languages, domains, and more adversarial cases.
 2. Evaluate semantic-provider accuracy and latency separately from local extraction.
-3. Add authenticated, encrypted, multi-user project storage only after defining privacy and retention requirements.
+3. Replace the current shared workspace token with authenticated user accounts, roles, and per-workspace access before offering multi-tenant SaaS.
 4. Add server-side rate limiting and provider spend controls before enabling paid AI at public scale.
 5. Run broader accessibility and usability evaluations.
 
 ## Known limitations and honesty notes
+- n8n project.created/project.updated webhook delivery is implemented server-side, but the n8n workflow and Render secrets still require account-side configuration. Delivery is synchronous with a five-second timeout and has no durable retry queue.
+
 
 - The local extractor is deterministic and vocabulary-limited; it is not equivalent to a general-purpose semantic AI model.
 - A configured provider key and model are required for live Claude extraction. A simulated adapter test is not a live provider test.
 - The documented request counter is process-local, resets on restart, and is not a global billing limit.
-- The application does not have a database. Optional browser-local saving is not encrypted by this application and is not account synchronization.
+- Client/project storage is implemented with SQLAlchemy and supports SQLite locally or PostgreSQL via DATABASE_URL. Production must configure managed PostgreSQL; Render's ephemeral filesystem is not durable. Workspace APIs require a shared WORKSPACE_API_TOKEN, which is a single-workspace access gate, not multi-user identity or tenant isolation.
 - The labelled benchmark is small and curated. It does not establish production-wide accuracy.
 - The usability protocol is a plan. No participant sessions or time-saving study should be claimed until they have actually happened.
 - A successful CI run validates the tested commit and test environment; it does not prove the currently deployed website is running that commit.
