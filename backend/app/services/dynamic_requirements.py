@@ -43,3 +43,64 @@ def include_discovered_features(requirements, analysis):
                     }],
                 })
     return result
+
+
+
+def requirements_from_analysis(analysis):
+    """Build the feature checklist from the audited brief, never from a second parser.
+
+    The brief is the source of truth: checklist status and evidence history are
+    projections of the same verified Evidence records used for readiness/questions.
+    """
+    import re
+
+    excluded = re.compile(
+        r"\\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|"
+        r"don['’]t|doesn['’]t|won['’]t|nahi)\\b",
+        re.I,
+    )
+    rows = {}
+    for group_name in ("confirmed", "unclear"):
+        for field in getattr(analysis, group_name, []):
+            if field.field != "core_features":
+                continue
+            for evidence in field.evidence:
+                name = (evidence.value or "").strip()
+                if not name:
+                    continue
+                key = " ".join(name.casefold().split())
+                row = rows.setdefault(key, {"name": name, "history": [], "_active": []})
+                is_excluded = bool(excluded.search(evidence.statement or evidence.quote))
+                if not evidence.active:
+                    status = "superseded"
+                elif is_excluded:
+                    status = "excluded"
+                elif field.conflict or not evidence.supported:
+                    status = "unclear"
+                else:
+                    status = "confirmed"
+                row["history"].append({
+                    "status": status,
+                    "quote": evidence.quote,
+                    "source": evidence.source,
+                    "reply_index": evidence.reply_index,
+                    "active": evidence.active,
+                })
+                if evidence.active:
+                    row["_active"].append(status)
+
+    result = []
+    for row in rows.values():
+        active = row.pop("_active")
+        if not active:
+            row["status"] = "superseded"
+        elif "unclear" in active:
+            row["status"] = "unclear"
+        elif "confirmed" in active:
+            row["status"] = "confirmed"
+        elif "excluded" in active:
+            row["status"] = "excluded"
+        else:
+            row["status"] = active[-1]
+        result.append(row)
+    return result
