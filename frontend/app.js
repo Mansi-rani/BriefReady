@@ -1100,15 +1100,32 @@ $("workspace-import")?.addEventListener("change", async (event) => {
         !Array.isArray(data.clients) || !Array.isArray(data.projects)) {
       throw new Error("This is not a valid BriefReady workspace backup.");
     }
+    const validText = (value, max, allowEmpty = true) =>
+      typeof value === "string" && value.length <= max && (allowEmpty || !!value.trim());
+    const validIds = (items) => items.every((item) => typeof item.id === "string" && !!item.id.trim()) &&
+      new Set(items.map((item) => item.id)).size === items.length;
+    const validClients = data.clients.every((client) => client && typeof client === "object" &&
+      validText(client.id, 120, false) && validText(client.name, 160, false) &&
+      validText(client.email, 254) && validText(client.company, 160));
     const clientIds = new Set(data.clients.map((client) => client.id));
-    const validClients = data.clients.every((client) => client && typeof client.id === "string" &&
-      typeof client.name === "string" && client.name.trim() && client.name.length <= 160);
-    const validProjects = data.projects.every((project) => project && typeof project.id === "string" &&
-      typeof project.title === "string" && project.title.trim() && project.title.length <= 200 &&
-      clientIds.has(project.client_id) && PROJECT_STATUSES.includes(project.status) &&
-      typeof project.original_request === "string" && project.original_request.length <= 12000 &&
-      Array.isArray(project.activity));
-    if (!validClients || !validProjects) throw new Error("The backup contains invalid client or project records.");
+    const validProjects = data.projects.every((project) => project && typeof project === "object" &&
+      validText(project.id, 120, false) && validText(project.title, 200, false) &&
+      clientIds.has(project.client_id) && validText(project.project_type, 40, false) &&
+      validText(project.deadline, 120) && validText(project.budget, 120) &&
+      validText(project.original_request, 12000, false) && validText(project.latest_reply, 12000) &&
+      PROJECT_STATUSES.includes(project.status) &&
+      validText(project.created_at, 80, false) && Number.isFinite(Date.parse(project.created_at)) &&
+      validText(project.updated_at, 80, false) && Number.isFinite(Date.parse(project.updated_at)) &&
+      (project.analysis === null || (project.analysis && typeof project.analysis === "object" && !Array.isArray(project.analysis))) &&
+      Array.isArray(project.activity) && project.activity.every((entry) => entry && typeof entry === "object" &&
+        ["project_created", "project_updated", "project_status_changed"].includes(entry.event) &&
+        validText(entry.created_at, 80, false) && Number.isFinite(Date.parse(entry.created_at)) &&
+        entry.changes && typeof entry.changes === "object" && !Array.isArray(entry.changes) &&
+        Object.values(entry.changes).every((change) => change && typeof change === "object" &&
+          validText(change.before, 12000) && validText(change.after, 12000))));
+    if (!validIds(data.clients) || !validIds(data.projects) || !validClients || !validProjects) {
+      throw new Error("The backup contains invalid or duplicate client/project records, or malformed history.");
+    }
     const previousClients = workspaceClients, previousProjects = workspaceProjects;
     workspaceClients = data.clients; workspaceProjects = data.projects;
     if (!saveLocalWorkspace()) {
