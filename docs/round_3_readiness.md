@@ -48,6 +48,9 @@ Complete these checks against the deployed application immediately before submis
 - [ ] Export the brief and inspect the generated PDF for source text, statuses, evidence, questions, reply, and change history.
 - [ ] Test a temporarily unavailable API or invalid request and confirm the interface does not show a false success state.
 - [ ] Repeat the primary flow at a narrow mobile viewport and using keyboard navigation.
+- [ ] Connect to the workspace with the configured token; create a client and project.
+- [ ] Change the project status and update it with a revised brief; open **View selected project history** and verify each event and before/after value.
+- [ ] Refresh the page and reconnect to confirm saved client/project data remains available in the configured database.
 - [ ] Save screenshots or a short screen recording of the actual deployed build. Label any local or simulated walkthrough clearly.
 
 ## Documentation and evidence to submit
