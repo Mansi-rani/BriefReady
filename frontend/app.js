@@ -921,6 +921,10 @@ $("client-create-form")?.addEventListener("submit", async (event) => {
   finally { button.disabled = false; }
 });
 
+function confirmedBriefValue(field) {
+  return state.response?.analysis?.confirmed?.find((item) => item.field === field)?.value || "";
+}
+
 $("use-current-brief")?.addEventListener("click", () => {
   if (!state.response || state.response.client_text !== $("client-text").value) {
     workspaceMessage("Analyse the current client request first, then use this shortcut.", true);
@@ -929,6 +933,8 @@ $("use-current-brief")?.addEventListener("click", () => {
   $("new-project-title").value = `New ${state.response.project_type} project`;
   $("new-project-type").value = state.response.project_type;
   $("new-project-request").value = $("client-text").value;
+  $("new-project-deadline").value = confirmedBriefValue("launch_date");
+  $("new-project-budget").value = confirmedBriefValue("budget");
   workspaceMessage("Current request copied. The evidence-checked brief will be saved with the project.");
 });
 
@@ -942,6 +948,8 @@ $("project-create-form")?.addEventListener("submit", async (event) => {
       title: $("new-project-title").value.trim(),
       project_type: $("new-project-type").value,
       original_request: $("new-project-request").value,
+      deadline: $("new-project-deadline").value.trim(),
+      budget: $("new-project-budget").value.trim(),
       latest_reply: state.response?.client_text === $("client-text").value ? state.response.reply_text : $("reply-text").value,
       analysis: state.response && state.response.client_text === $("client-text").value
         ? state.response.analysis : null,
@@ -973,6 +981,8 @@ $("sync-current-brief")?.addEventListener("click", async () => {
       body: JSON.stringify({
         latest_reply: state.response.reply_text || "",
         analysis: state.response.analysis,
+        ...(confirmedBriefValue("launch_date") ? { deadline: confirmedBriefValue("launch_date") } : {}),
+        ...(confirmedBriefValue("budget") ? { budget: confirmedBriefValue("budget") } : {}),
       }),
     });
     const automation = result.automation || {};
