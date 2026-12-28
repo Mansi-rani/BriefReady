@@ -189,7 +189,7 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
             allow_bare_launch_date
             and not suffix.strip()
             and (not prefix.strip() or bool(RESOLUTION.search(prefix)))
-        ) or (not prefix.strip() and re.match(r"\\s*(?:is (?:the|our) (?:launch|deadline)|until launch)", suffix, re.I))
+        ) or (not prefix.strip() and re.match(r"\s*(?:is (?:the|our) (?:launch|deadline)|until launch)", suffix, re.I))
         preferred_deadline = bool(re.search(r"\b(?:prefer|choose|select|want|use)\b", prefix, re.I)
                                   and re.search(r"\b(?:launch|deadline|go live|release)\b",
                                                 candidate.value + " " + suffix, re.I))
