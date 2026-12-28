@@ -63,7 +63,7 @@ An update also includes `changed_fields`. Confirmed and missing requirement arra
 
 - Add a durable outbox and bounded background retry policy before relying on automation for critical deadlines or task creation.
 - Add user accounts/roles and per-workspace authorization before offering this as a multi-tenant SaaS. The current shared workspace token protects the management API but is not a multi-user identity system.
-- Add an administrator-facing automation delivery log and retry action.
+- Add a richer administrator-facing automation delivery log with per-attempt timestamps and error categories. A manual retry action is now available in the Clients & projects panel.
 - Validate webhook TLS and endpoint configuration in the deployed environment.
 
 This document distinguishes the implemented webhook sender from the n8n workflow, which still needs to be created and configured in the user's n8n account.
