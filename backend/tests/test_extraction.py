@@ -488,6 +488,17 @@ def test_local_engine_surfaces_novel_capabilities_for_shared_human_review():
 
 
 def test_explicit_bare_deadline_correction_uses_prior_conversation_state():
+    from app.services.quote_checker import supported
+    reply_source = "Actually, 3 weeks."
+    reply_candidate = next(
+        candidate for candidate in LocalExtractor().extract(reply_source, "web")
+        if candidate.field == "launch_date"
+    )
+    print("DEADLINE_SUPPORTED_DEBUG", supported(
+        "launch_date", reply_candidate, reply_source,
+        quote_span(reply_source, reply_candidate.quote),
+        allow_bare_launch_date=True, allow_bare_reply=True,
+    ))
     analysis = analyse(
         "We need a website. The agreed launch deadline is 2 weeks.",
         "Actually, 3 weeks.",
