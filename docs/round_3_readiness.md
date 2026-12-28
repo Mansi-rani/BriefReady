@@ -6,7 +6,7 @@ This document maps the existing implementation to the Round 3 judging criteria. 
 
 BriefReady turns an unstructured client request into an editable, evidence-linked project brief. The browser sends analysis requests to the FastAPI API. The application groups required fields into confirmed, unclear, and missing states, presents supporting source evidence, prepares clarification questions, accepts client replies, and records changes.
 
-The current workspace is a three-part interface (Capture, Review, Clarify/client reply), rather than six separately routed screens. Do not describe it as a six-screen application unless a later frontend version actually implements those screens.
+The current workspace is a three-part interface (Capture, Review, Clarify/client reply) plus a local Clients & projects panel, rather than six separately routed screens. The client/project panel stores data in browser localStorage and supports JSON backup/restore. The active frontend does not require SQL, a workspace token, or n8n.
 
 ## Judging criteria evidence map
 
@@ -15,7 +15,7 @@ The current workspace is a three-part interface (Capture, Review, Clarify/client
 | Completeness (25) | FastAPI routes for analysis, review, health, and example; evidence-aware requirements; clarification questions; reply history; change history; copy actions; print-ready PDF export. | Run the complete workflow against the deployed URL using a fresh request and at least one reply. Confirm the exported PDF contains the current—not stale—analysis. |
 | Three improvements (20) | Adversarial extraction cases; conservative evidence checks and reviewed-evidence validation; reply conflict resolution and change history; browser regression and smoke tests. | Prepare a short before/after demonstration for each improvement. Use the same fixed inputs and show the corresponding tests. |
 | Reliability (20) | CI coverage on Python 3.12 and 3.13; API and extraction tests; browser extractor regression; PDF report-content checks; mobile browser smoke test; frontend handling for API errors and stale source text. | Verify the currently deployed build SHA, API health, offline/error recovery, and PDF output. CI success for a branch is not proof that the production deployment runs that commit. |
-| Usability (20) | Responsive workspace; source-linked evidence; status grouping; copyable questions; opt-in local save; keyboard skip link and accessible status announcements. | Conduct genuine first-time-user sessions using the usability test protocol. Record issues and changes; do not invent participant feedback. |
+| Usability (20) | Responsive workspace; source-linked evidence; status grouping; copyable questions; opt-in local brief save; local client/project records; timestamped project history; JSON backup/restore; keyboard skip link and accessible status announcements. | Conduct genuine first-time-user sessions using the usability test protocol. Record issues and changes; do not invent participant feedback. |
 | Documentation and roadmap (15) | README, architecture, Round 2 report, benchmark definitions, validation notes, and usability protocol. | Use the release checklist below; record actual deployment and user-test outcomes before submission. |
 
 ## Three improvements to demonstrate
@@ -37,6 +37,7 @@ Demonstrate a client reply resolving one or more conflicts without erasing the o
 Complete these checks against the deployed application immediately before submission:
 
 - [ ] Open the deployed workspace in a private/incognito browser window.
+- [ ] Create a client and project without configuring SQL, a workspace token, or n8n.
 - [ ] Record the deployed frontend URL, backend URL, and health response, including build commit.
 - [ ] Confirm whether the active extraction engine is local or Claude; describe it accurately in the demo.
 - [ ] Submit a new client request (not the cached example) containing a confirmed deliverable, a missing budget, and conflicting deadlines.
@@ -48,9 +49,12 @@ Complete these checks against the deployed application immediately before submis
 - [ ] Export the brief and inspect the generated PDF for source text, statuses, evidence, questions, reply, and change history.
 - [ ] Test a temporarily unavailable API or invalid request and confirm the interface does not show a false success state.
 - [ ] Repeat the primary flow at a narrow mobile viewport and using keyboard navigation.
-- [ ] Connect to the workspace with the configured token; create a client and project.
+- [ ] Create a client without entering a workspace token or configuring a database.
+- [ ] Create a project from a freshly analysed request.
 - [ ] Change the project status and update it with a revised brief; open **View selected project history** and verify each event and before/after value.
-- [ ] Refresh the page and reconnect to confirm saved client/project data remains available in the configured database.
+- [ ] Refresh the page and confirm the client/project data and history remain available in the same browser.
+- [ ] Export a JSON backup, then import it in a clean browser profile and verify the client/project records are restored.
+- [ ] Confirm the UI makes the local-only, single-device storage limitation clear.
 - [ ] Save screenshots or a short screen recording of the actual deployed build. Label any local or simulated walkthrough clearly.
 
 ## Documentation and evidence to submit
@@ -76,18 +80,18 @@ Complete these checks against the deployed application immediately before submis
 ### After the competition
 1. Expand the independently labelled dataset across languages, domains, and more adversarial cases.
 2. Evaluate semantic-provider accuracy and latency separately from local extraction.
-3. Replace the current shared workspace token with authenticated user accounts, roles, and per-workspace access before offering multi-tenant SaaS.
+3. Replace browser-only storage with authenticated server-side persistence, roles, and per-workspace access before offering multi-tenant SaaS.
 4. Add server-side rate limiting and provider spend controls before enabling paid AI at public scale.
 5. Run broader accessibility and usability evaluations.
 
 ## Known limitations and honesty notes
-- n8n project.created/project.updated webhook delivery is implemented server-side, but the n8n workflow and Render secrets still require account-side configuration. Delivery is synchronous with a five-second timeout and has no durable retry queue.
+- The current frontend does not use n8n. A legacy optional server-side webhook module remains in the backend but is not part of the demonstrated workflow.
 
 
 - The local extractor is deterministic and vocabulary-limited; it is not equivalent to a general-purpose semantic AI model.
 - A configured provider key and model are required for live Claude extraction. A simulated adapter test is not a live provider test.
 - The documented request counter is process-local, resets on restart, and is not a global billing limit.
-- Client/project storage is implemented with SQLAlchemy and supports SQLite locally or PostgreSQL via DATABASE_URL. Production must configure managed PostgreSQL; Render's ephemeral filesystem is not durable. Workspace APIs require a shared WORKSPACE_API_TOKEN, which is a single-workspace access gate, not multi-user identity or tenant isolation.
+- The current client/project UI stores data in browser localStorage. It is device-specific and is not secure shared storage. The backend still contains legacy SQL workspace endpoints, but the current frontend does not call them. Do not claim cross-device synchronization.
 - The labelled benchmark is small and curated. It does not establish production-wide accuracy.
 - The usability protocol is a plan. No participant sessions or time-saving study should be claimed until they have actually happened.
 - A successful CI run validates the tested commit and test environment; it does not prove the currently deployed website is running that commit.
