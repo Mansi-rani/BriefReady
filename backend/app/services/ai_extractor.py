@@ -109,7 +109,23 @@ class ClaudeExtractor:
             result = "".join(block.text for block in message.content if block.type == "text").strip()
             result = re.sub(r"^```(?:json)?\s*|\s*```$", "", result)
         except Exception as exc:
-            raise ExtractionError("The analysis provider is unavailable. Please try again or view the cached sample.") from exc
+            # Keep provider details and credentials out of the public API response,
+            # but preserve useful HTTP semantics for rate limits and bad responses.
+            provider_status = getattr(exc, "status_code", None)
+            if provider_status == 429:
+                raise ExtractionError(
+                    "Claude is temporarily rate-limited. Please wait a moment and retry, or use the cached sample.",
+                    429,
+                ) from exc
+            if provider_status in (400, 401, 403, 404):
+                raise ExtractionError(
+                    "Claude could not accept this request. Check the model and API configuration, then retry.",
+                    502,
+                ) from exc
+            raise ExtractionError(
+                "Claude is temporarily unavailable. Your request was not analysed. Please retry or use the cached sample.",
+                503,
+            ) from exc
         try:
             parsed_output = CandidateList.model_validate_json(result)
             self.question_suggestions = parsed_output.questions
