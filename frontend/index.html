@@ -58,6 +58,51 @@
       <button class="text-button" id="restore-draft" type="button" hidden>Return to draft</button>
     </div>
 
+    <section class="panel management-panel" id="projects" aria-labelledby="projects-title">
+      <div class="panel-heading">
+        <div class="step-icon input-icon" aria-hidden="true">◎</div>
+        <div><div class="step-label">WORKSPACE</div><h2 id="projects-title">Clients &amp; projects</h2></div>
+      </div>
+      <p class="panel-description">Manage client records and keep project briefs, status and activity in one database.</p>
+      <div class="workspace-connect" id="workspace-connect">
+        <label class="label" for="workspace-token">Workspace access token</label>
+        <div class="workspace-connect-row">
+          <input id="workspace-token" type="password" autocomplete="off" placeholder="Enter the token configured by the workspace administrator">
+          <button class="primary-button" id="workspace-connect-button" type="button">Connect</button>
+        </div>
+        <p class="muted" id="workspace-connect-status" role="status">Workspace management is locked until you connect.</p>
+      </div>
+      <div id="workspace-manager" hidden>
+        <div class="management-grid">
+          <form id="client-create-form" class="management-form">
+            <h3>Add a client</h3>
+            <label class="label" for="new-client-name">Client name</label>
+            <input id="new-client-name" required maxlength="160" placeholder="Client or contact name">
+            <label class="label" for="new-client-email">Email (optional)</label>
+            <input id="new-client-email" type="email" maxlength="254" placeholder="name@example.com">
+            <label class="label" for="new-client-company">Company (optional)</label>
+            <input id="new-client-company" maxlength="160" placeholder="Company name">
+            <button class="outline-button" type="submit">Save client</button>
+          </form>
+          <form id="project-create-form" class="management-form">
+            <h3>Create a project</h3>
+            <label class="label" for="project-client-select">Client</label>
+            <select id="project-client-select" required><option value="">Connect and add a client first</option></select>
+            <label class="label" for="new-project-title">Project title</label>
+            <input id="new-project-title" required maxlength="200" placeholder="Project name">
+            <label class="label" for="new-project-type">Project type</label>
+            <select id="new-project-type"><option value="web">Web</option><option value="mobile">Mobile app</option><option value="branding">Branding</option><option value="software">Software</option><option value="business">Business</option><option value="other">Other</option></select>
+            <label class="label" for="new-project-request">Original client request</label>
+            <textarea id="new-project-request" required maxlength="12000" rows="4" placeholder="Paste the original client request"></textarea>
+            <button class="outline-button" type="submit">Create project</button>
+          </form>
+        </div>
+        <div class="management-list-heading"><h3>Saved projects</h3><button class="text-button" id="workspace-refresh" type="button">Refresh</button></div>
+        <div id="workspace-project-list" class="workspace-project-list" aria-live="polite"><p class="muted">No projects loaded.</p></div>
+        <p class="muted" id="workspace-automation-status" role="status">Automation status appears after saving a project.</p>
+      </div>
+    </section>
+
     <div class="workspace-grid">
       <section class="panel input-panel" id="capture" aria-labelledby="input-title" tabindex="-1">
         <div class="panel-heading">
