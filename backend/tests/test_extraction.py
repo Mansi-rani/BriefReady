@@ -3,10 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.schemas import Candidate
+from app.schemas import BriefField, Candidate, Evidence
 from app.services.ai_extractor import ClaudeExtractor, ExtractionError, LocalExtractor
 from app.services.field_rules import TEMPLATES
-from app.services.quote_checker import build_analysis, quote_span
+from app.services.quote_checker import build_analysis, merge_reply, quote_span
 from tests.benchmark import DATASET, evaluate
 
 
@@ -284,3 +284,61 @@ def test_local_extractor_recognises_web_based_system_and_wholesale_features():
     assert any("compare supplier invoices" in value for value in by_field.get("core_features", []))
     assert any("flag mismatches" in value for value in by_field.get("core_features", []))
     assert any("access permissions" in value for value in by_field.get("core_features", []))
+
+
+
+def test_tentative_duplicate_reply_does_not_downgrade_confirmed_features():
+    original_evidence = [
+        Evidence(
+            quote="Customers should be able to place orders online.",
+            statement="Customers should be able to place orders online.",
+            value="place orders",
+            source="client",
+            supported=True,
+        ),
+        Evidence(
+            quote="Customers should be able to place orders and pay online.",
+            statement="Customers should be able to place orders and pay online.",
+            value="online payments",
+            source="client",
+            supported=True,
+        ),
+    ]
+    original = BriefField(
+        field="core_features",
+        label="Core features",
+        value="place orders; online payments",
+        evidence=original_evidence,
+        verification="supported",
+    )
+    # A later reply can mention the same payment requirement in a preference
+    # sentence. If that extraction is tentative, it must not erase stronger
+    # evidence already present in the original client request.
+    reply = BriefField(
+        field="core_features",
+        label="Core features",
+        value="online payments",
+        evidence=[
+            Evidence(
+                quote="For online payments, I prefer Razorpay.",
+                statement="For online payments, I prefer Razorpay.",
+                value="online payments",
+                source="reply",
+                reply_index=0,
+                supported=False,
+            )
+        ],
+        verification="unsupported",
+    )
+
+    status, merged = merge_reply(
+        "core_features",
+        ("confirmed", original),
+        ("unclear", reply),
+    )
+
+    assert status == "confirmed"
+    assert "place orders" in merged.value
+    assert "online payments" in merged.value
+    assert any(item.source == "client" and item.supported and item.active
+               for item in merged.evidence)
