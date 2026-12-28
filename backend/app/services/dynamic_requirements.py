@@ -55,8 +55,8 @@ def requirements_from_analysis(analysis):
     import re
 
     excluded = re.compile(
-        r"\\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|"
-        r"don['’]t|doesn['’]t|won['’]t|nahi)\\b",
+        r"\b(?:not|no|without|remove|cancel|exclude|excludes|excluded|excluding|"
+        r"don['’]t|doesn['’]t|won['’]t|nahi)\b",
         re.I,
     )
     rows = {}
