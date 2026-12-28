@@ -79,27 +79,26 @@ def test_browse_products_and_contact_are_individually_evidenced():
 
 
 
-def test_semantic_candidate_supports_unlisted_feature_and_non_english_quote():
+def test_unlisted_feature_and_non_english_quote_are_preserved_for_review():
     source = "ग्राहक ऑर्डर की स्थिति लाइव देख सकेंगे।"
     candidate = Candidate(
         field="core_features",
         value="ऑर्डर की स्थिति लाइव देख सकेंगे",
         quote=source,
-        semantic=True,
     )
     result = build_analysis(source, "", "web", [candidate], [], {})
     feature = by_field(result)["core_features"]
-    assert feature in result.confirmed
+    assert feature in result.unclear
     assert feature.evidence[0].quote == source
+    assert feature.evidence[0].supported is False
 
 
-def test_semantic_tentative_candidate_stays_unclear():
+def test_tentative_candidate_stays_unclear_without_engine_specific_flags():
     source = "The client may include live delivery tracking."
     candidate = Candidate(
         field="core_features",
-        value="live delivery tracking",
+        value="delivery tracking",
         quote=source,
-        semantic=True,
         tentative=True,
     )
     result = build_analysis(source, "", "web", [candidate], [], {})
