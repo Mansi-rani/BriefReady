@@ -9,7 +9,7 @@ from typing import Protocol
 from ..config import Settings
 from ..schemas import Candidate, CandidateList, ProjectType
 from .field_rules import RULES, TEMPLATES, explicit_features, field_matches
-from .quote_checker import FEATURE_REQUEST_WORDS, NEGATIVE, quote_span, statement_at
+from .quote_checker import FEATURE_REQUEST_WORDS, NEGATIVE, quote_span, sentence_at, statement_at
 
 
 _CLAUDE_REQUEST_LOCK = Lock()
@@ -41,7 +41,7 @@ class LocalExtractor:
         for field in TEMPLATES[project_type]:
             for match in field_matches(field, source):
                 if len(match.group()) <= 500:
-                    statement = statement_at(source, match.start(), match.end())
+                    statement = (sentence_at(source, match.start(), match.end()) if field == "core_features" else statement_at(source, match.start(), match.end()))
                     quote = statement if len(statement) <= 1000 else match.group()
                     candidates.append(Candidate(field=field, value=match.group(), quote=quote))
         from .field_rules import OPTIONAL_FIELDS
