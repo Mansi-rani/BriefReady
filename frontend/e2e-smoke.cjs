@@ -115,11 +115,13 @@ const { chromium } = require("playwright");
     await page.waitForFunction(() => document.querySelector("#saved-project-select").options.length === 2);
     const projectStatus = page.locator("[data-project-status]");
     await projectStatus.selectOption("ready");
+    await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Project status and its change history were saved"));
     await page.locator("#saved-project-select").selectOption({ index: 1 });
     await page.locator("#view-project-history").click();
     await page.waitForFunction(() => document.querySelector("#project-history-list").innerText.includes("discovery"));
     assert.match(await page.locator("#project-history-list").innerText(), /discovery.*ready|ready.*discovery/s);
     await page.locator("#sync-current-brief").click();
+    await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Demo project updated"));
     await page.locator("#view-project-history").click();
     assert.match(await page.locator("#project-history-list").innerText(), /Project updated/);
     assert.equal(await page.evaluate(() => localStorage.getItem("briefready.clients-projects.v1")), null,
