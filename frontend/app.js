@@ -827,23 +827,11 @@ if ("IntersectionObserver" in window) {
 }
 
 
-/* Client and project management. The access token is kept in memory only. */
-let workspaceApiToken = "";
+/* Local-first client and project management. No SQL server or automation is required. */
+const LOCAL_WORKSPACE_KEY = "briefready.clients-projects.v1";
+const PROJECT_STATUSES = ["discovery", "awaiting_client", "ready", "in_progress", "completed", "archived"];
 let workspaceClients = [];
-
-async function workspaceApi(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      "X-Workspace-Token": workspaceApiToken,
-      ...(options.headers || {}),
-    },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail || "Workspace request failed.");
-  return data;
-}
+let workspaceProjects = [];
 
 function workspaceMessage(message, isError = false) {
   const node = $("workspace-connect-status");
@@ -852,227 +840,283 @@ function workspaceMessage(message, isError = false) {
   node.classList.toggle("field-error", isError);
 }
 
+function loadLocalWorkspace() {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_WORKSPACE_KEY);
+    if (!raw) return { version: 1, clients: [], projects: [] };
+    const data = JSON.parse(raw);
+    if (data?.version !== 1 || !Array.isArray(data.clients) || !Array.isArray(data.projects)) {
+      throw new Error("The saved workspace format is not supported.");
+    }
+    return data;
+  } catch (error) {
+    workspaceMessage(error.message || "Local storage is unavailable. Export a backup before clearing browser data.", true);
+    return { version: 1, clients: [], projects: [] };
+  }
+}
+
+function saveLocalWorkspace() {
+  try {
+    window.localStorage.setItem(LOCAL_WORKSPACE_KEY, JSON.stringify({
+      version: 1, saved_at: new Date().toISOString(),
+      clients: workspaceClients, projects: workspaceProjects,
+    }));
+    return true;
+  } catch (_) {
+    workspaceMessage("Could not save. Browser storage may be full or disabled. Export your data before leaving.", true);
+    return false;
+  }
+}
+
+function newWorkspaceId() {
+  return globalThis.crypto?.randomUUID?.() || ("local-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10));
+}
+
 function renderProjectHistory(project) {
-  const entries = project.activity || [];
-  $("project-history-title").textContent = `History · ${project.title}`;
-  $("project-history-list").innerHTML = entries.length ? entries.map((entry) => {
-    const detail = entry.detail || {};
-    const changes = detail.changes && typeof detail.changes === "object" ? detail.changes : {};
-    const changeLines = Object.entries(changes).map(([field, values]) => {
-      const before = values?.before === null || values?.before === undefined || values?.before === "" ? "—" : String(values.before);
-      const after = values?.after === null || values?.after === undefined || values?.after === "" ? "—" : String(values.after);
-      return `<li><strong>${escapeHtml(field.replaceAll("_", " "))}:</strong> ${escapeHtml(before)} → ${escapeHtml(after)}</li>`;
-    }).join("");
-    const summary = entry.event === "project_created"
-      ? `Project created · ${escapeHtml(detail.status || "discovery")}`
-      : entry.event === "project_updated"
-        ? "Project updated"
-        : entry.event.replaceAll("_", " ");
-    const fallback = !changeLines && Object.keys(detail).length
-      ? `<p>${escapeHtml(JSON.stringify(detail))}</p>` : "";
-    return `<li class="project-history-entry"><div><strong>${summary}</strong><time>${escapeHtml(new Date(entry.created_at).toLocaleString())}</time></div>${changeLines ? `<ul>${changeLines}</ul>` : fallback}</li>`;
-  }).join("") : "<li>No activity has been recorded for this project yet.</li>";
+  const entries = Array.isArray(project.activity) ? project.activity : [];
+  $("project-history-title").textContent = "History · " + project.title;
+  $("project-history-list").replaceChildren();
+  if (!entries.length) {
+    $("project-history-list").append(element("li", "", "No activity has been recorded for this project yet."));
+  } else {
+    entries.slice().reverse().forEach((entry) => {
+      const item = element("li", "project-history-entry");
+      const heading = element("div");
+      heading.append(element("strong", "", entry.event === "project_created" ? "Project created" :
+        entry.event === "project_updated" ? "Project updated" : "Project status changed"));
+      heading.append(element("time", "", new Date(entry.created_at).toLocaleString()));
+      item.append(heading);
+      Object.entries(entry.changes || {}).forEach(([field, values]) => {
+        const line = element("p");
+        line.append(element("strong", "", field.replaceAll("_", " ") + ": "),
+          document.createTextNode((values.before || "—") + " → " + (values.after || "—")));
+        item.append(line);
+      });
+      $("project-history-list").append(item);
+    });
+  }
   $("project-history-panel").hidden = false;
 }
 
-async function refreshWorkspace() {
-  const [clients, projects] = await Promise.all([
-    workspaceApi("/api/clients"),
-    workspaceApi("/api/projects"),
-  ]);
-  workspaceClients = clients;
+function refreshWorkspace() {
   const select = $("project-client-select");
-  select.innerHTML = clients.length
-    ? clients.map((client) => `<option value="${escapeHtml(client.id)}">${escapeHtml(client.name)}${client.company ? " · " + escapeHtml(client.company) : ""}</option>`).join("")
-    : '<option value="">Add a client first</option>';
-  const savedProjectSelect = $("saved-project-select");
-  savedProjectSelect.innerHTML = projects.length
-    ? '<option value="">Select a saved project</option>' + projects.map((project) =>
-        `<option value="${escapeHtml(project.id)}">${escapeHtml(project.title)}</option>`).join("")
-    : '<option value="">No saved projects</option>';
-  const clientNames = new Map(clients.map((client) => [client.id, client.name]));
-  $("workspace-project-list").innerHTML = projects.length ? projects.map((project) => `
-    <article class="workspace-project-card">
-      <div class="workspace-project-copy">
-        <strong>${escapeHtml(project.title)}</strong>
-        <span>${escapeHtml(clientNames.get(project.client_id) || "Client")} · ${escapeHtml(project.project_type)}</span>
-        <small>Updated ${escapeHtml(new Date(project.updated_at).toLocaleString())}</small>
-      </div>
-      <label class="sr-only" for="project-status-${escapeHtml(project.id)}">Project status</label>
-      <select id="project-status-${escapeHtml(project.id)}" class="project-status-select" data-project-status="${escapeHtml(project.id)}">
-        ${["discovery","awaiting_client","ready","in_progress","completed","archived"].map((status) => `<option value="${status}" ${project.status === status ? "selected" : ""}>${status.replaceAll("_"," ")}</option>`).join("")}
-      </select>
-    </article>`).join("") : '<p class="muted">No saved projects yet. Add a client and create your first project.</p>';
-  $("workspace-project-list").dataset.loaded = "true";
-}
-
-$("workspace-connect-button")?.addEventListener("click", async () => {
-  const token = $("workspace-token").value.trim();
-  if (!token) return workspaceMessage("Enter the workspace token first.", true);
-  workspaceApiToken = token;
-  $("workspace-connect-button").disabled = true;
-  try {
-    const status = await workspaceApi("/api/workspace/status");
-    $("workspace-connect").hidden = true;
-    $("workspace-manager").hidden = false;
-    await refreshWorkspace();
-    $("workspace-automation-status").textContent = status.n8n_configured
-      ? "n8n webhook is configured on the server. Delivery is reported per saved event."
-      : "n8n is not connected yet. Add its webhook URL in server environment settings.";
-  } catch (error) {
-    workspaceApiToken = "";
-    workspaceMessage(error.message, true);
-  } finally {
-    $("workspace-connect-button").disabled = false;
+  select.replaceChildren();
+  if (workspaceClients.length) {
+    workspaceClients.forEach((client) => {
+      const option = document.createElement("option");
+      option.value = client.id;
+      option.textContent = client.name + (client.company ? " · " + client.company : "");
+      select.append(option);
+    });
+  } else {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "Add a client first";
+    select.append(option);
   }
-});
-
-$("client-create-form")?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = event.currentTarget.querySelector('button[type="submit"]');
-  button.disabled = true;
-  try {
-    await workspaceApi("/api/clients", { method: "POST", body: JSON.stringify({
-      name: $("new-client-name").value.trim(),
-      email: $("new-client-email").value.trim(),
-      company: $("new-client-company").value.trim(),
-    }) });
-    event.currentTarget.reset();
-    await refreshWorkspace();
-    workspaceMessage("Client saved to the connected database.");
-  } catch (error) { workspaceMessage(error.message, true); }
-  finally { button.disabled = false; }
-});
+  const savedSelect = $("saved-project-select");
+  savedSelect.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = workspaceProjects.length ? "Select a saved project" : "No saved projects";
+  savedSelect.append(placeholder);
+  workspaceProjects.forEach((project) => {
+    const option = document.createElement("option");
+    option.value = project.id; option.textContent = project.title; savedSelect.append(option);
+  });
+  const list = $("workspace-project-list");
+  list.replaceChildren();
+  if (!workspaceProjects.length) {
+    list.append(element("p", "muted", "No saved projects yet. Add a client and create your first project."));
+  } else {
+    workspaceProjects.slice().sort((a, b) => b.updated_at.localeCompare(a.updated_at)).forEach((project) => {
+      const card = element("article", "workspace-project-card");
+      const copy = element("div", "workspace-project-copy");
+      const client = workspaceClients.find((item) => item.id === project.client_id);
+      copy.append(element("strong", "", project.title),
+        element("span", "", (client?.name || "Client") + " · " + project.project_type),
+        element("small", "", "Updated " + new Date(project.updated_at).toLocaleString()));
+      const status = document.createElement("select");
+      status.className = "project-status-select";
+      status.setAttribute("aria-label", "Status for " + project.title);
+      status.dataset.projectStatus = project.id;
+      PROJECT_STATUSES.forEach((value) => {
+        const option = document.createElement("option");
+        option.value = value; option.textContent = value.replaceAll("_", " ");
+        option.selected = project.status === value; status.append(option);
+      });
+      card.append(copy, status); list.append(card);
+    });
+  }
+  list.dataset.loaded = "true";
+}
 
 function confirmedBriefValue(field) {
   return state.response?.analysis?.confirmed?.find((item) => item.field === field)?.value || "";
 }
 
+$("workspace-connect")?.remove();
+$("workspace-manager").hidden = false;
+const localWorkspace = loadLocalWorkspace();
+workspaceClients = localWorkspace.clients;
+workspaceProjects = localWorkspace.projects;
+refreshWorkspace();
+workspaceMessage("Local workspace ready. Data stays in this browser on this device; export backups regularly.");
+
+$("client-create-form")?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = $("new-client-name").value.trim();
+  const email = $("new-client-email").value.trim();
+  const company = $("new-client-company").value.trim();
+  if (!name || name.length > 160 || email.length > 254 || company.length > 160) {
+    return workspaceMessage("Check the client name, email, and company lengths.", true);
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return workspaceMessage("Enter a valid email address or leave it blank.", true);
+  }
+  if (workspaceClients.some((client) => client.name.toLowerCase() === name.toLowerCase() &&
+      (client.email || "").toLowerCase() === email.toLowerCase())) {
+    return workspaceMessage("This client already exists. Select the existing client instead.", true);
+  }
+  workspaceClients.push({ id: newWorkspaceId(), name, email, company, created_at: new Date().toISOString() });
+  if (!saveLocalWorkspace()) { workspaceClients.pop(); return; }
+  event.currentTarget.reset(); refreshWorkspace();
+  workspaceMessage("Client saved on this device.");
+});
+
 $("use-current-brief")?.addEventListener("click", () => {
   if (!state.response || state.response.client_text !== $("client-text").value) {
-    workspaceMessage("Analyse the current client request first, then use this shortcut.", true);
-    return;
+    workspaceMessage("Analyse the current client request first, then use this shortcut.", true); return;
   }
-  $("new-project-title").value = `New ${state.response.project_type} project`;
+  $("new-project-title").value = "New " + state.response.project_type + " project";
   $("new-project-type").value = state.response.project_type;
-  $("new-project-request").value = $("client-text").value;
+  $("new-project-request").value = state.response.client_text;
   $("new-project-deadline").value = confirmedBriefValue("launch_date");
   $("new-project-budget").value = confirmedBriefValue("budget");
   workspaceMessage("Current request copied. The evidence-checked brief will be saved with the project.");
 });
 
-$("project-create-form")?.addEventListener("submit", async (event) => {
+$("project-create-form")?.addEventListener("submit", (event) => {
   event.preventDefault();
-  const button = event.currentTarget.querySelector('button[type="submit"]');
-  button.disabled = true;
-  try {
-    const result = await workspaceApi("/api/projects", { method: "POST", body: JSON.stringify({
-      client_id: $("project-client-select").value,
-      title: $("new-project-title").value.trim(),
-      project_type: $("new-project-type").value,
-      original_request: $("new-project-request").value,
-      deadline: $("new-project-deadline").value.trim(),
-      budget: $("new-project-budget").value.trim(),
-      latest_reply: state.response?.client_text === $("client-text").value ? state.response.reply_text : $("reply-text").value,
-      analysis: state.response && state.response.client_text === $("client-text").value
-        ? state.response.analysis : null,
-    }) });
-    event.currentTarget.reset();
-    await refreshWorkspace();
-    const automation = result.automation || {};
-    $("workspace-automation-status").textContent = automation.delivered
-      ? "Project saved. n8n accepted the project.created event."
-      : automation.configured
-        ? "Project saved. n8n delivery failed; check the server webhook configuration and n8n execution log."
-        : "Project saved. n8n is not configured yet; no automation was triggered.";
-    workspaceMessage("Project saved. Original request and activity history are stored.");
-  } catch (error) { workspaceMessage(error.message, true); }
-  finally { button.disabled = false; }
+  const clientId = $("project-client-select").value;
+  const title = $("new-project-title").value.trim();
+  const originalRequest = $("new-project-request").value.trim();
+  if (!workspaceClients.some((client) => client.id === clientId)) return workspaceMessage("Add and select a client first.", true);
+  if (!title || title.length > 200 || !originalRequest || originalRequest.length > 12000) {
+    return workspaceMessage("Enter a project title and original request within the allowed limits.", true);
+  }
+  const now = new Date().toISOString();
+  const project = {
+    id: newWorkspaceId(), client_id: clientId, title, project_type: $("new-project-type").value,
+    deadline: $("new-project-deadline").value.trim(), budget: $("new-project-budget").value.trim(),
+    original_request: originalRequest,
+    latest_reply: state.response?.client_text === $("client-text").value ? state.response.reply_text : $("reply-text").value,
+    analysis: state.response && state.response.client_text === $("client-text").value ? state.response.analysis : null,
+    status: "discovery", created_at: now, updated_at: now,
+    activity: [{ event: "project_created", created_at: now, changes: {
+      status: { before: "—", after: "discovery" },
+      original_request: { before: "—", after: originalRequest },
+    } }],
+  };
+  workspaceProjects.push(project);
+  if (!saveLocalWorkspace()) { workspaceProjects.pop(); return; }
+  event.currentTarget.reset(); refreshWorkspace();
+  $("saved-project-select").value = project.id;
+  workspaceMessage("Project saved locally with its original request and creation history.");
 });
 
-$("sync-current-brief")?.addEventListener("click", async () => {
-  const projectId = $("saved-project-select").value;
-  if (!projectId) return workspaceMessage("Select a saved project first.", true);
+$("sync-current-brief")?.addEventListener("click", () => {
+  const project = workspaceProjects.find((item) => item.id === $("saved-project-select").value);
+  if (!project) return workspaceMessage("Select a saved project first.", true);
   if (!state.response || state.response.client_text !== $("client-text").value) {
     return workspaceMessage("Analyse the current request or client reply before updating a saved project.", true);
   }
-  const button = $("sync-current-brief");
-  button.disabled = true;
-  try {
-    const result = await workspaceApi(`/api/projects/${encodeURIComponent(projectId)}`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        latest_reply: state.response.reply_text || "",
-        analysis: state.response.analysis,
-        ...(confirmedBriefValue("launch_date") ? { deadline: confirmedBriefValue("launch_date") } : {}),
-        ...(confirmedBriefValue("budget") ? { budget: confirmedBriefValue("budget") } : {}),
-      }),
-    });
-    const automation = result.automation || {};
-    $("workspace-automation-status").textContent = automation.delivered
-      ? "Updated brief saved and n8n accepted the project.updated event."
-      : automation.configured
-        ? "Updated brief saved, but n8n delivery failed."
-        : "Updated brief saved. n8n is not configured yet.";
-    workspaceMessage("Saved project updated with the current evidence-checked brief and activity history.");
-    await refreshWorkspace();
-  } catch (error) { workspaceMessage(error.message, true); }
-  finally { button.disabled = false; }
+  const next = {
+    latest_reply: state.response.reply_text || "", analysis: state.response.analysis,
+    deadline: confirmedBriefValue("launch_date") || project.deadline,
+    budget: confirmedBriefValue("budget") || project.budget,
+  };
+  const changes = {};
+  ["latest_reply", "deadline", "budget"].forEach((field) => {
+    if ((project[field] || "") !== (next[field] || "")) changes[field] = {
+      before: project[field] || "", after: next[field] || "",
+    };
+  });
+  if (JSON.stringify(project.analysis) !== JSON.stringify(next.analysis)) {
+    changes.analysis = { before: "Previous evidence-checked brief", after: "Updated evidence-checked brief" };
+  }
+  if (!Object.keys(changes).length) return workspaceMessage("No project changes were detected; nothing new was saved.");
+  Object.assign(project, next, { updated_at: new Date().toISOString() });
+  project.activity = Array.isArray(project.activity) ? project.activity : [];
+  project.activity.push({ event: "project_updated", created_at: project.updated_at, changes });
+  if (!saveLocalWorkspace()) return;
+  refreshWorkspace(); $("saved-project-select").value = project.id;
+  workspaceMessage("Saved project updated. Previous and new values are in its history.");
 });
 
-$("retry-project-automation")?.addEventListener("click", async () => {
-  const projectId = $("saved-project-select").value;
-  if (!projectId) return workspaceMessage("Select a saved project first.", true);
-  const button = $("retry-project-automation");
-  button.disabled = true;
-  try {
-    const result = await workspaceApi(`/api/projects/${encodeURIComponent(projectId)}/automation/retry`, {
-      method: "POST", body: JSON.stringify({}),
-    });
-    const automation = result.automation || {};
-    $("workspace-automation-status").textContent = automation.delivered
-      ? "n8n accepted the retried project event."
-      : automation.configured
-        ? "Retry failed. Check the n8n execution log and webhook settings."
-        : "n8n is not configured. Set the webhook URL and secret on the server first.";
-    workspaceMessage(automation.delivered ? "Automation event delivered." : "Project data remains saved; automation was not delivered.", !automation.delivered);
-  } catch (error) { workspaceMessage(error.message, true); }
-  finally { button.disabled = false; }
+$("view-project-history")?.addEventListener("click", () => {
+  const project = workspaceProjects.find((item) => item.id === $("saved-project-select").value);
+  if (!project) return workspaceMessage("Select a saved project to view its history.", true);
+  renderProjectHistory(project); workspaceMessage("Project history loaded from this device.");
 });
 
-$("view-project-history")?.addEventListener("click", async () => {
-  const projectId = $("saved-project-select").value;
-  if (!projectId) return workspaceMessage("Select a saved project to view its history.", true);
-  const button = $("view-project-history");
-  button.disabled = true;
-  try {
-    const project = await workspaceApi(`/api/projects/${encodeURIComponent(projectId)}`);
-    renderProjectHistory(project);
-    workspaceMessage("Project history loaded.");
-  } catch (error) { workspaceMessage(error.message, true); }
-  finally { button.disabled = false; }
+$("workspace-refresh")?.addEventListener("click", () => {
+  const data = loadLocalWorkspace();
+  workspaceClients = data.clients; workspaceProjects = data.projects;
+  refreshWorkspace(); workspaceMessage("Local client and project list refreshed.");
 });
 
-$("workspace-refresh")?.addEventListener("click", async () => {
-  try { await refreshWorkspace(); workspaceMessage("Client and project list refreshed."); }
-  catch (error) { workspaceMessage(error.message, true); }
+$("workspace-project-list")?.addEventListener("change", (event) => {
+  const project = workspaceProjects.find((item) => item.id === event.target.dataset.projectStatus);
+  if (!project || !PROJECT_STATUSES.includes(event.target.value)) return;
+  const before = project.status, after = event.target.value;
+  if (before === after) return;
+  project.status = after; project.updated_at = new Date().toISOString();
+  project.activity = Array.isArray(project.activity) ? project.activity : [];
+  project.activity.push({ event: "project_status_changed", created_at: project.updated_at,
+    changes: { status: { before, after } } });
+  if (!saveLocalWorkspace()) { project.status = before; event.target.value = before; return; }
+  workspaceMessage("Project status and its before/after history were saved locally.");
 });
 
-$("workspace-project-list")?.addEventListener("change", async (event) => {
-  const projectId = event.target.dataset.projectStatus;
-  if (!projectId) return;
+$("workspace-export")?.addEventListener("click", () => {
+  const payload = { format: "briefready-local-workspace", version: 1,
+    exported_at: new Date().toISOString(), clients: workspaceClients, projects: workspaceProjects };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a"); link.href = url; link.download = "briefready-workspace-backup.json";
+  link.click(); URL.revokeObjectURL(url);
+  workspaceMessage("Workspace backup exported. Keep the JSON file somewhere safe.");
+});
+
+$("workspace-import")?.addEventListener("change", async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
   try {
-    const result = await workspaceApi(`/api/projects/${encodeURIComponent(projectId)}`, {
-      method: "PATCH", body: JSON.stringify({ status: event.target.value }),
-    });
-    const automation = result.automation || {};
-    $("workspace-automation-status").textContent = automation.delivered
-      ? "Status saved and n8n accepted the project.updated event."
-      : automation.configured
-        ? "Status saved, but n8n delivery failed."
-        : "Status saved. n8n is not configured yet.";
-    workspaceMessage("Project status updated.");
-  } catch (error) { workspaceMessage(error.message, true); }
+    if (file.size > 5 * 1024 * 1024) throw new Error("Backup file is too large (maximum 5 MB).");
+    const data = JSON.parse(await file.text());
+    if (data?.format !== "briefready-local-workspace" || data.version !== 1 ||
+        !Array.isArray(data.clients) || !Array.isArray(data.projects)) {
+      throw new Error("This is not a valid BriefReady workspace backup.");
+    }
+    const clientIds = new Set(data.clients.map((client) => client.id));
+    const validClients = data.clients.every((client) => client && typeof client.id === "string" &&
+      typeof client.name === "string" && client.name.trim() && client.name.length <= 160);
+    const validProjects = data.projects.every((project) => project && typeof project.id === "string" &&
+      typeof project.title === "string" && project.title.trim() && project.title.length <= 200 &&
+      clientIds.has(project.client_id) && PROJECT_STATUSES.includes(project.status) &&
+      typeof project.original_request === "string" && project.original_request.length <= 12000 &&
+      Array.isArray(project.activity));
+    if (!validClients || !validProjects) throw new Error("The backup contains invalid client or project records.");
+    const previousClients = workspaceClients, previousProjects = workspaceProjects;
+    workspaceClients = data.clients; workspaceProjects = data.projects;
+    if (!saveLocalWorkspace()) {
+      workspaceClients = previousClients; workspaceProjects = previousProjects;
+      throw new Error("Could not restore this backup to browser storage.");
+    }
+    refreshWorkspace(); workspaceMessage("Workspace backup restored successfully.");
+  } catch (error) { workspaceMessage(error.message || "Could not read the backup.", true); }
+  finally { event.target.value = ""; }
 });
 
 async function start() {
