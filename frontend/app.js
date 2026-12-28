@@ -873,15 +873,14 @@ async function workspaceApi(path, options = {}) {
   return data;
 }
 
-function setWorkspaceSignedIn(signedIn) {
-  $("workspace-login-form").hidden = signedIn;
-  $("workspace-manager").hidden = !signedIn;
+function setWorkspaceSignedIn(enabled) {
+  $("workspace-manager").hidden = !enabled;
 }
 
 async function refreshWorkspace() {
   const [clients, projects] = await Promise.all([
-    workspaceApi("/api/clients"),
-    workspaceApi("/api/projects"),
+    workspaceApi("/api/demo/clients"),
+    workspaceApi("/api/demo/projects"),
   ]);
   workspaceClients = clients;
   workspaceProjects = projects;
@@ -1002,68 +1001,21 @@ function renderProjectHistory(project) {
 }
 
 $("workspace-connect")?.remove();
-setWorkspaceSignedIn(false);
+setWorkspaceSignedIn(true);
 $("workspace-import").disabled = true;
 $("workspace-import").hidden = true;
 document.querySelector('label[for="workspace-import"]')?.setAttribute("hidden", "");
 
-$("workspace-login-form")?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const input = $("workspace-token");
-  const token = input.value.trim();
-  if (!token) return workspaceMessage("Enter your workspace access token.", true);
-
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  workspaceMessage("Signing in?");
-
-  try {
-    await workspaceApi("/api/workspace/login", {
-      method: "POST",
-      body: JSON.stringify({ token }),
-    });
-    input.value = "";
-    setWorkspaceSignedIn(true);
-    await refreshWorkspace();
-    workspaceMessage("Signed in. Your cloud workspace is connected.");
-  } catch (error) {
-    input.value = "";
-    setWorkspaceSignedIn(false);
-    workspaceMessage(error.message || "Could not sign in.", true);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-$("workspace-logout")?.addEventListener("click", async () => {
-  try {
-    await workspaceApi("/api/workspace/logout", { method: "POST" });
-  } catch (error) {
-    workspaceMessage(error.message || "Sign-out request failed.", true);
-  }
-  workspaceClients = [];
-  workspaceProjects = [];
-  $("project-history-panel").hidden = true;
-  setWorkspaceSignedIn(false);
-  workspaceMessage("Signed out of the cloud workspace.");
-});
-
 async function initializeCloudWorkspace() {
-  setWorkspaceSignedIn(false);
-  workspaceMessage("Checking secure workspace session?");
+  setWorkspaceSignedIn(true);
+  workspaceMessage("Connecting to the public demo workspace…");
   try {
-    await workspaceApi("/api/workspace/status");
-    setWorkspaceSignedIn(true);
+    await workspaceApi("/api/demo/status");
     await refreshWorkspace();
-    workspaceMessage("Cloud workspace connected.");
+    workspaceMessage("Public demo workspace connected. Use fictional data only; demo records are visible to visitors.");
   } catch (error) {
-    if (error.httpStatus === 401) {
-      workspaceMessage("Sign in to access your secure cloud workspace.");
-    } else {
-      workspaceMessage(error.message || "Could not connect to the cloud workspace.", true);
-    }
     setWorkspaceSignedIn(false);
+    workspaceMessage(error.message || "Could not connect to the public demo workspace.", true);
   }
 }
 initializeCloudWorkspace();
@@ -1088,13 +1040,13 @@ $("client-create-form")?.addEventListener("submit", async (event) => {
   }
 
   try {
-    await workspaceApi("/api/clients", {
+    await workspaceApi("/api/demo/clients", {
       method: "POST",
       body: JSON.stringify({ name, email, company }),
     });
     event.currentTarget.reset();
     await refreshWorkspace();
-    workspaceMessage("Client saved to your cloud workspace.");
+    workspaceMessage("Client saved to your public demo workspace.");
   } catch (error) {
     workspaceMessage(error.message || "Could not save client.", true);
   }
@@ -1141,14 +1093,14 @@ $("project-create-form")?.addEventListener("submit", async (event) => {
   };
 
   try {
-    const project = await workspaceApi("/api/projects", {
+    const project = await workspaceApi("/api/demo/projects", {
       method: "POST",
       body: JSON.stringify(payload),
     });
     event.currentTarget.reset();
     await refreshWorkspace();
     $("saved-project-select").value = project.id;
-    workspaceMessage("Project saved to PostgreSQL with its original request and creation history.");
+    workspaceMessage("Project saved to the public demo workspace with its original request and creation history.");
   } catch (error) {
     workspaceMessage(error.message || "Could not save project.", true);
   }
@@ -1171,7 +1123,7 @@ $("sync-current-brief")?.addEventListener("click", async () => {
   };
 
   try {
-    await workspaceApi("/api/projects/" + encodeURIComponent(project.id), {
+    await workspaceApi("/api/demo/projects/" + encodeURIComponent(project.id), {
       method: "PATCH",
       body: JSON.stringify(payload),
     });
@@ -1188,7 +1140,7 @@ $("view-project-history")?.addEventListener("click", async () => {
   if (!projectId) return workspaceMessage("Select a saved project to view its history.", true);
 
   try {
-    const project = await workspaceApi("/api/projects/" + encodeURIComponent(projectId));
+    const project = await workspaceApi("/api/demo/projects/" + encodeURIComponent(projectId));
     renderProjectHistory(project);
     workspaceMessage("Project history loaded from PostgreSQL.");
   } catch (error) {
@@ -1215,12 +1167,12 @@ $("workspace-project-list")?.addEventListener("change", async (event) => {
 
   event.target.disabled = true;
   try {
-    await workspaceApi("/api/projects/" + encodeURIComponent(project.id), {
+    await workspaceApi("/api/demo/projects/" + encodeURIComponent(project.id), {
       method: "PATCH",
       body: JSON.stringify({ status: after }),
     });
     await refreshWorkspace();
-    workspaceMessage("Project status and its change history were saved to PostgreSQL.");
+    workspaceMessage("Project status and its change history were saved to the public demo workspace.");
   } catch (error) {
     event.target.value = before;
     workspaceMessage(error.message || "Could not update project status.", true);
@@ -1231,9 +1183,9 @@ $("workspace-project-list")?.addEventListener("change", async (event) => {
 
 $("workspace-export")?.addEventListener("click", async () => {
   try {
-    workspaceMessage("Preparing cloud workspace backup?");
+    workspaceMessage("Preparing public demo workspace backup?");
     const projects = await Promise.all(workspaceProjects.map((project) =>
-      workspaceApi("/api/projects/" + encodeURIComponent(project.id))
+      workspaceApi("/api/demo/projects/" + encodeURIComponent(project.id))
     ));
     const payload = {
       format: "briefready-cloud-workspace",
@@ -1249,9 +1201,9 @@ $("workspace-export")?.addEventListener("click", async () => {
     link.download = "briefready-cloud-workspace-backup.json";
     link.click();
     URL.revokeObjectURL(url);
-    workspaceMessage("Cloud workspace backup exported. Keep the JSON file somewhere safe.");
+    workspaceMessage("Public demo workspace backup exported. Keep the JSON file somewhere safe.");
   } catch (error) {
-    workspaceMessage(error.message || "Could not export cloud backup.", true);
+    workspaceMessage(error.message || "Could not export demo backup.", true);
   }
 });
 
