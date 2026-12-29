@@ -346,7 +346,7 @@ function renderReview() {
   const meter = element("div", "readiness");
   const top = element("div", "readiness-top");
   const text = element("div");
-  text.append(element("div", "readiness-caption", "Brief readiness"),
+  text.append(element("div", "readiness-caption", "Requirement completeness"),
     element("div", "readiness-count", `${confirmed} of ${total} required fields confirmed · ${percentage}%`));
   top.append(text, element("span", "readiness-status", confirmed === total ? "Ready for review" : "Needs clarification"));
   const segments = element("div", "progress-segments");
@@ -676,7 +676,7 @@ function exportBriefPdf() {
         <div class="field-heading"><strong>${escapeHtml(item.label)}</strong><span class="status ${group}">${groupNames[group]}</span></div>
         <p>${escapeHtml(item.value || "Not specified")}</p>
         ${item.reason ? `<p class="reason">${escapeHtml(item.reason)}</p>` : ""}
-        ${item.evidence.filter((entry, index, all) => all.findIndex((candidate) => candidate.source === entry.source && candidate.reply_index === entry.reply_index && (candidate.statement || candidate.quote) === (entry.statement || entry.quote)) === index).map((entry) => `<blockquote><span>${entry.source === "client" ? "Original message" : `Reply ${(entry.reply_index ?? 0) + 1}`}${entry.active === false ? " · Earlier evidence" : ""}</span><br>“${escapeHtml(entry.statement || entry.quote)}”</blockquote>`).join("")}
+        ${item.evidence.filter((entry) => { const quote = entry.statement || entry.quote || ""; return item.field === "core_features" || !item.value || quote.toLocaleLowerCase().includes(item.value.toLocaleLowerCase()); }).filter((entry, index, all) => all.findIndex((candidate) => candidate.source === entry.source && candidate.reply_index === entry.reply_index && (candidate.statement || candidate.quote) === (entry.statement || entry.quote)) === index).map((entry) => `<blockquote><span>${entry.source === "client" ? "Original message" : `Reply ${(entry.reply_index ?? 0) + 1}`}${entry.active === false ? " · Earlier evidence" : ""}</span><br>“${escapeHtml(entry.statement || entry.quote)}”</blockquote>`).join("")}
       </article>`).join("");
     return fields ? `<section><h2>${groupNames[group]} requirements</h2>${fields}</section>` : "";
   }).join("");
@@ -710,7 +710,7 @@ function exportBriefPdf() {
       blockquote span{font-weight:bold;color:#526273}p{white-space:normal}li{margin:6px 0}
       .source{white-space:pre-wrap;background:#f6f8f9;padding:12px;border-radius:8px}
       footer{margin-top:32px;padding-top:12px;border-top:1px solid #dce3e8;color:#657482;font-size:11px}
-      @media print{body{margin:0 auto;padding:0 12mm}a{color:inherit}}
+      @media print{body{margin:0 auto;padding:0 10mm;font-size:12px;line-height:1.38}h2{margin:15px 0 8px;font-size:15px}.field{padding:9px 11px;margin:6px 0}blockquote{margin:6px 0 0;padding:6px 9px;font-size:11px}footer{margin-top:16px;padding-top:8px;break-inside:avoid}section{break-inside:auto}a{color:inherit}}
     </style></head><body>
     <header><h1>BriefReady</h1><div class="meta">Project brief · ${escapeHtml(result.project_type.toUpperCase())} · Generated ${new Date().toLocaleDateString()}</div>
     <div class="readiness">Requirement completeness · ${analysis.readiness.confirmed} of ${analysis.readiness.total} required fields confirmed (${analysis.readiness.percentage}%)</div><div class="meta">This indicator measures confirmed required fields only; it is not client approval or a guarantee that the project is ready to deliver.</div></header>
