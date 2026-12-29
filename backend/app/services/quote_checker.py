@@ -473,7 +473,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                     span.start() + candidate_value_span.start(),
                     span.start() + candidate_value_span.end(),
                 )
-                rejected = re.search(r"\\b(?:instead of|rather than)\\s+(.+)$", clause, re.I)
+                rejected = re.search(r"\b(?:instead of|rather than)\s+(.+)$", clause, re.I)
                 if rejected and quote_span(rejected.group(1), candidate.value):
                     continue
             if candidate_value_span and field == "deliverable":
@@ -485,8 +485,8 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 # A product noun in "launch the website in a month" is not a
                 # new deliverable request and must not replace "modern website".
                 if re.search(
-                    r"\\b(?:website|site|app|application|platform)\\s+(?:is\\s+)?"
-                    r"(?:launched|released|made live|delivered)\\b",
+                    r"\b(?:website|site|app|application|platform)\s+(?:is\s+)?"
+                    r"(?:launched|released|made live|delivered)\b",
                     candidate_statement,
                     re.I,
                 ):
