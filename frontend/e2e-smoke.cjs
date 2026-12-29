@@ -106,8 +106,11 @@ const { chromium } = require("playwright");
     await page.locator("#new-client-email").fill("owner@example.com");
     await page.locator("#new-client-company").fill("Demo Foods");
     await page.locator("#client-create-form button[type=submit]").click();
+    // Wait for the asynchronous POST + refresh to populate the client selector.
+    // The empty-project message is already present before the request completes,
+    // so waiting for it alone creates a race and selects the placeholder option.
+    await page.waitForFunction(() => document.querySelector("#project-client-select").options.length > 1);
     await page.waitForFunction(() => document.querySelector("#workspace-project-list").innerText.includes("No saved projects"));
-    await page.locator("#project-client-select").selectOption({ index: 0 });
     assert.ok(await page.locator("#project-client-select").inputValue(), "the newly created client should be selected");
     await page.locator("#new-project-title").fill("Bakery ordering app");
     await page.locator("#new-project-type").selectOption("mobile");
