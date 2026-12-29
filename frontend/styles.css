@@ -545,3 +545,141 @@ dialog {
     transform: none !important;
   }
 }
+
+
+/* Midnight Intelligence — dark visual theme only; preserve all application behaviour. */
+:root {
+  color-scheme: dark;
+  --canvas: #080f1b;
+  --paper: #101b2b;
+  --ink: #e8f0fb;
+  --muted: #a3b2c7;
+  --subtle: #8192aa;
+  --line: #24344a;
+  --line-strong: #344861;
+  --accent: #55d6c2;
+  --accent-dark: #1a9c91;
+  --accent-light: #123b3d;
+  --amber: #f1c477;
+  --amber-light: #3b2e20;
+  --slate: #a6b5c9;
+  --slate-light: #1b2a3d;
+  background: var(--canvas);
+}
+body {
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 12% -8%, rgba(32,116,132,.22), transparent 34rem),
+    radial-gradient(ellipse at 92% 8%, rgba(54,77,142,.17), transparent 30rem),
+    #080f1b;
+}
+.topbar {
+  background: rgba(10,19,32,.9);
+  border-bottom-color: #22344b;
+  box-shadow: 0 8px 28px rgba(0,0,0,.2);
+}
+.brand, h1, h2, h3, .label, .field-value, .field-name, .group-heading,
+.management-form h3, .management-list-heading h3 { color: #e8f0fb; }
+.brand-mark {
+  background: linear-gradient(145deg,#183d53,#087e7a);
+  box-shadow: 0 6px 20px rgba(26,190,176,.15), inset 0 1px 0 #ffffff30;
+}
+.brand-dot, .eyebrow { color: #63ddce; }
+.top-context, .intro p, .panel-description, .field-reason,
+.empty-state, .muted, .workspace-project-copy span,
+.workspace-project-copy small { color: #a3b2c7; }
+.workflow-links { background: #111e30; border-color: #2b3d55; }
+.workflow-links a { color: #a7b7cc; }
+.workflow-links a span { color: #8093ad; }
+.workflow-links a[aria-current] {
+  color: #72e4d4; background: #1b3042;
+  box-shadow: inset 0 0 0 1px #31566a;
+}
+.panel, .management-form, .workspace-project-card {
+  background: linear-gradient(145deg,rgba(18,31,49,.98),rgba(13,24,39,.98));
+  border-color: #293c55;
+  box-shadow: 0 12px 34px rgba(0,0,0,.2);
+}
+.panel:hover { border-color: #3b6472; }
+.step-icon { color: #70e2d2; background: #12353c; border-color: #24545b; }
+.review-icon { color: #aabaff; background: #202d4c; border-color: #35456c; }
+.reply-icon { color: #c5b6ff; background: #2a2447; border-color: #45396c; }
+.step-label, .eyebrow-line { color: #7f9ab4; }
+.select-wrap select, textarea, .management-form input,
+.management-form select, .management-form textarea,
+.workspace-connect input, .project-status-select, .dialog-content select {
+  color: #e8f0fb; background: #0b1626; border-color: #344861;
+}
+textarea::placeholder { color: #71839c; }
+.select-wrap span { color: #9aacc2; }
+.select-wrap select:focus, textarea:focus, .management-form input:focus,
+.management-form select:focus, .management-form textarea:focus {
+  border-color: #3bbcae; box-shadow: 0 0 0 4px rgba(59,188,174,.12); background: #0d1b2d;
+}
+.primary-button {
+  color: #061a20; background: linear-gradient(115deg,#54d7c5,#2eaaa5);
+  border-color: #48c8ba; box-shadow: 0 7px 20px rgba(42,190,177,.17);
+}
+.primary-button:hover { color: #041519; background: linear-gradient(115deg,#75e7d8,#42c5bb); }
+.secondary-button { color: #75e5d7; background: #12373a; border-color: #28615e; }
+.outline-button, .help-button {
+  color: #d6e3f3; background: #142238; border-color: #344861;
+}
+.outline-button:hover, .help-button:hover { color: #80e5d8; background: #1a3043; border-color: #3d7778; }
+.mode-note { color: #7be5d5; background: #103337; border-color: #24585a; }
+.status-dot { background: #55d6c2; box-shadow: 0 0 0 3px #55d6c21c; }
+.source-tip, .sample-notice {
+  color: #b8d9d4; background: #102b30; border-color: #244d51;
+}
+.source-tip p, .source-tip strong { color: #b8d9d4; }
+.tip-icon { color: #72e5d6; background: #194449; }
+.readiness {
+  background: linear-gradient(115deg,#102b3c,#105b5b 65%,#117a70);
+  border-color: #287b78;
+}
+.tabs { background: #0d1929; border-color: #2a3c53; }
+.tab { color: #a5b5ca; }
+.tab:hover { color: #7ce5d7; background: #172b3e; }
+.tab.active { color: #7ce5d7; background: #1a3042; border-color: #35566a; }
+.tab-count { color: #a9bad0; background: #25374d; }
+.tab.active .tab-count { color: #8cebdd; background: #174347; }
+.field-card { background: #132137; border-color: #2a3d56; box-shadow: none; }
+.field-card.unclear-card { background: #30291f; border-color: #5c4b31; }
+.field-card.missing-card { background: #111d2e; border-color: #2a3a50; }
+.field-card.changed { box-shadow: inset 3px 0 #55d6a9; }
+.field-reason, .verification-label, .optional-label { color: #a5b5ca; }
+.unclear-card .field-reason { color: #e7c58e; }
+.quote { color: #a8e2d4; background: #15343a; border-color: #28575a; }
+.quote:hover { background: #1b4549; }
+.edit-button { color: #70e2d2; }
+.edit-button:hover { background: #153a3b; border-color: #285c5b; }
+.group-heading.confirmed .state-icon { color: #75e6d7; background: #143c3e; }
+.group-heading.unclear .state-icon { color: #f1c477; background: #42331f; }
+.group-heading.missing .state-icon { color: #afc0d4; background: #243247; }
+.notice, .api-notice { color: #f1cf91; background: #352a1d; border-color: #66502f; }
+.question { color: #dbe6f5; background: #132238; border-color: #2b3e57; }
+.question-number { color: #7ce5d7; background: #153c40; }
+.priority-high { color: #f2c987; background: #49351e; }
+.priority-medium { color: #c1d0e3; background: #26374d; }
+.priority-low { color: #82e3d2; background: #153a3b; }
+.requirement-status { color: #c3d0e1; background: #26374d; }
+.status-confirmed { color: #7ce5d7; background: #153c40; }
+.status-unclear, .status-deferred { color: #f2ca8a; background: #49351e; }
+.status-excluded, .status-missing { color: #c3d0e1; background: #26374d; }
+.question-source { color: #7ce5d7; background: #153c40; border-color: #2b625f; }
+.management-panel, .project-history-panel { background: #101b2b; border-color: #293c55; }
+.workspace-project-card:hover { border-color: #397477; box-shadow: 0 8px 22px rgba(0,0,0,.22); }
+.change-history, .project-history-entry, .footer { border-color: #293c55; }
+.change-history summary, .text-button, .connection-link { color: #72e2d4; }
+.dialog-content { background: #101b2b; }
+dialog { color: #e8f0fb; background: #101b2b; border-color: #344861; }
+dialog::backdrop { background: rgba(2,8,16,.76); }
+.close-button { color: #d8e5f4; background: #26374d; }
+.toast { color: #eafffb; background: #123e46; border-color: #2c7374; }
+.footer { color: #8294ab; }
+@media (max-width: 540px) {
+  .topbar-inner { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}
