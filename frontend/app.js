@@ -116,8 +116,11 @@ async function request(path, body) {
   if (location.protocol === "file:" && !apiBase) {
     throw new Error("Open the application from its API server to analyse requests.");
   }
-  const attempts = body === undefined ? 2 : 1;
+  // Analysis is read-only, so one automatic retry is safe after a cold start
+  // or transient gateway/network failure. Mutating requests remain single-shot.
+  const attempts = body === undefined || path === "/analyse" ? 2 : 1;
   for (let attempt = 0; attempt < attempts; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1200));
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), body === undefined ? 4000 : 45000);
     try {
@@ -888,6 +891,12 @@ async function workspaceApi(path, options = {}) {
       return data;
     } catch (error) {
       if (error.httpStatus) throw error;
+      // GET/HEAD requests are safe to retry; never replay workspace writes.
+      if (retryable && attempt + 1 < maxAttempts &&
+          (error.name === "AbortError" || error instanceof TypeError)) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+        continue;
+      }
       if (error.name === "AbortError") {
         throw new Error("The demo workspace timed out. Check the backend deployment and select Refresh workspace.");
       }
