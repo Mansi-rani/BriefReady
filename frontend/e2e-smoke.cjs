@@ -105,10 +105,18 @@ const { chromium } = require("playwright");
     await page.locator("#new-client-name").fill("Demo Bakery");
     await page.locator("#new-client-email").fill("owner@example.com");
     await page.locator("#new-client-company").fill("Demo Foods");
+    const createClientResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/demo/clients") && response.request().method() === "POST"
+    );
     await page.locator("#client-create-form button[type=submit]").click();
-    // Wait for the asynchronous POST + refresh to populate the client selector.
-    // The empty-project message is already present before the request completes,
-    // so waiting for it alone creates a race and selects the placeholder option.
+    const clientResponse = await createClientResponse;
+    const clientResponseBody = await clientResponse.text();
+    assert.equal(
+      clientResponse.status(),
+      201,
+      "demo client creation failed (HTTP " + clientResponse.status() + "): " + clientResponseBody
+    );
+    // Wait for the asynchronous refresh to populate the client selector.
     await page.waitForFunction(() => document.querySelector("#project-client-select").options.length > 1);
     await page.waitForFunction(() => document.querySelector("#workspace-project-list").innerText.includes("No saved projects"));
     assert.ok(await page.locator("#project-client-select").inputValue(), "the newly created client should be selected");
