@@ -138,10 +138,10 @@ const { chromium } = require("playwright");
       "saved client missing from GET /api/demo/clients: " + clientsListBody
     );
     await page.waitForFunction(() => document.querySelector("#project-client-select").options.length >= 1);
-    assert.equal(
-      await page.locator("#project-client-select").inputValue(),
+    await page.waitForFunction((createdClientId) =>
+      document.querySelector("#project-client-select")?.value === createdClientId,
       createdClient.id,
-      "the newly created client should be selected in the project form"
+      { timeout: 15000 }
     );
     await page.waitForFunction(() => {
       const placeholder = document.querySelector("#saved-project-select option");
