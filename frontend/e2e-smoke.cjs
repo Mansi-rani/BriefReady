@@ -102,8 +102,10 @@ const { chromium } = require("playwright");
 
     assert.equal(await page.evaluate(() => localStorage.getItem("briefready.clients-projects.v1")), null,
       "the client/project workspace should start empty");
-    await page.locator("#new-client-name").fill("Demo Bakery");
-    await page.locator("#new-client-email").fill("owner@example.com");
+    const demoClientName = "Demo Bakery " + Date.now();
+    const demoClientEmail = "owner+" + Date.now() + "@example.com";
+    await page.locator("#new-client-name").fill(demoClientName);
+    await page.locator("#new-client-email").fill(demoClientEmail);
     await page.locator("#new-client-company").fill("Demo Foods");
     const createClientResponse = page.waitForResponse((response) =>
       response.url().includes("/api/demo/clients") && response.request().method() === "POST"
@@ -127,7 +129,7 @@ const { chromium } = require("playwright");
       "demo client list refresh failed (HTTP " + clientsListResponse.status() + "): " + clientsListBody
     );
     assert.ok(
-      JSON.parse(clientsListBody).some((client) => client.name === "Demo Bakery"),
+      JSON.parse(clientsListBody).some((client) => client.name === demoClientName),
       "demo client list response did not include the newly created client: " + clientsListBody
     );
     await page.waitForFunction(() => document.querySelector("#project-client-select").options.length > 1);
