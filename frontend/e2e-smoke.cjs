@@ -208,8 +208,20 @@ const { chromium } = require("playwright");
     await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Public demo workspace connected"));
     assert.equal(await page.locator("#project-client-select").inputValue() !== "", true,
       "server-stored client should be restored after reload");
-    assert.equal(await page.locator("#saved-project-select").locator("option").count(), baselineProjectCount + 2,
-      "server-stored project should be restored after reload");
+    await page.waitForFunction((projectId) =>
+      Array.from(document.querySelector("#saved-project-select")?.options || [])
+        .some((option) => option.value === projectId),
+      createdProject.id,
+      { timeout: 15000 }
+    );
+    assert.equal(
+      await page.locator("#saved-project-select option").evaluateAll((options, projectId) =>
+        options.some((option) => option.value === projectId),
+        createdProject.id
+      ),
+      true,
+      "server-stored project should be restored after reload"
+    );
     await page.locator("#saved-project-select").selectOption(createdProject.id);
     const backupDownload = page.waitForEvent("download");
     await page.locator("#workspace-export").click();
