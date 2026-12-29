@@ -957,6 +957,9 @@ function renderWorkspace(preferredClientId = "") {
   }
 
   const savedSelect = $("saved-project-select");
+  // Preserve the selected project when a refresh rebuilds the options. Without
+  // this, status updates clear the selection and history actions silently stop.
+  const previousProjectId = savedSelect.value;
   savedSelect.replaceChildren();
   const placeholder = document.createElement("option");
   placeholder.value = "";
@@ -969,6 +972,9 @@ function renderWorkspace(preferredClientId = "") {
     option.textContent = project.title;
     savedSelect.append(option);
   });
+  if (workspaceProjects.some((project) => project.id === previousProjectId)) {
+    savedSelect.value = previousProjectId;
+  }
 
   const list = $("workspace-project-list");
   list.replaceChildren();
