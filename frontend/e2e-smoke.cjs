@@ -144,26 +144,33 @@ const { chromium } = require("playwright");
       { timeout: 15000 }
     );
     await page.waitForFunction(() => {
-      const placeholder = document.querySelector("#saved-project-select option");
-      return placeholder?.value === "" && /No saved projects/i.test(placeholder.textContent || "");
+      const select = document.querySelector("#saved-project-select");
+      return !!select && select.options.length >= 1 && select.options[0].value === "";
     });
+    // The public demo database may already contain records. Treat the current
+    // list as the baseline instead of assuming the workspace is globally empty.
+    const baselineProjectCount = await page.locator("#saved-project-select option").count() - 1;
     await page.locator("#new-project-title").fill("Bakery ordering app");
     await page.locator("#new-project-type").selectOption("mobile");
     await page.locator("#new-project-request").fill("We need a mobile app for bakery orders.");
     await page.locator("#new-project-budget").fill("₹50,000");
-    await page.locator("#project-create-form button[type=submit]").click();
-    await page.waitForFunction(() =>
-      document.querySelector("#saved-project-select").options.length === 2 ||
-      document.querySelector("#workspace-connect-status")?.classList.contains("field-error"));
-    assert.equal(
-      await page.locator("#saved-project-select option").count(),
-      2,
-      "project creation failed: " + await page.locator("#workspace-connect-status").innerText()
+    const createProjectResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/demo/projects") && response.request().method() === "POST"
     );
-    const projectStatus = page.locator("[data-project-status]");
+    await page.locator("#project-create-form button[type=submit]").click();
+    const projectResponse = await createProjectResponse;
+    const projectResponseBody = await projectResponse.text();
+    assert.equal(projectResponse.status(), 201,
+      "project creation failed (HTTP " + projectResponse.status() + "): " + projectResponseBody);
+    const createdProject = JSON.parse(projectResponseBody);
+    await page.waitForFunction((expectedCount) =>
+      document.querySelector("#saved-project-select").options.length === expectedCount,
+      baselineProjectCount + 2
+    );
+    await page.locator("#saved-project-select").selectOption(createdProject.id);
+    const projectStatus = page.locator('[data-project-status="' + createdProject.id + '"]');
     await projectStatus.selectOption("ready");
     await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Project status and its change history were saved"));
-    await page.locator("#saved-project-select").selectOption({ index: 1 });
     await page.locator("#view-project-history").click();
     await page.waitForFunction(() => document.querySelector("#project-history-list").innerText.includes("discovery"));
     assert.match(await page.locator("#project-history-list").innerText(), /discovery.*ready|ready.*discovery/s);
@@ -178,8 +185,9 @@ const { chromium } = require("playwright");
     await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Public demo workspace connected"));
     assert.equal(await page.locator("#project-client-select").inputValue() !== "", true,
       "server-stored client should be restored after reload");
-    assert.equal(await page.locator("#saved-project-select").locator("option").count(), 2,
+    assert.equal(await page.locator("#saved-project-select").locator("option").count(), baselineProjectCount + 2,
       "server-stored project should be restored after reload");
+    await page.locator("#saved-project-select").selectOption(createdProject.id);
     const backupDownload = page.waitForEvent("download");
     await page.locator("#workspace-export").click();
     const backup = await backupDownload;
