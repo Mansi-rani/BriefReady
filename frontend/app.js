@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const apiBase = (window.BRIEFREADY_API_BASE || "").replace(/\/$/, "");
+const apiBase = (window.BRIEFREADY_API_BASE || "https://briefready-jrqq.onrender.com").replace(/\/$/, "");
 const workspaceStore = (() => {
   try {
     // Remove the earlier automatic-save preview key: saving is opt-in in this version.
