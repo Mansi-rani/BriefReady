@@ -125,6 +125,7 @@ const { chromium } = require("playwright");
       201,
       "demo client creation failed (HTTP " + clientResponse.status() + "): " + clientResponseBody
     );
+    const createdClient = JSON.parse(clientResponseBody);
     const clientsListResponse = await listClientsResponse;
     const clientsListBody = await clientsListResponse.text();
     assert.equal(
@@ -136,9 +137,13 @@ const { chromium } = require("playwright");
       JSON.parse(clientsListBody).some((client) => client.name === demoClientName),
       "saved client missing from GET /api/demo/clients: " + clientsListBody
     );
-    await page.waitForFunction(() => document.querySelector("#project-client-select").options.length > 1);
+    await page.waitForFunction(() => document.querySelector("#project-client-select").options.length >= 1);
+    assert.equal(
+      await page.locator("#project-client-select").inputValue(),
+      createdClient.id,
+      "the newly created client should be selected in the project form"
+    );
     await page.waitForFunction(() => document.querySelector("#workspace-project-list").innerText.includes("No saved projects"));
-    assert.ok(await page.locator("#project-client-select").inputValue(), "the newly created client should be selected");
     await page.locator("#new-project-title").fill("Bakery ordering app");
     await page.locator("#new-project-type").selectOption("mobile");
     await page.locator("#new-project-request").fill("We need a mobile app for bakery orders.");
