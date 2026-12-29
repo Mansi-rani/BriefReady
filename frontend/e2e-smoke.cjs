@@ -183,7 +183,7 @@ const { chromium } = require("playwright");
     assert.equal(backup.suggestedFilename(), "briefready-public-demo-workspace-backup.json");
     const backupData = JSON.parse(require("node:fs").readFileSync(await backup.path(), "utf8"));
     assert.equal(backupData.format, "briefready-public-demo-workspace");
-    assert.equal(backupData.clients.some((client) => client.name === "Demo Bakery"), true);
+    assert.equal(backupData.clients.some((client) => client.name === demoClientName), true);
     assert.equal(backupData.projects.some((project) => project.title === "Bakery ordering app"), true);
     assert.equal(await page.locator("#workspace-import").isDisabled(), true,
       "public demo backup import must remain disabled until implemented");
