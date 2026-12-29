@@ -543,3 +543,18 @@ def test_fallback_extractor_uses_local_when_all_providers_fail():
     fallback = FallbackExtractor([("gemini", Fails()), ("groq", Fails())])
     fallback.extract_many(["We need a bakery website."], "web")
     assert fallback.active_engine == "local"
+
+
+
+def test_style_modifier_on_requested_deliverable_is_confirmed_with_evidence():
+    source = "I need a modern bakery website with online ordering."
+    analysis = analyse(source)
+    style = next(item for item in analysis.confirmed if item.field == "design_style")
+    assert style.value.casefold() == "modern"
+    assert any("modern" in evidence.quote.casefold() for evidence in style.evidence)
+    assert style.verification == "supported"
+
+
+def test_vague_style_preference_without_a_requested_design_remains_unclear():
+    analysis = analyse("We want something clean and modern.")
+    assert "design_style" not in {item.field for item in analysis.confirmed}
