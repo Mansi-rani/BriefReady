@@ -1083,12 +1083,15 @@ $("client-create-form")?.addEventListener("submit", async (event) => {
   }
 
   try {
-    await workspaceApi("/api/demo/clients", {
+    const createdClient = await workspaceApi("/api/demo/clients", {
       method: "POST",
       body: JSON.stringify({ name, email, company }),
     });
     form.reset();
     await refreshWorkspace();
+    if (createdClient?.id && workspaceClients.some((client) => client.id === createdClient.id)) {
+      $("project-client-select").value = createdClient.id;
+    }
     workspaceMessage("Client saved to your public demo workspace.");
   } catch (error) {
     workspaceMessage(error.message || "Could not save client.", true);
