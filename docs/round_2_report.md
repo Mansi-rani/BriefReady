@@ -1,68 +1,104 @@
 # BriefReady Round 2 Report
 
-## Product and workflow
+## Product summary
 
-BriefReady helps a project manager turn a client message into an editable brief before estimating or committing to work. The workspace preserves the original message and displays evidence alongside each extracted requirement.
+BriefReady converts an unstructured client request into an editable project brief. It preserves the client's original message and organizes extracted requirements into **Confirmed**, **Unclear**, and **Missing** groups. Each candidate is checked against source evidence so uncertainty and conflicts can be reviewed before a team estimates or commits to work.
 
-1. Paste the original message and select Web, Mobile, or Branding.
-2. Review the source and the extracted candidates side by side.
-3. Inspect confirmed, unclear, and missing fields. Conflicting dates, budgets, deliverables, features, and scope are flagged for clarification.
-4. Review or edit the draft and its required-field readiness count. An edit needs supporting client evidence to be confirmed.
-5. Copy prioritized questions for the client.
-6. Paste a reply to update the brief. Changed values are highlighted, earlier evidence remains available, and the change history records status and value changes.
+Supported project types are web, mobile, branding, software, business, and other/general requests.
 
-The example bakery request begins with two of seven fields confirmed. The launch windows conflict, the style needs a reference, and budget, content ownership, and page count are missing.
+## End-to-end workflow
+
+1. **Capture:** choose a project type and paste the original client message.
+2. **Analyse:** send the request to the FastAPI `/analyse` endpoint.
+3. **Review:** inspect confirmed, unclear, and missing requirements, their evidence, readiness summary, and source-linked quotes.
+4. **Clarify:** copy the prioritized questions generated for unresolved fields.
+5. **Update:** paste a client reply and re-analyse. Changed fields are highlighted and earlier evidence is retained in the history.
+6. **Export:** copy the brief or create a print-ready PDF report.
+
+The interface keeps the original message visible. If the source changes after analysis, the result is marked stale and actions that would export or reuse stale analysis are disabled. API failures are surfaced rather than presented as successful analysis.
+
+## Three key improvements
+
+### 1. Evidence-based requirement classification
+
+The analysis pipeline validates structured extractor output, checks that evidence quotes correspond to the supplied source, applies field-specific support and uncertainty checks, and avoids confirming tentative or unsupported values. Reviewed edits require supporting client evidence before they can be treated as confirmed.
+
+### 2. Conflict detection and clarification
+
+Competing values such as inconsistent deadlines or budgets are surfaced as unclear rather than silently choosing one. Missing and unclear fields are used to generate prioritized client questions.
+
+### 3. Follow-up reply processing
+
+The user can provide a client reply and re-run analysis with the original request and prior replies. The brief highlights changed fields and preserves the earlier evidence and change history so a reviewer can see how a decision was resolved.
 
 ## Technical architecture
 
-![System architecture](architecture.png)
-
-The browser uses static HTML, CSS, and JavaScript. FastAPI handles the analysis route and serves the frontend locally. Pydantic validates requests and candidate responses. The extraction adapter supports a deterministic local mode and an optional Claude mode.
-
-The evidence pipeline checks that a cited quote occurs in the source, allowing minor punctuation and whitespace differences, checks field-specific support, and applies project templates. The audit flags competing values and missing fields. Optional scope does not affect readiness. The field checks are limited heuristics, so the project manager remains responsible for reviewing the brief.
-
-The service is stateless and has no database. The browser stores no client text by default. A user may explicitly opt in with **Save on this device**; the active workspace (source text, selected template, analysis, reviewed evidence, replies, and change history) is then stored in local storage and restored on the same browser profile and device. **Stop saving** clears the local copy without erasing the active tab. This is not account sync or server-side storage. Browser storage is not encrypted by this application. Claude mode transmits the supplied message to the configured provider. Hosting and provider retention depend on their settings and policies.
-
-| Component | Selection | Role |
+| Layer | Technology | Responsibility |
 | --- | --- | --- |
-| Frontend | HTML, CSS, JavaScript | Capture, review, editing, copying, and replies |
-| API | Python, FastAPI, Uvicorn | Request handling and local hosting |
-| Validation | Pydantic, field rules | Structured output and evidence checks |
-| Extraction | Local rules or Claude API | Candidate requirements and quotes |
-| Tests | pytest, HTTPX | Route, extraction, and benchmark checks |
-| Hosting | Render and Vercel examples | Optional deployment topology |
+| Frontend | HTML, CSS, JavaScript | Capture, review, editing, questions, reply loop, and export |
+| API | Python, FastAPI, Uvicorn | `/analyse`, `/review`, `/example`, `/health`, and workspace routes |
+| Schemas | Pydantic | Validate incoming requests and structured responses |
+| Extraction | Gemini, Groq, optional Claude, deterministic local fallback | Produce candidate requirements and source quotations |
+| Evidence audit | Field rules and quote checks | Classify evidence, uncertainty, conflicts, and missing fields |
+| Persistence | SQLAlchemy with SQLite by default or PostgreSQL via `DATABASE_URL` | Store public demo clients, projects, and activity history |
+| Testing | pytest, HTTPX, Node-based frontend checks, CI | API, extraction, browser, accessibility, and regression checks |
+| Hosting | Vercel frontend and Render API | Public web delivery and backend API |
 
-## Validation
+The frontend's Vercel rewrite configuration forwards API and analysis requests to the Render service. The public demo workspace uses dedicated `demo_*` SQL tables and is separate from legacy token-protected workspace tables. Public demo records are visible to visitors; use fictional demonstration information only. The active brief can separately be saved by explicit user opt-in in the current browser. This is device-local storage, not account sync.
 
-At code commit `9296e0dd36e43416834b2b7cb82a9fcdc5a22f66`, GitHub Actions passed 75 backend tests on both Python 3.12 and Python 3.13, the browser extractor regression test, the mobile browser end-to-end smoke test, and the frontend accessibility contract test. The retained labelled benchmark also ran in CI. A separate 20-message exploratory corpus was executed in the same run; its output was 21 confirmed, 15 unclear, and 104 missing field classifications (140 total). These are status counts, not accuracy or correct-message counts. The exploratory run is unlabelled and must not be presented as a score. The older labelled benchmark results below belong to commit `0540e75d`, not this latest exploratory run:
+## Reliability and validation
 
-| Metric | Result |
-| --- | ---: |
-| False-confirmed benchmark cases | 0/20 |
-| Missing-field recall | 58/58 |
-| Conflict recall | 10/10 |
-| Benchmark label disagreements | 0 |
+### Automated tests
 
-The same run reported zero false-positive conflicts. Mean local processing time was 0.94 ms on Python 3.12 and 1.43 ms on Python 3.13. These results cover a small curated dataset and the deterministic local extraction path; they are not production-wide accuracy claims and exclude HTTP, rendering, and live Claude calls. See [validation notes](user_testing_results.md) for definitions and limitations.
+The team reported **168 backend tests passing locally** on the working branch before the latest frontend retry change. A prior documented CI run (#1338, commit `bfa1bc78da020e275a74c47617d778d83804833d`) passed 164 backend tests on Python 3.12 and 164 on Python 3.13, along with browser extractor regression, workspace persistence, accessibility, mobile browser smoke, and Render smoke checks.
 
-The latest validated code commit is `9296e0dd36e43416834b2b7cb82a9fcdc5a22f66`. Its GitHub Actions run completed successfully: all four jobs passed (75 backend tests on Python 3.12, 75 on Python 3.13, browser extractor regression plus accessibility contract checks, and mobile browser end-to-end smoke test). The 20-message exploratory runner also executed in both backend jobs. See [the exact successful workflow run](https://github.com/Mansi-rani/BriefReady/actions/runs/51385780530). This verifies the tested branch commit only; the branch remains an open draft pull request and is not merged into `main`. The live deployment must be checked separately.
+The 21-case labelled benchmark reported zero false-confirmed cases, 60/60 missing-field recall, 11/11 conflict recall, zero false-positive conflicts, and 2.21 ms mean local processing time in that CI run. These results apply only to the curated benchmark and deterministic local extractor. They are not a production-wide accuracy claim and do not measure semantic-provider accuracy.
 
-## Frontend and accessibility improvements
+### Production verification status
 
-The workspace now includes a keyboard skip link to the first workflow step, a visible focus outline when a workflow panel receives keyboard focus, and polite screen-reader announcements for the client-message character count, analysis progress label, and generated clarification questions. The new source-level accessibility contract test is part of CI (`frontend/test-accessibility.cjs`). The existing responsive layouts remain in place. These checks validate markup and CSS contracts; they do not replace a manual screen-reader or keyboard-only usability session.
+The frontend deployment is available at [https://briefready-2026.vercel.app](https://briefready-2026.vercel.app). The Render API is configured at [https://briefready-jrqq.onrender.com](https://briefready-jrqq.onrender.com).
 
-## Usability testing status
+**Important release limitation:** the team observed HTTP 502 from the Render health endpoint during the latest deployment troubleshooting. Render logs showed Uvicorn startup completing, but that log excerpt alone does not prove the API remained reachable. Production health, deployed commit SHA, fresh-request analysis, client-reply analysis, and PDF export must be rechecked after the latest deployment before claiming the full production workflow is verified.
 
-A repeatable [usability test protocol](usability_test_protocol.md) is included for 3–5 first-time users. It provides a fictional client scenario, task-based observations, consent guidance, and a per-session record. **These sessions have not yet been conducted for this build.** The protocol is a plan, not evidence of completed participant testing. No participant count, time-saving figure, or usability outcome is claimed.
+The frontend now retries transient 502/503/504 failures for safe workspace read requests only. It does not automatically retry create or update requests, avoiding accidental duplicate records. This improves recovery from transient proxy or cold-start failures; it does not fix a persistent backend outage.
 
-## Demonstration and deployment
+## Accessibility and usability
 
-The [illustrated walkthrough](briefready_walkthrough.mp4) shows the core workflow using local analysis results; it is not a live screen recording. The workspace code includes an optional **Save on this device** control. The frontend is available at [BriefReady on Vercel](https://briefready-puce-one.vercel.app), and the offline API is available at [the Render API](https://briefready-jrqq.onrender.com/docs). The deployed API's `/example` and `/analyse` endpoints were manually verified with HTTP 200 in local extraction mode. A live screen recording remains to be supplied by the project team. The Claude adapter was tested with simulated responses; a live provider call requires credentials and separate verification.
+The interface includes responsive layouts, keyboard navigation support, visible focus treatment, and screen-reader status announcements. It provides loading states, stale-result warnings, and visible API error handling.
 
-## Team responsibilities
+A usability test protocol is available in [usability_test_protocol.md](usability_test_protocol.md). **Do not claim participant testing has been completed** unless sessions are actually run and recorded with consent. The illustrated walkthrough is not a live production recording.
 
-The supplied Round 1 submission assigns AI and backend work to C M Mansi Rani and frontend and UI/UX work to S Sruthi. It describes shared responsibility for discovery, dataset annotation, integration testing, and documentation. The accessibility-focused frontend changes listed above are included in the shared working branch with coding assistance. The GitHub commits are recorded under the repository owner's account and are not presented as commits authored by Sruthi; she should review, test, and be prepared to explain the frontend behavior.
+## Known limitations
+
+- The deterministic local extractor has limited vocabulary coverage; semantic extraction depends on configured provider credentials and provider availability.
+- The benchmark is small and curated. It does not establish general production accuracy.
+- Public demo workspace records are shared with visitors. Use fictional data only.
+- Opt-in browser saving is local to one browser profile and is not encrypted by this application or synchronized across devices.
+- A successful CI run validates the tested commit and test environment, not the currently deployed Render build.
+- A transient retry can recover a temporary 502, but persistent 502 errors require backend/deployment diagnosis.
+- No completed usability study or production-wide accuracy claim is made.
+
+## Demonstration checklist
+
+Before the jury demo, verify each item against the currently deployed URL:
+
+- [ ] `/health` returns HTTP 200 and the expected build commit.
+- [ ] A fresh, non-example client request completes analysis.
+- [ ] Confirmed fields show relevant evidence quotes.
+- [ ] Missing budget remains Missing when no budget is provided.
+- [ ] Conflicting deadlines remain Unclear and produce a clarification question.
+- [ ] A client reply resolves a conflict and updates the brief with new evidence.
+- [ ] The original request and earlier evidence remain available.
+- [ ] Copy and PDF export contain the current, non-stale analysis.
+- [ ] Public demo client/project creation and history work with fictional data.
+- [ ] The interface is checked at a narrow mobile viewport.
+- [ ] A failed API request shows an error and does not display a false successful result.
+- [ ] A real deployed workflow is captured in screenshots or a screen recording.
+
+## Team contribution statement
+
+Use the team's actual work records when completing the final submission. The Round 1 plan described backend/AI work and frontend/UI work as separate responsibilities, with shared discovery, integration, testing, and documentation. Each teammate should review and be prepared to explain the work attributed to them. Do not attribute code commits or testing to a teammate unless they actually completed or reviewed that work.
 
 ## Reproduction
 
-Follow the [local setup guide](../README.md) to start the workspace and run the test suite. The benchmark can be rerun with `python -m tests.benchmark` from the `backend` directory.
+Follow the [README setup instructions](../README.md). Run the backend test suite from the repository's documented backend environment and retain the exact command, commit SHA, and test output for the submitted build.

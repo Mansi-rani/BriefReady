@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const apiBase = (window.BRIEFREADY_API_BASE || "").replace(/\/$/, "");
+const apiBase = (window.BRIEFREADY_API_BASE || "https://briefready-jrqq.onrender.com").replace(/\/$/, "");
 const workspaceStore = (() => {
   try {
     // Remove the earlier automatic-save preview key: saving is opt-in in this version.
@@ -46,7 +46,7 @@ function restoreWorkspace() {
   $("local-save-toggle").textContent = "Stop saving";
   $("local-save-toggle").setAttribute("aria-pressed", "true");
   $("client-text").value = typeof saved.clientText === "string" ? saved.clientText : "";
-  $("project-type").value = ["web", "mobile", "branding"].includes(saved.projectType) ? saved.projectType : "web";
+  $("project-type").value = ["web", "mobile", "branding", "software", "business", "other"].includes(saved.projectType) ? saved.projectType : "web";
   $("reply-text").value = typeof saved.replyText === "string" ? saved.replyText : "";
   try { state.response = saved.response ? validateAnalysisResponse(saved.response) : null; }
   catch (_) { state.response = null; }
@@ -58,7 +58,7 @@ function restoreWorkspace() {
   const draft = saved.savedDraft && typeof saved.savedDraft === "object" ? saved.savedDraft : null;
   state.savedDraft = null;
   if (draft && typeof draft.client === "string" &&
-      ["web", "mobile", "branding"].includes(draft.project) && typeof draft.reply === "string") {
+      ["web", "mobile", "branding", "software", "business", "other"].includes(draft.project) && typeof draft.reply === "string") {
     try {
       state.savedDraft = { ...draft, response: draft.response ? validateAnalysisResponse(draft.response) : null };
     } catch (_) { state.savedDraft = null; }
@@ -116,8 +116,11 @@ async function request(path, body) {
   if (location.protocol === "file:" && !apiBase) {
     throw new Error("Open the application from its API server to analyse requests.");
   }
-  const attempts = body === undefined ? 2 : 1;
+  // Analysis is read-only, so one automatic retry is safe after a cold start
+  // or transient gateway/network failure. Mutating requests remain single-shot.
+  const attempts = body === undefined || path === "/analyse" ? 2 : 1;
   for (let attempt = 0; attempt < attempts; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1200));
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), body === undefined ? 4000 : 45000);
     try {
@@ -150,11 +153,27 @@ async function request(path, body) {
   }
 }
 
-function showApiMode(mode) {
+function showApiMode(mode, aiConfigured = false) {
   document.body.dataset.connection = "connected";
-  $("mode-note").replaceChildren(element("span", "status-dot"), document.createTextNode(
-    mode === "claude" ? "API · Claude mode" : "API · Local mode"));
-  $("mode-note").title = "The API is reachable. Analysis uses the configured extraction mode.";
+
+  const aiEnabled = mode !== "local" && aiConfigured;
+  const label = aiEnabled
+    ? `API ? ${mode.toUpperCase()} AI`
+    : mode === "local"
+      ? "API ? Local rules"
+      : `API ? ${mode.toUpperCase()} not configured`;
+
+  $("mode-note").replaceChildren(
+    element("span", "status-dot"),
+    document.createTextNode(label)
+  );
+
+  $("mode-note").title = aiEnabled
+    ? `AI extraction is active using ${mode}.`
+    : mode === "local"
+      ? "Local rules are active. Configure an AI provider for broader request coverage."
+      : `The API is reachable, but ${mode} is not configured.`;
+
   $("connection-retry").hidden = true;
   $("local-server-link").hidden = true;
 }
@@ -171,8 +190,9 @@ function showDisconnected() {
 async function probeApi() {
   try {
     const health = await request("/health");
-    if (health.status !== "ok" || !["local", "claude"].includes(health.extraction_mode)) throw new Error("Unexpected API status.");
-    showApiMode(health.extraction_mode);
+    const activeEngine = health.active_engine || health.extraction_mode;
+    if (health.status !== "ok" || !(activeEngine === "local" || (typeof activeEngine === "string" && activeEngine.length > 0))) throw new Error("Unexpected API status.");
+    showApiMode(activeEngine, health.ai_configured === true);
     return true;
   } catch (_) { showDisconnected(); return false; }
 }
@@ -184,8 +204,8 @@ function isStale() {
 
 function validateAnalysisResponse(result) {
   const analysis = result?.analysis;
-  if (!result || typeof result.client_text !== "string" || !["web", "mobile", "branding"].includes(result.project_type) ||
-      !["local", "claude"].includes(result.engine) || !Array.isArray(result.prior_replies) ||
+  if (!result || typeof result.client_text !== "string" || !["web", "mobile", "branding", "software", "business", "other"].includes(result.project_type) ||
+      !(typeof result.engine === "string" && result.engine.length > 0) || !Array.isArray(result.prior_replies) ||
       typeof result.reply_text !== "string" || !analysis || !analysis.readiness ||
       !["confirmed", "unclear", "missing", "total", "percentage"].every((key) => Number.isFinite(analysis.readiness[key])) ||
       !groups.every((group) => Array.isArray(analysis[group]) && analysis[group].every((field) =>
@@ -201,7 +221,7 @@ function updateControls() {
   const analysis = state.response?.analysis;
   $("char-count").textContent = `${$("client-text").value.length.toLocaleString()} / 12,000`;
   $("stale-notice").hidden = !stale;
-  $("analyse-button").disabled = state.busy || !$("client-text").value.trim();
+  $("analyse-button").disabled = state.busy;
   $("load-example").disabled = state.busy;
   $("copy-brief").disabled = state.busy || !analysis || stale;
   $("export-pdf").disabled = state.busy || !analysis || stale;
@@ -271,6 +291,46 @@ function fieldCard(item, group) {
   return card;
 }
 
+function renderChecklist(container, requirements) {
+  if (!requirements.length) return;
+
+  const section = element("section", "checklist-section");
+  const heading = element("div", "checklist-heading", "Detected requirements checklist");
+  section.append(heading);
+
+  const note = element(
+    "p",
+    "checklist-note",
+    "Items detected in the client message and replies. Review each status against the original wording."
+  );
+  section.append(note);
+
+  requirements.forEach((item) => {
+    const status = ["confirmed", "unclear", "excluded", "deferred", "missing"].includes(item.status)
+      ? item.status
+      : "unclear";
+
+    const card = element("article", `field-card requirement-card requirement-${status}`);
+    const top = element("div", "field-top");
+    top.append(element("div", "field-name", item.name || "Requirement"));
+    top.append(element("span", `requirement-status status-${status}`, status));
+    card.append(top);
+
+    (item.history || []).forEach((entry) => {
+      const origin = entry.source === "client"
+        ? "Original client message"
+        : `Reply ${(entry.reply_index ?? 0) + 1}`;
+      const quote = element("p", "requirement-quote", `"${entry.quote || ""}"`);
+      const source = element("div", "verification-label", `${origin} - ${entry.status || "detected"}`);
+      card.append(quote, source);
+    });
+
+    section.append(card);
+  });
+
+  container.append(section);
+}
+
 function renderReview() {
   const container = $("review-content");
   container.replaceChildren();
@@ -286,7 +346,7 @@ function renderReview() {
   const meter = element("div", "readiness");
   const top = element("div", "readiness-top");
   const text = element("div");
-  text.append(element("div", "readiness-caption", "Brief readiness"),
+  text.append(element("div", "readiness-caption", "Requirement completeness"),
     element("div", "readiness-count", `${confirmed} of ${total} required fields confirmed · ${percentage}%`));
   top.append(text, element("span", "readiness-status", confirmed === total ? "Ready for review" : "Needs clarification"));
   const segments = element("div", "progress-segments");
@@ -324,6 +384,9 @@ function renderReview() {
     container.append(section);
   });
   if (state.tab !== "all" && !analysis[state.tab].length) container.append(element("div", "empty-state", "No fields in this state."));
+  if (state.tab === "all") {
+    renderChecklist(container, analysis.requirements || []);
+  }
   updateControls();
 }
 
@@ -333,9 +396,18 @@ function renderQuestions() {
   const questions = state.response?.analysis.questions || [];
   if (!state.response) list.append(element("p", "muted", "Questions appear after analysis."));
   else if (!questions.length) list.append(element("p", "muted", "No outstanding questions. Review the brief before sharing."));
+  if (questions.length) {
+    list.append(element("p", "question-guidance",
+      "Resolve-first questions affect scope, budget, or timeline. Helpful details can follow."));
+  }
   questions.forEach((question, index) => {
     const row = element("div", "question");
-    row.append(element("span", "question-number", String(index + 1).padStart(2, "0")), element("span", "", question.text));
+    const priority = Number.isFinite(question.priority) ? question.priority : 2;
+    const priorityLabel = priority <= 1 ? "Resolve first" : priority === 2 ? "Next" : "Helpful detail";
+    row.append(element("span", "question-number", String(index + 1).padStart(2, "0")),
+      element("span", "question-text", question.text),
+      element("span", `question-priority priority-${priority <= 1 ? "high" : priority === 2 ? "medium" : "low"}`, priorityLabel));
+    if (question.generated_by === "ai") row.append(element("span", "question-source", "AI"));
     list.append(row);
   });
   const replies = state.response ? [...state.response.prior_replies, state.response.reply_text].filter(Boolean) : [];
@@ -350,6 +422,12 @@ function renderQuestions() {
     row.append(element("strong", "", `${source} · ${change.field.replaceAll("_", " ")}`),
       element("div", "", `${groupNames[change.previous_status]} → ${groupNames[change.status]}`),
       element("div", "muted", `${change.previous_value || "Not specified"} → ${change.value || "Not specified"}`));
+    (change.evidence || []).forEach((entry) => {
+      const origin = entry.source === "client"
+        ? "Original client message"
+        : `Reply ${(entry.reply_index ?? 0) + 1}`;
+      row.append(element("div", "requirement-quote", `${origin}: ${entry.statement || entry.quote || ""}`));
+    });
     return row;
   }));
   updateControls();
@@ -544,7 +622,18 @@ async function copyText(text, success) {
 
 $("request-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  if (!state.busy && $("client-text").value.trim()) analyse({ client_text: $("client-text").value, project_type: $("project-type").value });
+  if (state.busy) return;
+  const clientText = $("client-text").value;
+  if (!clientText.trim()) {
+    $("api-error").textContent = "Please enter a client request before analysing.";
+    $("api-notice").hidden = false;
+    $("api-notice").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("client-text").setAttribute("aria-invalid", "true");
+    $("client-text").focus();
+    return;
+  }
+  $("client-text").removeAttribute("aria-invalid");
+  analyse({ client_text: clientText, project_type: $("project-type").value });
 });
 function looksLikeGeneratedQuestions(text) {
   return /^\s*Hi!\s+To finalise the project brief, could you clarify the following\?/i.test(text);
@@ -587,10 +676,17 @@ function exportBriefPdf() {
         <div class="field-heading"><strong>${escapeHtml(item.label)}</strong><span class="status ${group}">${groupNames[group]}</span></div>
         <p>${escapeHtml(item.value || "Not specified")}</p>
         ${item.reason ? `<p class="reason">${escapeHtml(item.reason)}</p>` : ""}
-        ${item.evidence.map((entry) => `<blockquote><span>${entry.source === "client" ? "Original message" : `Reply ${(entry.reply_index ?? 0) + 1}`}${entry.active === false ? " · Earlier evidence" : ""}</span><br>“${escapeHtml(entry.statement || entry.quote)}”</blockquote>`).join("")}
+        ${item.evidence.filter((entry) => { const quote = entry.statement || entry.quote || ""; return item.field === "core_features" || !item.value || quote.toLocaleLowerCase().includes(item.value.toLocaleLowerCase()); }).filter((entry, index, all) => all.findIndex((candidate) => candidate.source === entry.source && candidate.reply_index === entry.reply_index && (candidate.statement || candidate.quote) === (entry.statement || entry.quote)) === index).map((entry) => `<blockquote><span>${entry.source === "client" ? "Original message" : `Reply ${(entry.reply_index ?? 0) + 1}`}${entry.active === false ? " · Earlier evidence" : ""}</span><br>“${escapeHtml(entry.statement || entry.quote)}”</blockquote>`).join("")}
       </article>`).join("");
     return fields ? `<section><h2>${groupNames[group]} requirements</h2>${fields}</section>` : "";
   }).join("");
+  const checklist = (analysis.requirements || []).length
+    ? `<section><h2>Detected requirements checklist</h2>${analysis.requirements.map((item) => {
+        const status = ["confirmed", "unclear", "excluded", "deferred", "missing"].includes(item.status) ? item.status : "unclear";
+        const historyHtml = (item.history || []).map((entry) => `<blockquote><span>${entry.source === "client" ? "Original message" : `Reply ${(entry.reply_index ?? 0) + 1}`}</span><br>“${escapeHtml(entry.quote || "")}”</blockquote>`).join("");
+        return `<article class="field"><div class="field-heading"><strong>${escapeHtml(item.name || "Requirement")}</strong><span class="status ${status}">${status}</span></div>${historyHtml}</article>`;
+      }).join("")}</section>`
+    : "";
   const questions = analysis.questions.length
     ? `<section><h2>Questions to clarify</h2><ol>${analysis.questions.map((q) => `<li>${escapeHtml(q.text)}</li>`).join("")}</ol></section>`
     : "";
@@ -614,12 +710,13 @@ function exportBriefPdf() {
       blockquote span{font-weight:bold;color:#526273}p{white-space:normal}li{margin:6px 0}
       .source{white-space:pre-wrap;background:#f6f8f9;padding:12px;border-radius:8px}
       footer{margin-top:32px;padding-top:12px;border-top:1px solid #dce3e8;color:#657482;font-size:11px}
-      @media print{body{margin:0 auto;padding:0 12mm}a{color:inherit}}
+      @media print{body{margin:0 auto;padding:0 10mm;font-size:12px;line-height:1.38}h2{margin:15px 0 8px;font-size:15px}.field{padding:9px 11px;margin:6px 0}blockquote{margin:6px 0 0;padding:6px 9px;font-size:11px}footer{margin-top:16px;padding-top:8px;break-inside:avoid}section{break-inside:auto}a{color:inherit}}
     </style></head><body>
     <header><h1>BriefReady</h1><div class="meta">Project brief · ${escapeHtml(result.project_type.toUpperCase())} · Generated ${new Date().toLocaleDateString()}</div>
-    <div class="readiness">${analysis.readiness.confirmed} of ${analysis.readiness.total} required fields confirmed · ${analysis.readiness.percentage}% readiness</div></header>
+    <div class="readiness">Requirement completeness · ${analysis.readiness.confirmed} of ${analysis.readiness.total} required fields confirmed (${analysis.readiness.percentage}%)</div><div class="meta">This indicator measures confirmed required fields only; it is not client approval or a guarantee that the project is ready to deliver.</div></header>
     <section><h2>Original client request</h2><div class="source">${escapeHtml(result.client_text)}</div></section>
-    ${fieldSections}${questions}${replySection}${history}
+    <section><h2>Scope summary</h2><p><strong>Confirmed:</strong> ${analysis.confirmed.map((item) => escapeHtml(item.label)).join(", ") || "None yet"}</p><p><strong>Needs clarification:</strong> ${analysis.unclear.map((item) => escapeHtml(item.label)).join(", ") || "None"}</p><p><strong>Not provided:</strong> ${analysis.missing.map((item) => escapeHtml(item.label)).join(", ") || "None"}</p></section>
+    ${fieldSections}${checklist}${questions}${replySection}${history}
     <footer>Generated by BriefReady. Confirm all requirements with the client before committing to scope, budget, or delivery dates.</footer>
     <script>window.addEventListener("load",()=>setTimeout(()=>window.print(),250));<\/script>
     </body></html>`);
@@ -647,11 +744,22 @@ $("copy-brief").addEventListener("click", () => {
       item.evidence.forEach((entry) => lines.push(`  ${entry.source === "client" ? "Original" : `Reply ${(entry.reply_index ?? 0) + 1}`}${entry.active === false ? " (earlier)" : ""}: “${entry.statement || entry.quote}”`));
     });
   });
+  if ((a.requirements || []).length) {
+    lines.push("", "Detected requirements checklist");
+    a.requirements.forEach((item) => {
+      lines.push(`- ${item.name}: ${item.status}`);
+      (item.history || []).forEach((entry) => lines.push(`  ${entry.source === "client" ? "Original" : `Reply ${(entry.reply_index ?? 0) + 1}`}: “${entry.quote || ""}”`));
+    });
+  }
   copyText(lines.join("\n"), "Brief copied.");
 });
 $("copy-questions").addEventListener("click", () => {
   if (!state.response || isStale()) return;
-  const lines = state.response.analysis.questions.map((question, index) => `${index + 1}. ${question.text}`);
+  const lines = state.response.analysis.questions.map((question, index) => {
+    const priority = Number.isFinite(question.priority) ? question.priority : 2;
+    const label = priority <= 1 ? "RESOLVE FIRST" : priority === 2 ? "NEXT" : "HELPFUL DETAIL";
+    return `${index + 1}. [${label}] ${question.text}`;
+  });
   const message = `Hi! To finalise the project brief, could you clarify the following?\n\n${lines.join("\n")}\n\nThank you!`;
   copyText(state.sample ? `Cached sample\n\n${message}` : message, "Questions copied for messaging.");
 });
@@ -674,7 +782,17 @@ $("view-sample").addEventListener("click", loadExample);
 $("restore-draft").addEventListener("click", restoreDraft);
 $("help-open").addEventListener("click", () => $("help-dialog").showModal());
 document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => $(button.dataset.close).close()));
-$("client-text").addEventListener("input", () => { updateControls(); schedulePersist(); });
+$("client-text").addEventListener("invalid", () => {
+  $("client-validation").hidden = false;
+  $("client-text").setAttribute("aria-invalid", "true");
+});
+$("client-text").addEventListener("input", () => {
+  if ($("client-text").value.trim()) {
+    $("client-validation").hidden = true;
+    $("client-text").removeAttribute("aria-invalid");
+  }
+  updateControls(); schedulePersist();
+});
 $("project-type").addEventListener("change", () => { updateControls(); schedulePersist(); });
 $("reply-text").addEventListener("input", () => { updateControls(); schedulePersist(); });
 $("local-save-toggle").addEventListener("click", () => {
@@ -721,9 +839,455 @@ if ("IntersectionObserver" in window) {
   observer.observe($("clarify"));
 }
 
+
+/* Public demo client and project workspace. */
+const PROJECT_STATUSES = ["discovery", "awaiting_client", "ready", "in_progress", "completed", "archived"];
+let workspaceClients = [];
+let workspaceProjects = [];
+let workspaceRefreshVersion = 0;
+
+function workspaceMessage(message, isError = false) {
+  const node = $("workspace-connect-status");
+  if (!node) return;
+  node.textContent = message;
+  node.classList.toggle("field-error", isError);
+}
+
+async function workspaceApi(path, options = {}) {
+  const method = String(options.method || "GET").toUpperCase();
+  // Only retry reads: retrying POST/PATCH could create duplicate records or
+  // apply the same update twice when a proxy drops the response.
+  const retryable = method === "GET" || method === "HEAD";
+  const maxAttempts = retryable ? 3 : 1;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(apiBase + path, {
+        ...options,
+        credentials: "same-origin",
+        signal: controller.signal,
+        headers: {
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
+          ...(options.headers || {}),
+        },
+      });
+
+      let data = null;
+      try { data = await response.json(); } catch (_) {}
+
+      if (!response.ok) {
+        if (retryable && [502, 503, 504].includes(response.status) && attempt + 1 < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+          continue;
+        }
+        const detail = typeof data?.detail === "string" ? data.detail :
+          response.status === 502 || response.status === 503 || response.status === 504
+            ? `The demo workspace is temporarily unavailable (HTTP ${response.status}). Wait a moment and select Refresh workspace.`
+            : `Workspace request failed (HTTP ${response.status}). Please try again.`;
+        const error = new Error(detail);
+        error.httpStatus = response.status;
+        throw error;
+      }
+      return data;
+    } catch (error) {
+      if (error.httpStatus) throw error;
+      // GET/HEAD requests are safe to retry; never replay workspace writes.
+      if (retryable && attempt + 1 < maxAttempts &&
+          (error.name === "AbortError" || error instanceof TypeError)) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+        continue;
+      }
+      if (error.name === "AbortError") {
+        throw new Error("The demo workspace timed out. Check the backend deployment and select Refresh workspace.");
+      }
+      if (error instanceof TypeError) {
+        throw new Error("Could not reach the demo workspace. Check the backend connection and select Refresh workspace.");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error("The demo workspace is temporarily unavailable. Please select Refresh workspace.");
+}
+
+function setWorkspaceSignedIn(enabled) {
+  $("workspace-manager").hidden = !enabled;
+}
+
+async function refreshWorkspace(preferredClientId = "") {
+  // Ignore an older refresh that finishes after a newer one. In particular,
+  // the initial page-load read must not overwrite the client list after a
+  // client has just been created and the post-create refresh has completed.
+  const refreshVersion = ++workspaceRefreshVersion;
+  const [clients, projects] = await Promise.all([
+    workspaceApi("/api/demo/clients"),
+    workspaceApi("/api/demo/projects"),
+  ]);
+  if (refreshVersion !== workspaceRefreshVersion) return;
+  workspaceClients = clients;
+  workspaceProjects = projects;
+  renderWorkspace(preferredClientId);
+}
+
+function renderWorkspace(preferredClientId = "") {
+  const select = $("project-client-select");
+  const previousClientId = select.value;
+  select.replaceChildren();
+
+  if (workspaceClients.length) {
+    workspaceClients.forEach((client) => {
+      const option = document.createElement("option");
+      option.value = client.id;
+      option.textContent = client.name + (client.company ? " ? " + client.company : "");
+      select.append(option);
+    });
+    const selectedClientId = workspaceClients.some((client) => client.id === preferredClientId)
+      ? preferredClientId
+      : workspaceClients.some((client) => client.id === previousClientId)
+        ? previousClientId : workspaceClients[0].id;
+    select.value = selectedClientId;
+  } else {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "Add a client first";
+    select.append(option);
+  }
+
+  const savedSelect = $("saved-project-select");
+  // Preserve the selected project when a refresh rebuilds the options. Without
+  // this, status updates clear the selection and history actions silently stop.
+  const previousProjectId = savedSelect.value;
+  savedSelect.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = workspaceProjects.length ? "Select a saved project" : "No saved projects";
+  savedSelect.append(placeholder);
+
+  workspaceProjects.forEach((project) => {
+    const option = document.createElement("option");
+    option.value = project.id;
+    option.textContent = project.title;
+    savedSelect.append(option);
+  });
+  if (workspaceProjects.some((project) => project.id === previousProjectId)) {
+    savedSelect.value = previousProjectId;
+  }
+
+  const list = $("workspace-project-list");
+  list.replaceChildren();
+
+  if (!workspaceProjects.length) {
+    list.append(element("p", "muted", "No saved projects yet. Add a client and create your first project."));
+  } else {
+    workspaceProjects.slice().sort((a, b) =>
+      String(b.updated_at || "").localeCompare(String(a.updated_at || ""))
+    ).forEach((project) => {
+      const card = element("article", "workspace-project-card");
+      const copy = element("div", "workspace-project-copy");
+      const client = workspaceClients.find((item) => item.id === project.client_id);
+
+      copy.append(
+        element("strong", "", project.title),
+        element("span", "", (client?.name || "Client") + " ? " + project.project_type),
+        element("small", "", "Updated " + new Date(project.updated_at).toLocaleString())
+      );
+
+      const status = document.createElement("select");
+      status.className = "project-status-select";
+      status.setAttribute("aria-label", "Status for " + project.title);
+      status.dataset.projectStatus = project.id;
+
+      PROJECT_STATUSES.forEach((value) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value.replaceAll("_", " ");
+        option.selected = project.status === value;
+        status.append(option);
+      });
+
+      card.append(copy, status);
+      list.append(card);
+    });
+  }
+  list.dataset.loaded = "true";
+}
+
+function confirmedBriefValue(field) {
+  return state.response?.analysis?.confirmed?.find((item) => item.field === field)?.value || "";
+}
+
+function renderProjectHistory(project) {
+  const entries = Array.isArray(project.activity) ? project.activity : [];
+  $("project-history-title").textContent = "History ? " + project.title;
+  $("project-history-list").replaceChildren();
+
+  if (!entries.length) {
+    $("project-history-list").append(
+      element("li", "", "No activity has been recorded for this project yet.")
+    );
+  } else {
+    entries.slice().reverse().forEach((entry) => {
+      const item = element("li", "project-history-entry");
+      const heading = element("div");
+      heading.append(
+        element("strong", "", entry.event === "project_created" ? "Project created" :
+          entry.event === "project_updated" ? "Project updated" :
+          entry.event === "project_status_changed" ? "Project status changed" : "Activity"),
+        element("time", "", new Date(entry.created_at).toLocaleString())
+      );
+      item.append(heading);
+
+      const changes = entry.detail?.changes || entry.changes || {};
+      Object.entries(changes).forEach(([field, values]) => {
+        const line = element("p");
+        line.append(
+          element("strong", "", field.replaceAll("_", " ") + ": "),
+          document.createTextNode(
+            String(values.before ?? "?") + " ? " + String(values.after ?? "?")
+          )
+        );
+        item.append(line);
+      });
+      $("project-history-list").append(item);
+    });
+  }
+  $("project-history-panel").hidden = false;
+}
+
+$("workspace-connect")?.remove();
+setWorkspaceSignedIn(true);
+$("workspace-import").disabled = true;
+$("workspace-import").hidden = true;
+document.querySelector('label[for="workspace-import"]')?.setAttribute("hidden", "");
+
+async function initializeCloudWorkspace() {
+  setWorkspaceSignedIn(true);
+  workspaceMessage("Connecting to the public demo workspace…");
+  try {
+    await workspaceApi("/api/demo/status");
+    await refreshWorkspace();
+    workspaceMessage("Public demo workspace connected. Use fictional data only; demo records are visible to visitors.");
+  } catch (error) {
+    setWorkspaceSignedIn(false);
+    workspaceMessage(error.message || "Could not connect to the public demo workspace.", true);
+  }
+}
+initializeCloudWorkspace();
+
+$("client-create-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const name = $("new-client-name").value.trim();
+  const email = $("new-client-email").value.trim();
+  const company = $("new-client-company").value.trim();
+
+  if (!name || name.length > 160 || email.length > 254 || company.length > 160) {
+    return workspaceMessage("Check the client name, email, and company lengths.", true);
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return workspaceMessage("Enter a valid email address or leave it blank.", true);
+  }
+  if (workspaceClients.some((client) =>
+    client.name.toLowerCase() === name.toLowerCase() &&
+    (client.email || "").toLowerCase() === email.toLowerCase()
+  )) {
+    return workspaceMessage("This client already exists. Select the existing client instead.", true);
+  }
+
+  try {
+    const createdClient = await workspaceApi("/api/demo/clients", {
+      method: "POST",
+      body: JSON.stringify({ name, email, company }),
+    });
+    form.reset();
+    // Reflect the successful create response immediately, then reconcile with
+    // the persisted list while explicitly preserving this client's selection.
+    if (createdClient?.id) {
+      if (!workspaceClients.some((client) => client.id === createdClient.id)) {
+        workspaceClients = [createdClient, ...workspaceClients];
+      }
+      renderWorkspace(createdClient.id);
+    }
+    await refreshWorkspace(createdClient?.id || "");
+    if (!createdClient?.id || !workspaceClients.some((client) => client.id === createdClient.id)) {
+      throw new Error("The client was created, but the refreshed workspace did not return it. Select Refresh workspace and try again.");
+    }
+    $("project-client-select").value = createdClient.id;
+    workspaceMessage("Client saved to your public demo workspace.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not save client.", true);
+  }
+});
+
+$("use-current-brief")?.addEventListener("click", () => {
+  if (!state.response || state.response.client_text !== $("client-text").value) {
+    workspaceMessage("Analyse the current client request first, then use this shortcut.", true);
+    return;
+  }
+  $("new-project-title").value = "New " + state.response.project_type + " project";
+  $("new-project-type").value = state.response.project_type;
+  $("new-project-request").value = state.response.client_text;
+  $("new-project-deadline").value = confirmedBriefValue("launch_date");
+  $("new-project-budget").value = confirmedBriefValue("budget");
+  workspaceMessage("Current request copied. The evidence-checked brief will be saved with the project.");
+});
+
+$("project-create-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const clientId = $("project-client-select").value;
+  const title = $("new-project-title").value.trim();
+  const originalRequest = $("new-project-request").value.trim();
+
+  if (!workspaceClients.some((client) => client.id === clientId)) {
+    return workspaceMessage("Add and select a client first.", true);
+  }
+  if (!title || title.length > 200 || !originalRequest || originalRequest.length > 12000) {
+    return workspaceMessage("Enter a project title and original request within the allowed limits.", true);
+  }
+
+  const payload = {
+    client_id: clientId,
+    title,
+    project_type: $("new-project-type").value,
+    deadline: $("new-project-deadline").value.trim(),
+    budget: $("new-project-budget").value.trim(),
+    original_request: originalRequest,
+    latest_reply: state.response?.client_text === $("client-text").value
+      ? (state.response.reply_text || "") : $("reply-text").value,
+    analysis: state.response?.client_text === $("client-text").value
+      ? state.response.analysis : null,
+    status: "discovery",
+  };
+
+  try {
+    const project = await workspaceApi("/api/demo/projects", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    form.reset();
+    await refreshWorkspace();
+    $("saved-project-select").value = project.id;
+    workspaceMessage("Project saved to the public demo workspace with its original request and creation history.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not save project.", true);
+  }
+});
+
+$("sync-current-brief")?.addEventListener("click", async () => {
+  const projectId = $("saved-project-select").value;
+  const project = workspaceProjects.find((item) => item.id === projectId);
+  if (!project) return workspaceMessage("Select a saved project first.", true);
+
+  if (!state.response || state.response.client_text !== $("client-text").value) {
+    return workspaceMessage("Analyse the current request or client reply before updating a saved project.", true);
+  }
+
+  const payload = {
+    latest_reply: state.response.reply_text || "",
+    analysis: state.response.analysis,
+    deadline: confirmedBriefValue("launch_date") || project.deadline || "",
+    budget: confirmedBriefValue("budget") || project.budget || "",
+  };
+
+  try {
+    await workspaceApi("/api/demo/projects/" + encodeURIComponent(project.id), {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+    await refreshWorkspace();
+    $("saved-project-select").value = project.id;
+    workspaceMessage("Demo project updated. Previous and new values are recorded in its history.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not update project.", true);
+  }
+});
+
+$("view-project-history")?.addEventListener("click", async () => {
+  const projectId = $("saved-project-select").value;
+  if (!projectId) return workspaceMessage("Select a saved project to view its history.", true);
+
+  try {
+    const project = await workspaceApi("/api/demo/projects/" + encodeURIComponent(projectId));
+    renderProjectHistory(project);
+    workspaceMessage("Project history loaded from the public demo workspace.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not load project history.", true);
+  }
+});
+
+$("workspace-refresh")?.addEventListener("click", async () => {
+  try {
+    await refreshWorkspace();
+    workspaceMessage("Public demo client and project list refreshed.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not refresh workspace.", true);
+  }
+});
+
+$("workspace-project-list")?.addEventListener("change", async (event) => {
+  const project = workspaceProjects.find((item) => item.id === event.target.dataset.projectStatus);
+  if (!project || !PROJECT_STATUSES.includes(event.target.value)) return;
+
+  const before = project.status;
+  const after = event.target.value;
+  if (before === after) return;
+
+  event.target.disabled = true;
+  try {
+    await workspaceApi("/api/demo/projects/" + encodeURIComponent(project.id), {
+      method: "PATCH",
+      body: JSON.stringify({ status: after }),
+    });
+    await refreshWorkspace();
+    workspaceMessage("Project status and its change history were saved to the public demo workspace.");
+  } catch (error) {
+    event.target.value = before;
+    workspaceMessage(error.message || "Could not update project status.", true);
+  } finally {
+    event.target.disabled = false;
+  }
+});
+
+$("workspace-export")?.addEventListener("click", async () => {
+  try {
+    workspaceMessage("Preparing public demo workspace backup?");
+    const projects = await Promise.all(workspaceProjects.map((project) =>
+      workspaceApi("/api/demo/projects/" + encodeURIComponent(project.id))
+    ));
+    const payload = {
+      format: "briefready-public-demo-workspace",
+      version: 1,
+      exported_at: new Date().toISOString(),
+      clients: workspaceClients,
+      projects,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "briefready-public-demo-workspace-backup.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    workspaceMessage("Public demo workspace backup exported. Keep the JSON file somewhere safe.");
+  } catch (error) {
+    workspaceMessage(error.message || "Could not export demo backup.", true);
+  }
+});
+
+$("workspace-import")?.addEventListener("change", () => {
+  workspaceMessage("Demo backup import is not available yet. Your existing backup file has not been changed.", true);
+});
+
 async function start() {
   updateControls();
-  if (!restoreWorkspace()) loadExample();
+  if (!restoreWorkspace()) {
+    loadExample();
+    $("sample-label").textContent = "Demo sample · Your own brief is not saved unless you select Save on this device.";
+  }
   await probeApi();
 }
 start();

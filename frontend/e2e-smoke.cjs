@@ -18,7 +18,22 @@ const { chromium } = require("playwright");
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     page.setDefaultNavigationTimeout(15000);
+    let demoStatusAttempts = 0;
+    await page.route("**/api/demo/status", async (route) => {
+      demoStatusAttempts += 1;
+      if (demoStatusAttempts === 1) {
+        await route.fulfill({
+          status: 502,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Temporary gateway failure for retry test." }),
+        });
+      } else {
+        await route.continue();
+      }
+    });
     await page.goto("http://127.0.0.1:8000", { waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Public demo workspace connected"));
+    assert.equal(demoStatusAttempts, 2, "a transient workspace 502 should be retried once and recover");
     await page.waitForFunction(() => document.querySelector("#mode-note")?.innerText.includes("API"));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true,
       "mobile layout should not overflow horizontally");
@@ -31,12 +46,23 @@ const { chromium } = require("playwright");
 
     assert.equal(await page.evaluate(() => localStorage.getItem("briefready.workspace.optin.v1")), null,
       "client data must not be stored before the user opts in");
+    await page.locator("#client-text").fill("   ");
+    await page.locator("#analyse-button").click();
+    await page.waitForFunction(() => !document.querySelector("#api-notice").hidden);
+    assert.match(await page.locator("#api-error").innerText(), /enter a client request/i,
+      "empty submissions should show clear validation feedback");
+    await page.locator("#client-text").fill("We need an internal tool for finance operations.");
+    await page.locator("#project-type").selectOption("software");
+    await page.locator("#analyse-button").click();
+    await page.waitForFunction(() => document.querySelector("#project-type").value === "software");
+    assert.match(await page.locator("#review-content").innerText(), /Deliverable/i,
+      "software projects should be accepted by the analysis workflow");
     await page.locator("#local-save-toggle").click();
     assert.equal(await page.locator("#local-save-toggle").getAttribute("aria-pressed"), "true");
     await page.locator("#client-text").fill("We need a website for our business. Budget $5,000.");
     await page.locator("#project-type").selectOption("web");
     await page.locator("#analyse-button").click();
-    await page.waitForFunction(() => document.querySelector("#review-content .readiness"));
+    await page.waitForFunction(() => /website include/i.test(document.querySelector("#questions").innerText));
     assert.match(await page.locator("#questions").innerText(), /website include/i);
 
     await page.getByRole("button", { name: "Edit Budget" }).click();
@@ -73,6 +99,142 @@ const { chromium } = require("playwright");
     await page.locator("#copy-brief").click();
     await page.waitForFunction(() => document.querySelector("#toast").textContent === "Brief copied.");
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /mobile project/i);
+
+    assert.equal(await page.evaluate(() => localStorage.getItem("briefready.clients-projects.v1")), null,
+      "the client/project workspace should start empty");
+    const demoClientName = "Demo Bakery " + Date.now();
+    const demoClientEmail = "owner+" + Date.now() + "@example.com";
+    await page.locator("#new-client-name").fill(demoClientName);
+    await page.locator("#new-client-email").fill(demoClientEmail);
+    await page.locator("#new-client-company").fill("Demo Foods");
+    const clientForm = page.locator("#client-create-form");
+    const formIsValid = await clientForm.evaluate((form) => form.checkValidity());
+    assert.equal(formIsValid, true, "demo client form should be valid before submission");
+    const createClientResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/demo/clients") && response.request().method() === "POST"
+    );
+    const listClientsResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/demo/clients") && response.request().method() === "GET"
+    );
+    // requestSubmit() exercises native validation and the form's real submit handler.
+    await clientForm.evaluate((form) => form.requestSubmit());
+    const clientResponse = await createClientResponse;
+    const clientResponseBody = await clientResponse.text();
+    assert.equal(
+      clientResponse.status(),
+      201,
+      "demo client creation failed (HTTP " + clientResponse.status() + "): " + clientResponseBody
+    );
+    const createdClient = JSON.parse(clientResponseBody);
+    const clientsListResponse = await listClientsResponse;
+    const clientsListBody = await clientsListResponse.text();
+    assert.equal(
+      clientsListResponse.status(),
+      200,
+      "demo client refresh failed (HTTP " + clientsListResponse.status() + "): " + clientsListBody
+    );
+    assert.ok(
+      JSON.parse(clientsListBody).some((client) => client.name === demoClientName),
+      "saved client missing from GET /api/demo/clients: " + clientsListBody
+    );
+    await page.waitForFunction(() => document.querySelector("#project-client-select").options.length >= 1);
+    await page.waitForFunction((createdClientId) =>
+      document.querySelector("#project-client-select")?.value === createdClientId,
+      createdClient.id,
+      { timeout: 15000 }
+    );
+    await page.waitForFunction(() => {
+      const select = document.querySelector("#saved-project-select");
+      return !!select && select.options.length >= 1 && select.options[0].value === "";
+    });
+    // The public demo database may already contain records. Treat the current
+    // list as the baseline instead of assuming the workspace is globally empty.
+    const baselineProjectCount = await page.locator("#saved-project-select option").count() - 1;
+    await page.locator("#new-project-title").fill("Bakery ordering app");
+    await page.locator("#new-project-type").selectOption("mobile");
+    await page.locator("#new-project-request").fill("We need a mobile app for bakery orders.");
+    await page.locator("#new-project-budget").fill("₹50,000");
+    const createProjectResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/demo/projects") && response.request().method() === "POST"
+    );
+    await page.locator("#project-create-form button[type=submit]").click();
+    const projectResponse = await createProjectResponse;
+    const projectResponseBody = await projectResponse.text();
+    assert.equal(projectResponse.status(), 201,
+      "project creation failed (HTTP " + projectResponse.status() + "): " + projectResponseBody);
+    const createdProject = JSON.parse(projectResponseBody);
+    await page.waitForFunction((expectedCount) =>
+      document.querySelector("#saved-project-select").options.length === expectedCount,
+      baselineProjectCount + 2
+    );
+    await page.locator("#saved-project-select").selectOption(createdProject.id);
+    const projectStatus = page.locator('[data-project-status="' + createdProject.id + '"]');
+    await projectStatus.selectOption("ready");
+    await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Project status and its change history were saved"));
+    assert.equal(
+      await page.locator("#saved-project-select").inputValue(),
+      createdProject.id,
+      "selected project should remain selected after its status refresh"
+    );
+    const firstHistoryResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/demo/projects/" + createdProject.id) &&
+      response.request().method() === "GET"
+    );
+    await page.locator("#view-project-history").click();
+    const firstHistory = await firstHistoryResponse;
+    assert.equal(firstHistory.status(), 200, "project history API should return HTTP 200");
+    await page.waitForFunction(() =>
+      /Bakery ordering app/.test(document.querySelector("#project-history-title")?.innerText || "")
+    );
+    assert.match(await page.locator("#project-history-title").innerText(), /Bakery ordering app/,
+      "history view should load for the selected project");
+    await page.locator("#sync-current-brief").click();
+    await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Demo project updated"));
+    const updatedHistoryResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/demo/projects/" + createdProject.id) &&
+      response.request().method() === "GET"
+    );
+    await page.locator("#view-project-history").click();
+    const updatedHistory = await updatedHistoryResponse;
+    assert.equal(updatedHistory.status(), 200, "updated project history API should return HTTP 200");
+    await page.waitForFunction(() =>
+      /Bakery ordering app/.test(document.querySelector("#project-history-title")?.innerText || "")
+    );
+    assert.match(await page.locator("#project-history-title").innerText(), /Bakery ordering app/);
+    assert.equal(await page.evaluate(() => localStorage.getItem("briefready.clients-projects.v1")), null,
+      "client and project records should be stored by the demo API, not browser localStorage");
+
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Public demo workspace connected"));
+    assert.equal(await page.locator("#project-client-select").inputValue() !== "", true,
+      "server-stored client should be restored after reload");
+    await page.waitForFunction((projectId) =>
+      Array.from(document.querySelector("#saved-project-select")?.options || [])
+        .some((option) => option.value === projectId),
+      createdProject.id,
+      { timeout: 15000 }
+    );
+    assert.equal(
+      await page.locator("#saved-project-select option").evaluateAll((options, projectId) =>
+        options.some((option) => option.value === projectId),
+        createdProject.id
+      ),
+      true,
+      "server-stored project should be restored after reload"
+    );
+    await page.locator("#saved-project-select").selectOption(createdProject.id);
+    const backupDownload = page.waitForEvent("download");
+    await page.locator("#workspace-export").click();
+    const backup = await backupDownload;
+    assert.equal(backup.suggestedFilename(), "briefready-public-demo-workspace-backup.json");
+    const backupData = JSON.parse(require("node:fs").readFileSync(await backup.path(), "utf8"));
+    assert.equal(backupData.format, "briefready-public-demo-workspace");
+    assert.equal(backupData.clients.some((client) => client.name === demoClientName), true);
+    assert.equal(backupData.projects.some((project) => project.title === "Bakery ordering app"), true);
+    assert.equal(await page.locator("#workspace-import").isDisabled(), true,
+      "public demo backup import must remain disabled until implemented");
+    assert.equal(await page.locator("#workspace-import").isHidden(), true,
+      "an unavailable import control must not be presented as a working feature");
 
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await page.locator("#project-type").inputValue(), "mobile");

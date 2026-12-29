@@ -1,4 +1,4 @@
-"""Runtime configuration. Local extraction is the default and makes no API calls."""
+"""Runtime configuration. Auto mode prefers semantic AI when credentials are configured."""
 
 import os
 from dataclasses import dataclass
@@ -10,11 +10,17 @@ load_dotenv()
 
 @dataclass(frozen=True)
 class Settings:
-    extraction_mode: str = os.getenv("EXTRACTION_MODE", "local").lower()
+    extraction_mode: str = os.getenv("EXTRACTION_MODE", "auto").lower()
     anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "")
     claude_model: str = os.getenv("CLAUDE_MODEL", "")
-    max_tokens: int = int(os.getenv("CLAUDE_MAX_TOKENS", "1024"))
+    max_tokens: int = int(os.getenv("CLAUDE_MAX_TOKENS", "4096"))
     claude_max_requests: int = int(os.getenv("CLAUDE_MAX_REQUESTS", "25"))
+    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    groq_api_key: str = os.getenv("GROQ_API_KEY", "")
+    groq_model: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    provider_timeout: float = float(os.getenv("AI_PROVIDER_TIMEOUT", "25"))
+
 
 
 settings = Settings()

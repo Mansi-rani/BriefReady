@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-ProjectType = Literal["web", "mobile", "branding"]
+ProjectType = Literal["web", "mobile", "branding", "software", "business", "other"]
 FieldName = Literal[
     "deliverable", "core_features", "design_style", "launch_date", "budget",
     "content_owner", "page_count", "platform", "usage", "scope",
@@ -48,10 +48,17 @@ class Candidate(StrictModel):
     field: FieldName
     value: str = Field(min_length=1, max_length=500)
     quote: str = Field(min_length=1, max_length=1000)
+    tentative: bool = False
+
+
+class AgentQuestion(StrictModel):
+    field: FieldName
+    text: str = Field(min_length=8, max_length=500)
 
 
 class CandidateList(StrictModel):
     candidates: list[Candidate] = Field(default_factory=list, max_length=100)
+    questions: list[AgentQuestion] = Field(default_factory=list, max_length=10)
 
 
 class BriefField(StrictModel):
@@ -83,12 +90,14 @@ class Change(StrictModel):
     status: Literal["confirmed", "unclear", "missing"]
     previous_value: str = ""
     value: str = ""
+    evidence: list[Evidence] = Field(default_factory=list)
 
 
 class Question(StrictModel):
     field: FieldName
     text: str
     priority: int
+    generated_by: Literal["rules", "ai"] = "rules"
 
 
 class Analysis(StrictModel):
@@ -99,6 +108,7 @@ class Analysis(StrictModel):
     questions: list[Question]
     changed_fields: list[FieldName] = Field(default_factory=list)
     history: list[Change] = Field(default_factory=list)
+    requirements: list[dict] = Field(default_factory=list)
 
 class ReviewRequest(StrictModel):
     request: AnalyseRequest
@@ -118,4 +128,4 @@ class AnalyseResponse(StrictModel):
     reply_text: str
     prior_replies: list[str] = Field(default_factory=list)
     analysis: Analysis
-    engine: Literal["local", "claude"]
+    engine: Literal["local", "claude", "gemini", "groq"]

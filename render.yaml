@@ -9,4 +9,26 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.8
       - key: EXTRACTION_MODE
-        value: local
+        value: auto
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: AI_PROVIDER_TIMEOUT
+        value: "25"
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: CLAUDE_MODEL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: WORKSPACE_API_TOKEN
+        sync: false
+      - key: N8N_BRIEFREADY_WEBHOOK_URL
+        sync: false
+      - key: N8N_BRIEFREADY_WEBHOOK_SECRET
+        sync: false
