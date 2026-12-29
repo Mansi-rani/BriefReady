@@ -93,11 +93,10 @@
       "core_features",
       "launch_date",
       "page_count",
-      "budget"
-    ],
-    "unclear": [
+      "budget",
       "design_style"
     ],
+    "unclear": [],
     "conflicts": []
   },
   {
@@ -164,10 +163,10 @@
     "text": "We need a modern restaurant website with a booking system. Launch in 3 weeks. Launch in 6 weeks.",
     "confirmed": [
       "deliverable",
-      "core_features"
+      "core_features",
+      "design_style"
     ],
     "unclear": [
-      "design_style",
       "launch_date"
     ],
     "conflicts": [
