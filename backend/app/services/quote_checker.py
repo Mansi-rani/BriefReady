@@ -401,6 +401,22 @@ def conflict_question(field: str, values: list[str], project_type: ProjectType =
     return prompts.get(field, f"Which {rule_for(field, project_type).label.lower()} should we use: {choices}?")
 
 
+def evidence_reason(field: str, value: str) -> str:
+    """Explain what the cited wording establishes for this particular field."""
+    descriptions = {
+        "deliverable": f"The client explicitly requests this deliverable: {value}.",
+        "core_features": f"The cited wording explicitly includes these requested features: {value}.",
+        "design_style": f"The client describes the requested design direction as {value}.",
+        "launch_date": f"The cited wording links {value} to the launch or delivery deadline.",
+        "budget": f"The client states this budget or budget range: {value}.",
+        "content_owner": f"The client assigns responsibility for content or assets: {value}.",
+        "page_count": f"The client specifies the website size: {value}.",
+        "platform": f"The client identifies the target platform: {value}.",
+        "usage": f"The client identifies where the brand assets will be used: {value}.",
+    }
+    return descriptions.get(field, f"The cited client wording supports {field.replace('_', ' ')}: {value}.")
+
+
 def audit_source(candidates: list[Candidate], source: str, origin: str, fields: tuple,
                  reply_index: int | None = None, project_type: ProjectType = "web",
                  allow_bare_launch_date: bool = False, allow_bare_reply: bool = False) -> dict:
@@ -449,6 +465,32 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
                 issues.append("The claimed quote could not be found in the source.")
                 continue
             candidate_value_span = quote_span(span.group(), candidate.value)
+            if candidate_value_span and field == "launch_date":
+                # In "one month instead of two weeks", the latter is rejected
+                # history, not a second active deadline in the client's reply.
+                clause = statement_at(
+                    source,
+                    span.start() + candidate_value_span.start(),
+                    span.start() + candidate_value_span.end(),
+                )
+                rejected = re.search(r"\\b(?:instead of|rather than)\\s+(.+)$", clause, re.I)
+                if rejected and quote_span(rejected.group(1), candidate.value):
+                    continue
+            if candidate_value_span and field == "deliverable":
+                candidate_statement = statement_at(
+                    source,
+                    span.start() + candidate_value_span.start(),
+                    span.start() + candidate_value_span.end(),
+                )
+                # A product noun in "launch the website in a month" is not a
+                # new deliverable request and must not replace "modern website".
+                if re.search(
+                    r"\\b(?:website|site|app|application|platform)\\s+(?:is\\s+)?"
+                    r"(?:launched|released|made live|delivered)\\b",
+                    candidate_statement,
+                    re.I,
+                ):
+                    continue
             if field == "deliverable" and candidate_value_span:
                 candidate_statement = statement_at(
                     source,
@@ -548,7 +590,7 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
         elif issues:
             reason = issues[0]
         else:
-            reason = "The cited statement directly supports this value."
+            reason = evidence_reason(field, "; ".join(values))
         unclear = bool(conflict or issues)
         item = BriefField(field=field, label=rule.label, value="; ".join(values), evidence=evidence,
                           reason=reason, question=conflict_question(field, values, project_type) if conflict else rule.question if unclear else "",
@@ -574,6 +616,17 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
     old_status, old = previous
     status, new = update
     evidence = merge_evidence(old.evidence, new.evidence)
+    if field == "content_owner" and status == "confirmed" and old_status == "unclear":
+        # A clear reply supersedes an earlier "not sure who..." statement even
+        # when the wording differs. Keep the earlier uncertainty as inactive history.
+        earlier = [entry.model_copy(update={"active": False}) for entry in old.evidence]
+        return "confirmed", new.model_copy(update={
+            "evidence": merge_evidence(earlier, new.evidence),
+            "conflict": False,
+            "verification": "supported",
+            "reason": evidence_reason(field, new.value),
+            "question": "",
+        })
     if not new.evidence:
         return "unclear", new.model_copy(update={"evidence": evidence})
     old_values = {comparable(field, e.value) for e in old.evidence if e.value and e.active}
@@ -790,7 +843,11 @@ def merge_reply(field: str, previous, update, project_type: ProjectType = "web")
             "question": conflict_question(field, values, project_type),
         })
     if status == "confirmed":
-        return status, new.model_copy(update={"evidence": evidence})
+        return status, new.model_copy(update={
+            "evidence": evidence,
+            "reason": evidence_reason(field, new.value),
+            "verification": "supported",
+        })
     return "unclear", new.model_copy(update={"evidence": evidence})
 
 
