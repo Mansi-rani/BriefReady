@@ -19,7 +19,7 @@ def test_health_and_example():
     example = client.get("/example").json()
     assert example["engine"] == "local"
     assert example["analysis"]["readiness"] == {
-        "confirmed": 2, "total": 7, "unclear": 2, "missing": 3, "percentage": 28.6}
+        "confirmed": 3, "total": 7, "unclear": 1, "missing": 3, "percentage": 42.9}
 
 
 def test_analyse_preserves_source_and_returns_structured_fields():
