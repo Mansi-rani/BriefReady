@@ -25,7 +25,7 @@ RULES = {
         r"\b(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|simple design|simple|(?:brand|design) guidelines|https?://[^\s,;]+)\b"),
     "launch_date": FieldRule("Launch date", "What launch date or deadline should we plan for?", 1,
         rf"\b(?:soon|asap|as soon as possible|urgently|{NUMBER}[- ](?:business[- ])?(?:days?|weeks?|months?)|\d{{4}}-\d{{2}}-\d{{2}}|\d{{1,2}}(?:st|nd|rd|th)?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\s+\d{{4}})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+(?:\d{{1,2}}(?:st|nd|rd|th)?(?:,?\s+\d{{4}})?|\d{{4}})(?:st|nd|rd|th)?(?:,?\s+\d{{4}})?)\b",
-        r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|completed|completion|go live|go-live|release|ready|within|by|chahiye|soon|asap|urgently)\b"),
+        r"\b(?:launch|deadline|deliver(?:y)?|due|finish|complete|completed|completion|go live|go-live|release|ready|within|by|need(?:s)?(?:\\s+it)?\\s+in|chahiye|soon|asap|urgently)\b"),
     "budget": FieldRule("Budget", "What budget or budget range should we work within?", 1,
         rf"(?:(?:not sure about|unsure about|undecided about|haven't decided on|have not decided on)\s+(?:the\s+)?budget|budget\s+(?:is\s+)?(?:not sure|undecided|not decided|not finali[sz]ed)|(?:(?:around|about|approximately|up to|under|at most)\s+)?(?:\bbetween\s+{MONEY_AMOUNT}\s+and\s+{RANGE_END}|{MONEY_AMOUNT}(?:\s*(?:to|[-–—])\s*{RANGE_END})?))",
         r"\b(?:budget|cost|costs|spend|spending|price|pricing|funding|allocate|allocated|cap|maximum|max)\b"),
