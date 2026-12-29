@@ -558,3 +558,54 @@ def test_style_modifier_on_requested_deliverable_is_confirmed_with_evidence():
 def test_vague_style_preference_without_a_requested_design_remains_unclear():
     analysis = analyse("We want something clean and modern.")
     assert "design_style" not in {item.field for item in analysis.confirmed}
+
+
+def test_reply_resolution_supersedes_rejected_deadline_and_preserves_specific_deliverable():
+    analysis = analyse(
+        "I need a modern bakery website with online ordering. "
+        "I want the website launched within two weeks.",
+        "We need the website launched within one month instead of two weeks.",
+    )
+    confirmed = {item.field: item for item in analysis.confirmed}
+    launch = confirmed["launch_date"]
+    deliverable = confirmed["deliverable"]
+
+    assert launch.value == "one month"
+    assert launch.conflict is False
+    assert any(entry.source == "reply" and entry.active and entry.value == "one month"
+               for entry in launch.evidence)
+    assert not any(entry.source == "reply" and entry.active and entry.value == "two weeks"
+                   for entry in launch.evidence)
+    assert "modern" in deliverable.value.casefold()
+    assert "website" in deliverable.value.casefold()
+    assert "launch" not in deliverable.reason.casefold()
+
+
+def test_clear_content_owner_reply_resolves_prior_uncertainty_and_keeps_history():
+    analysis = analyse(
+        "I need a modern bakery website. I am not sure who will write the website content.",
+        "I will provide all product photos and my team will write the website content.",
+    )
+    content = next(item for item in analysis.confirmed if item.field == "content_owner")
+
+    assert "my team will write" in content.value.casefold()
+    assert content.verification == "supported"
+    assert any(entry.source == "reply" and entry.active and entry.supported
+               for entry in content.evidence)
+    assert any(entry.source == "client" and not entry.active
+               for entry in content.evidence)
+    assert "assigns responsibility" in content.reason.casefold()
+
+
+def test_field_specific_evidence_reasons_describe_the_supported_claim():
+    analysis = analyse(
+        "I need a modern bakery website with online ordering. "
+        "Customers should be able to pay online. Launch in three weeks. "
+        "Budget ₹50,000. I will provide the website content.",
+    )
+    fields = {item.field: item for item in analysis.confirmed}
+    assert "deliverable" in fields["deliverable"].reason.casefold()
+    assert "requested features" in fields["core_features"].reason.casefold()
+    assert "launch" in fields["launch_date"].reason.casefold()
+    assert "budget" in fields["budget"].reason.casefold()
+    assert "responsibility" in fields["content_owner"].reason.casefold()
