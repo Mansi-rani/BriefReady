@@ -34,7 +34,7 @@ Demonstrate a reply changing the value/status while retaining the original reque
 Complete these against the deployed application immediately before submission:
 
 - [ ] Open the deployed workspace in a private/incognito browser window.
-- [ ] Record the Vercel preview URL (`https://briefready-2026-53hag133e-rajputanaqueen040906-3336.vercel.app`), Render API URL (`https://briefready-jrqq.onrender.com`), health response, active extraction engine and deployed build commit. Recheck these after any new commit.
+- [ ] Record the Vercel preview URL (`https://briefready-2026-dtg6c3dsj-rajputanaqueen040906-3336.vercel.app`), Render API URL (`https://briefready-jrqq.onrender.com`), health response, active extraction engine and deployed build commit. Recheck these after any new commit.
 - [ ] Submit a fresh request (not the cached example) with one explicit deliverable, an omitted budget and conflicting deadlines.
 - [ ] Confirm every confirmed field has relevant source evidence and the deadline conflict is not silently confirmed.
 - [ ] Copy the generated clarification questions.
