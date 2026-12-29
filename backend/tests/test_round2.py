@@ -831,3 +831,21 @@ def test_multireply_exclusions_deliverables_and_kickoff_deadline_are_merged_corr
     status, design = find(result, "design_style")
     assert status == "confirmed" and not design.conflict
     assert "modern" in design.value.casefold() and "simple" in design.value.casefold()
+
+
+
+def test_bakery_request_confirms_coordinated_feature_list_and_three_week_deadline():
+    result = analyse(
+        "I need a website for my bakery with a homepage, product catalogue, "
+        "online ordering and payment. My budget is ₹50,000 and I need it in 3 weeks."
+    )
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    for value in ("homepage", "product catalogue", "online ordering", "payment"):
+        assert value in features.value.casefold()
+    assert find(result, "launch_date")[0] == "confirmed"
+    assert "3 weeks" in find(result, "launch_date")[1].value
+    assert find(result, "budget")[0] == "confirmed"
+    assert find(result, "design_style")[0] == "missing"
+    assert find(result, "content_owner")[0] == "missing"
+    assert find(result, "page_count")[0] == "missing"
