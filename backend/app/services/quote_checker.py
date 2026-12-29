@@ -246,10 +246,15 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         # A feature explicitly included as part of a requested website/store
         # deliverable (for example, "a retail website with a shopping cart")
         # is a scoped requirement even without a separate request verb.
+        feature_prefix = statement[:value_span.start()] if value_span else ""
         included_with_deliverable = bool(
             field == "core_features"
-            and re.search(r"\b(?:website|site|store)\b", statement, re.I)
-            and re.search(r"\bwith\s+(?:a|an|the)?\s*$", statement[:value_span.start()] if value_span else "", re.I)
+            and re.search(r"\\b(?:website|site|store)\\b", feature_prefix, re.I)
+            and re.search(r"\\bwith\\b", feature_prefix, re.I)
+            # Coordinated lists inherit the explicit "with" from their first item:
+            # "website with a homepage, product catalogue, online ordering and payment".
+            # Do not carry that permission across a contrast or tentative clause.
+            and not re.search(r"\\b(?:but|however|maybe|perhaps|might|could|possibly|optional)\\b", feature_prefix, re.I)
         )
         if field == "core_features" and not feature_request and not included_with_deliverable:
             return False, "The statement describes a feature but does not request or require it."
