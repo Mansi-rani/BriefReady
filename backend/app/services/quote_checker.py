@@ -431,6 +431,32 @@ def audit_source(candidates: list[Candidate], source: str, origin: str, fields: 
     results = {}
     for field in fields:
         matching = [candidate for candidate in candidates if candidate.field == field]
+        if field == "core_features":
+            # A bare request to create a website names the deliverable, not a
+            # separate feature. Drop that duplicate candidate so it stays missing.
+            filtered = []
+            for candidate in matching:
+                span = quote_span(source, candidate.quote)
+                value_span = quote_span(span.group(), candidate.value) if span else None
+                statement = statement_at(
+                    source,
+                    span.start() + value_span.start(),
+                    span.start() + value_span.end(),
+                ) if span and value_span else ""
+                deliverable_only = bool(re.fullmatch(
+                    r"\s*(?:we\s+)?(?:need|want|build|create|develop|design)\s+"
+                    r"(?:a|an|the)\s+(?:[\w-]+\s+){0,3}"
+                    r"(?:website|web app|app|application|platform|system)\s*[.!]?",
+                    statement,
+                    re.I,
+                )) and not re.search(
+                    r"\b(?:with|including|includes?|features?|functionality)\b",
+                    statement,
+                    re.I,
+                )
+                if not deliverable_only:
+                    filtered.append(candidate)
+            matching = filtered
         # Preserve explicitly excluded named features even if an upstream extractor
         # omits negative-only mentions. They must be surfaced for human scope review.
         if field == "core_features":
