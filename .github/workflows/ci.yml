@@ -2,9 +2,13 @@ name: BriefReady CI
 
 on:
   push:
-    branches: ["main", "improve/**", "fix/**", "upgraded-version"]
+    branches: ["main", "improve/**", "fix/**", "integrate/**", "upgraded-version"]
   pull_request:
     branches: ["main", "improve/**"]
+
+concurrency:
+  group: briefready-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -61,6 +65,8 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --only-shell chromium
       - name: Start API
+        env:
+          DATABASE_URL: sqlite:///./briefready-ci.db
         run: |
           python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/briefready-api.log 2>&1 &
           for attempt in $(seq 1 30); do
@@ -91,3 +97,32 @@ jobs:
         run: node frontend/test-workspace-store.cjs
       - name: Test accessible workspace navigation
         run: node frontend/test-accessibility.cjs
+
+
+  live-preview:
+    name: Live deployment smoke test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/integrate/')
+    steps:
+      - name: Verify the deployed Render application and conversation workflow
+        env:
+          LIVE_URL: https://briefready-jrqq.onrender.com
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 24 --retry-delay 10 --retry-all-errors \
+            "$LIVE_URL/" -o /tmp/briefready-home.html
+          grep -qi "BriefReady" /tmp/briefready-home.html
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 \
+            "$LIVE_URL/health" -o /tmp/briefready-health.json
+          jq -e '.status == "ok" and (.active_engine == "local" or .active_engine == "claude" or .active_engine == "gemini" or .active_engine == "groq")' \
+            /tmp/briefready-health.json
+          curl --fail --silent --show-error \
+            "$LIVE_URL/example" -o /tmp/briefready-example.json
+          jq -e '.analysis.readiness.total > 0 and (.analysis.confirmed | type == "array") and (.analysis.unclear | type == "array") and (.analysis.missing | type == "array")' \
+            /tmp/briefready-example.json
+          curl --fail --silent --show-error --retry 3 --retry-delay 3 \
+            -H "Content-Type: application/json" \
+            -d '{"client_text":"We need a mobile app for Android and iOS with order tracking. Budget is ₹50,000. Launch in 4 weeks.","project_type":"mobile","reply_text":"Actually, 6 weeks."}' \
+            "$LIVE_URL/analyse" -o /tmp/briefready-analysis.json
+          jq -e '.project_type == "mobile" and .analysis.readiness.total > 0 and (.analysis.changed_fields | index("launch_date")) != null and (.analysis.history | type == "array")' \
+            /tmp/briefready-analysis.json

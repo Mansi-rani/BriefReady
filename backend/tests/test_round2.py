@@ -831,3 +831,36 @@ def test_multireply_exclusions_deliverables_and_kickoff_deadline_are_merged_corr
     status, design = find(result, "design_style")
     assert status == "confirmed" and not design.conflict
     assert "modern" in design.value.casefold() and "simple" in design.value.casefold()
+
+
+
+
+
+def test_bakery_request_confirms_coordinated_feature_list_and_three_week_deadline():
+    from app.schemas import Candidate
+
+    source = (
+        "I need a website for my bakery with a homepage, product catalogue, "
+        "online ordering and payment. My budget is ₹50,000 and I need it in 3 weeks."
+    )
+    candidates = [
+        Candidate(field="deliverable", value="website", quote=source),
+        *[
+            Candidate(field="core_features", value=value, quote=source)
+            for value in ("homepage", "product catalogue", "online ordering", "payment")
+        ],
+        Candidate(field="budget", value="₹50,000", quote=source),
+        Candidate(field="launch_date", value="3 weeks", quote=source),
+    ]
+    result = build_analysis(source, "", "web", candidates, [], {})
+    status, features = find(result, "core_features")
+    assert status == "confirmed", features.reason
+    assert {"homepage", "product catalogue", "online ordering", "payment"} <= {
+        item.value.casefold() for item in features.evidence
+    }
+    assert find(result, "launch_date")[0] == "confirmed"
+    assert "3 weeks" in find(result, "launch_date")[1].value
+    assert find(result, "budget")[0] == "confirmed"
+    assert find(result, "design_style")[0] == "missing"
+    assert find(result, "content_owner")[0] == "missing"
+    assert find(result, "page_count")[0] == "missing"

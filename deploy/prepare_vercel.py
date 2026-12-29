@@ -1,22 +1,27 @@
-"""Prepare a clean Vercel deployment directory containing only runtime files."""
-
+"""Prepare a complete, self-contained Vercel deployment directory."""
 from pathlib import Path
-from shutil import copy2
+from shutil import copy2, copytree
 
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / ".deploy" / "briefready"
-FILES = [
-    "backend/app/__init__.py", "backend/app/config.py", "backend/app/main.py", "backend/app/schemas.py",
-    "backend/app/services/__init__.py", "backend/app/services/ai_extractor.py",
-    "backend/app/services/field_rules.py", "backend/app/services/quote_checker.py",
-    "frontend/index.html", "frontend/styles.css", "frontend/app.js", "frontend/field-rules.js",
-    "frontend/local-extractor.js", "frontend/cached-example.js",
-]
 
-for relative in FILES:
-    target = DEST / relative
+# The FastAPI application imports modules across backend/app. Copy the whole
+# package so a Vercel cold start cannot fail because a runtime module was omitted.
+copytree(ROOT / "backend" / "app", DEST / "backend" / "app", dirs_exist_ok=True)
+
+FRONTEND_FILES = [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "field-rules.js",
+    "local-extractor.js",
+    "cached-example.js",
+    "workspace-store.js",
+]
+for name in FRONTEND_FILES:
+    target = DEST / "frontend" / name
     target.parent.mkdir(parents=True, exist_ok=True)
-    copy2(ROOT / relative, target)
+    copy2(ROOT / "frontend" / name, target)
 
 for name in ("main.py", "requirements.txt", ".python-version", "vercel.json"):
     copy2(ROOT / "deploy" / "vercel" / name, DEST / name)
