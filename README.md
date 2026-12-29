@@ -1,6 +1,6 @@
 # BriefReady
 
-**Round 3 preview:** [https://briefready-2026-53hag133e-rajputanaqueen040906-3336.vercel.app](https://briefready-2026-53hag133e-rajputanaqueen040906-3336.vercel.app)  
+**Round 3 preview:** [https://briefready-2026-dtg6c3dsj-rajputanaqueen040906-3336.vercel.app](https://briefready-2026-dtg6c3dsj-rajputanaqueen040906-3336.vercel.app)  
 **Render API:** [https://briefready-jrqq.onrender.com](https://briefready-jrqq.onrender.com) · [Health endpoint](https://briefready-jrqq.onrender.com/health)
 
 BriefReady turns unstructured client messages into editable, evidence-linked project briefs. The workspace preserves the original message, groups requirements as confirmed, unclear, or missing, and supports a clarification reply loop.
