@@ -917,7 +917,7 @@ function setWorkspaceSignedIn(enabled) {
   $("workspace-manager").hidden = !enabled;
 }
 
-async function refreshWorkspace() {
+async function refreshWorkspace(preferredClientId = "") {
   // Ignore an older refresh that finishes after a newer one. In particular,
   // the initial page-load read must not overwrite the client list after a
   // client has just been created and the post-create refresh has completed.
@@ -929,10 +929,10 @@ async function refreshWorkspace() {
   if (refreshVersion !== workspaceRefreshVersion) return;
   workspaceClients = clients;
   workspaceProjects = projects;
-  renderWorkspace();
+  renderWorkspace(preferredClientId);
 }
 
-function renderWorkspace() {
+function renderWorkspace(preferredClientId = "") {
   const select = $("project-client-select");
   const previousClientId = select.value;
   select.replaceChildren();
@@ -944,8 +944,11 @@ function renderWorkspace() {
       option.textContent = client.name + (client.company ? " ? " + client.company : "");
       select.append(option);
     });
-    select.value = workspaceClients.some((client) => client.id === previousClientId)
-      ? previousClientId : workspaceClients[0].id;
+    const selectedClientId = workspaceClients.some((client) => client.id === preferredClientId)
+      ? preferredClientId
+      : workspaceClients.some((client) => client.id === previousClientId)
+        ? previousClientId : workspaceClients[0].id;
+    select.value = selectedClientId;
   } else {
     const option = document.createElement("option");
     option.value = "";
@@ -1094,10 +1097,19 @@ $("client-create-form")?.addEventListener("submit", async (event) => {
       body: JSON.stringify({ name, email, company }),
     });
     form.reset();
-    await refreshWorkspace();
-    if (createdClient?.id && workspaceClients.some((client) => client.id === createdClient.id)) {
-      $("project-client-select").value = createdClient.id;
+    // Reflect the successful create response immediately, then reconcile with
+    // the persisted list while explicitly preserving this client's selection.
+    if (createdClient?.id) {
+      if (!workspaceClients.some((client) => client.id === createdClient.id)) {
+        workspaceClients = [createdClient, ...workspaceClients];
+      }
+      renderWorkspace(createdClient.id);
     }
+    await refreshWorkspace(createdClient?.id || "");
+    if (!createdClient?.id || !workspaceClients.some((client) => client.id === createdClient.id)) {
+      throw new Error("The client was created, but the refreshed workspace did not return it. Select Refresh workspace and try again.");
+    }
+    $("project-client-select").value = createdClient.id;
     workspaceMessage("Client saved to your public demo workspace.");
   } catch (error) {
     workspaceMessage(error.message || "Could not save client.", true);
