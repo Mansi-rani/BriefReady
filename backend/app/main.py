@@ -7,6 +7,7 @@ from uuid import uuid4
 import secrets
 
 from fastapi import FastAPI, HTTPException, Depends, Header, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from urllib.parse import urlparse
 import hashlib
 import hmac
@@ -45,6 +46,25 @@ app = FastAPI(
     version="1.0.0",
     description="Turn client messages into evidence-linked project briefs.",
     lifespan=lifespan,
+)
+
+# Allow the deployed Vercel frontend (including its preview deployments) to call this API.
+# Public demo endpoints do not require browser cookies or credentialed CORS.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://briefready-2026.vercel.app",
+        "https://briefready-puce-one.vercel.app",
+        "https://briefready-seven-sepia.vercel.app",
+        "http://localhost:5500",
+        "http://127.0.0.1:5500",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+    ],
+    allow_origin_regex=r"https://briefready(?:-[a-z0-9-]+)?\\.vercel\\.app",
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
 )
 EXAMPLE_TEXT = "I need a modern bakery website with online ordering. Launch in two weeks; we can launch after two months."
 
