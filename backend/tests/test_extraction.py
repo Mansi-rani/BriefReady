@@ -172,6 +172,7 @@ def test_dataset_is_complete_and_labels_are_valid():
 
 def test_benchmark_thresholds():
     result = evaluate()
+    print("BENCHMARK_LABEL_DIFFERENCES", json.dumps(result["label_differences"], indent=2))
     assert result["false_confirmed_rate"] <= 0.05, result["label_differences"]
     assert result["missing_recall"] >= 0.80, result["label_differences"]
     assert result["conflict_recall"] >= 0.85, result["label_differences"]
@@ -563,8 +564,8 @@ def test_vague_style_preference_without_a_requested_design_remains_unclear():
 def test_reply_resolution_supersedes_rejected_deadline_and_preserves_specific_deliverable():
     analysis = analyse(
         "I need a modern bakery website with online ordering. "
-        "I want the website launched within two weeks.",
-        "We need the website launched within one month instead of two weeks.",
+        "Launch in two weeks; launch in two months.",
+        "Launch in one month instead of two weeks.",
     )
     confirmed = {item.field: item for item in analysis.confirmed}
     launch = confirmed["launch_date"]
