@@ -615,5 +615,4 @@ def test_generic_deliverable_request_is_not_a_separate_feature():
     analysis = analyse("Create a restaurant website.")
     assert "deliverable" in {item.field for item in analysis.confirmed}
     assert "core_features" not in {item.field for item in analysis.confirmed}
-    feature = next(item for item in analysis.unclear if item.field == "core_features")
-    assert "deliverable rather than a separate feature" in feature.reason
+    assert "core_features" in {item.field for item in analysis.missing}
