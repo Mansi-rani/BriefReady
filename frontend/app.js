@@ -918,6 +918,7 @@ async function refreshWorkspace() {
 
 function renderWorkspace() {
   const select = $("project-client-select");
+  const previousClientId = select.value;
   select.replaceChildren();
 
   if (workspaceClients.length) {
@@ -927,6 +928,8 @@ function renderWorkspace() {
       option.textContent = client.name + (client.company ? " ? " + client.company : "");
       select.append(option);
     });
+    select.value = workspaceClients.some((client) => client.id === previousClientId)
+      ? previousClientId : workspaceClients[0].id;
   } else {
     const option = document.createElement("option");
     option.value = "";
