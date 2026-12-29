@@ -172,7 +172,6 @@ def test_dataset_is_complete_and_labels_are_valid():
 
 def test_benchmark_thresholds():
     result = evaluate()
-    print("BENCHMARK_LABEL_DIFFERENCES", json.dumps(result["label_differences"], indent=2))
     assert result["false_confirmed_rate"] <= 0.05, result["label_differences"]
     assert result["missing_recall"] >= 0.80, result["label_differences"]
     assert result["conflict_recall"] >= 0.85, result["label_differences"]
@@ -610,3 +609,11 @@ def test_field_specific_evidence_reasons_describe_the_supported_claim():
     assert "launch" in fields["launch_date"].reason.casefold()
     assert "budget" in fields["budget"].reason.casefold()
     assert "responsibility" in fields["content_owner"].reason.casefold()
+
+
+def test_generic_deliverable_request_is_not_a_separate_feature():
+    analysis = analyse("Create a restaurant website.")
+    assert "deliverable" in {item.field for item in analysis.confirmed}
+    assert "core_features" not in {item.field for item in analysis.confirmed}
+    feature = next(item for item in analysis.unclear if item.field == "core_features")
+    assert "deliverable rather than a separate feature" in feature.reason
