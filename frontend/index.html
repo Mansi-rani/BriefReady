@@ -42,6 +42,7 @@
           <a href="#capture" aria-current="location"><span>01</span> Capture</a>
           <a href="#review"><span>02</span> Review</a>
           <a href="#clarify"><span>03</span> Clarify</a>
+          <a href="#projects"><span>04</span> Workspace</a>
         </div>
       </nav>
     </section>
@@ -57,64 +58,6 @@
       <span id="sample-label"><strong>Cached sample</strong> · Example data for demonstration.</span>
       <button class="text-button" id="restore-draft" type="button" hidden>Return to draft</button>
     </div>
-
-    <section class="panel management-panel" id="projects" aria-labelledby="projects-title">
-      <div class="panel-heading">
-        <div class="step-icon input-icon" aria-hidden="true">◎</div>
-        <div><div class="step-label">WORKSPACE</div><h2 id="projects-title">Clients &amp; projects</h2></div>
-      </div>
-      <p class="panel-description">Try client and project management without signing in.</p>
-      <p class="muted" id="workspace-connect-status" role="status">Connecting to the public demo workspace…</p>
-      <div id="workspace-manager">
-        <div class="management-grid">
-          <form id="client-create-form" class="management-form">
-            <h3>Add a client</h3>
-            <label class="label" for="new-client-name">Client name</label>
-            <input id="new-client-name" required maxlength="160" placeholder="Client or contact name">
-            <label class="label" for="new-client-email">Email (optional)</label>
-            <input id="new-client-email" type="email" maxlength="254" placeholder="name@example.com">
-            <label class="label" for="new-client-company">Company (optional)</label>
-            <input id="new-client-company" maxlength="160" placeholder="Company name">
-            <button class="outline-button" type="submit">Save client</button>
-          </form>
-          <form id="project-create-form" class="management-form">
-            <h3>Create a project</h3>
-            <button class="text-button" id="use-current-brief" type="button">Use the brief from Capture</button>
-            <label class="label" for="project-client-select">Client</label>
-            <select id="project-client-select" required><option value="">Connect and add a client first</option></select>
-            <label class="label" for="new-project-title">Project title</label>
-            <input id="new-project-title" required maxlength="200" placeholder="Project name">
-            <label class="label" for="new-project-type">Project type</label>
-            <select id="new-project-type"><option value="web">Web</option><option value="mobile">Mobile app</option><option value="branding">Branding</option><option value="software">Software</option><option value="business">Business</option><option value="other">Other</option></select>
-            <label class="label" for="new-project-deadline">Deadline (optional)</label>
-            <input id="new-project-deadline" maxlength="120" placeholder="e.g. 6 weeks / 15 March">
-            <label class="label" for="new-project-budget">Budget (optional)</label>
-            <input id="new-project-budget" maxlength="120" placeholder="e.g. ₹60,000">
-            <label class="label" for="new-project-request">Original client request</label>
-            <textarea id="new-project-request" required maxlength="12000" rows="4" placeholder="Paste the original client request"></textarea>
-            <button class="outline-button" type="submit">Create project</button>
-          </form>
-        </div>
-        <div class="management-list-heading"><h3>Saved projects</h3><button class="text-button" id="workspace-refresh" type="button">Refresh</button></div>
-        <div id="workspace-project-list" class="workspace-project-list" aria-live="polite"><p class="muted">No projects loaded.</p></div>
-        <div class="management-sync-row">
-          <label class="label" for="saved-project-select">Update a saved project with the current brief</label>
-          <div class="workspace-connect-row">
-            <select id="saved-project-select"><option value="">Select a saved project</option></select>
-            <button class="outline-button" id="sync-current-brief" type="button">Update saved project</button>
-          </div>
-        </div>
-        <div class="management-history-actions">
-          <button class="outline-button" id="view-project-history" type="button">View selected project history</button>
-        </div>
-        <section id="project-history-panel" class="project-history-panel" aria-label="Project update history" hidden>
-          <h3 id="project-history-title">Project history</h3>
-          <ol id="project-history-list" class="project-history-list" aria-live="polite"></ol>
-        </section>
-        <div class="management-history-actions"><button class="outline-button" id="workspace-export" type="button">Export backup</button><label class="outline-button" for="workspace-import">Import backup</label><input id="workspace-import" type="file" accept="application/json,.json" hidden></div>
-        <p class="muted">Shared public demo workspace. Use fictional data only; other visitors may be able to see demo records. Private workspace records are kept separate.</p>
-      </div>
-    </section>
 
     <div class="workspace-grid">
       <section class="panel input-panel" id="capture" aria-labelledby="input-title" tabindex="-1">
@@ -179,6 +122,64 @@
       </div>
       <details id="change-history" class="change-history" hidden><summary>Change history</summary><div id="change-content"></div></details>
     </section>
+    <section class="panel management-panel" id="projects" aria-labelledby="projects-title">
+      <div class="panel-heading">
+        <div class="step-icon input-icon" aria-hidden="true">◎</div>
+        <div><div class="step-label">04 / WORKSPACE</div><h2 id="projects-title">Clients &amp; projects</h2></div>
+      </div>
+      <p class="panel-description">Try client and project management without signing in.</p>
+      <p class="muted" id="workspace-connect-status" role="status">Connecting to the public demo workspace…</p>
+      <div id="workspace-manager">
+        <div class="management-grid">
+          <form id="client-create-form" class="management-form">
+            <h3>Add a client</h3>
+            <label class="label" for="new-client-name">Client name</label>
+            <input id="new-client-name" required maxlength="160" placeholder="Client or contact name">
+            <label class="label" for="new-client-email">Email (optional)</label>
+            <input id="new-client-email" type="email" maxlength="254" placeholder="name@example.com">
+            <label class="label" for="new-client-company">Company (optional)</label>
+            <input id="new-client-company" maxlength="160" placeholder="Company name">
+            <button class="outline-button" type="submit">Save client</button>
+          </form>
+          <form id="project-create-form" class="management-form">
+            <h3>Create a project</h3>
+            <button class="text-button" id="use-current-brief" type="button">Use the brief from Capture</button>
+            <label class="label" for="project-client-select">Client</label>
+            <select id="project-client-select" required><option value="">Connect and add a client first</option></select>
+            <label class="label" for="new-project-title">Project title</label>
+            <input id="new-project-title" required maxlength="200" placeholder="Project name">
+            <label class="label" for="new-project-type">Project type</label>
+            <select id="new-project-type"><option value="web">Web</option><option value="mobile">Mobile app</option><option value="branding">Branding</option><option value="software">Software</option><option value="business">Business</option><option value="other">Other</option></select>
+            <label class="label" for="new-project-deadline">Deadline (optional)</label>
+            <input id="new-project-deadline" maxlength="120" placeholder="e.g. 6 weeks / 15 March">
+            <label class="label" for="new-project-budget">Budget (optional)</label>
+            <input id="new-project-budget" maxlength="120" placeholder="e.g. ₹60,000">
+            <label class="label" for="new-project-request">Original client request</label>
+            <textarea id="new-project-request" required maxlength="12000" rows="4" placeholder="Paste the original client request"></textarea>
+            <button class="outline-button" type="submit">Create project</button>
+          </form>
+        </div>
+        <div class="management-list-heading"><h3>Saved projects</h3><button class="text-button" id="workspace-refresh" type="button">Refresh</button></div>
+        <div id="workspace-project-list" class="workspace-project-list" aria-live="polite"><p class="muted">No projects loaded.</p></div>
+        <div class="management-sync-row">
+          <label class="label" for="saved-project-select">Update a saved project with the current brief</label>
+          <div class="workspace-connect-row">
+            <select id="saved-project-select"><option value="">Select a saved project</option></select>
+            <button class="outline-button" id="sync-current-brief" type="button">Update saved project</button>
+          </div>
+        </div>
+        <div class="management-history-actions">
+          <button class="outline-button" id="view-project-history" type="button">View selected project history</button>
+        </div>
+        <section id="project-history-panel" class="project-history-panel" aria-label="Project update history" hidden>
+          <h3 id="project-history-title">Project history</h3>
+          <ol id="project-history-list" class="project-history-list" aria-live="polite"></ol>
+        </section>
+        <div class="management-history-actions"><button class="outline-button" id="workspace-export" type="button">Export backup</button><label class="outline-button" for="workspace-import">Import backup</label><input id="workspace-import" type="file" accept="application/json,.json" hidden></div>
+        <p class="muted">Shared public demo workspace. Use fictional data only; other visitors may be able to see demo records. Private workspace records are kept separate.</p>
+      </div>
+    </section>
+
     <footer class="footer"><span>BriefReady workspace</span><span>Evidence-linked project discovery</span></footer>
   </main>
 
