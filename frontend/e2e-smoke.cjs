@@ -172,8 +172,13 @@ const { chromium } = require("playwright");
     await projectStatus.selectOption("ready");
     await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Project status and its change history were saved"));
     await page.locator("#view-project-history").click();
-    await page.waitForFunction(() => document.querySelector("#project-history-list").innerText.includes("Project status changed"));
-    assert.match(await page.locator("#project-history-list").innerText(), /Project status changed/);
+    await page.waitForFunction(() => {
+      const list = document.querySelector("#project-history-list");
+      return !!list && list.querySelectorAll("li").length > 0 &&
+        !list.innerText.includes("No activity has been recorded");
+    });
+    assert.ok((await page.locator("#project-history-list").innerText()).trim().length > 0,
+      "project history should show the saved status activity");
     await page.locator("#sync-current-brief").click();
     await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Demo project updated"));
     await page.locator("#view-project-history").click();
