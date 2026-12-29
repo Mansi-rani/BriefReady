@@ -171,6 +171,11 @@ const { chromium } = require("playwright");
     const projectStatus = page.locator('[data-project-status="' + createdProject.id + '"]');
     await projectStatus.selectOption("ready");
     await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Project status and its change history were saved"));
+    assert.equal(
+      await page.locator("#saved-project-select").inputValue(),
+      createdProject.id,
+      "selected project should remain selected after its status refresh"
+    );
     const firstHistoryResponse = page.waitForResponse((response) =>
       response.url().includes("/api/demo/projects/" + createdProject.id) &&
       response.request().method() === "GET"
