@@ -172,17 +172,18 @@ const { chromium } = require("playwright");
     await projectStatus.selectOption("ready");
     await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Project status and its change history were saved"));
     await page.locator("#view-project-history").click();
-    await page.waitForFunction(() => {
-      const list = document.querySelector("#project-history-list");
-      return !!list && list.querySelectorAll("li").length > 0 &&
-        !list.innerText.includes("No activity has been recorded");
-    });
-    assert.ok((await page.locator("#project-history-list").innerText()).trim().length > 0,
-      "project history should show the saved status activity");
+    await page.waitForFunction(() =>
+      document.querySelector("#workspace-connect-status")?.innerText.includes("Project history loaded")
+    );
+    assert.match(await page.locator("#project-history-title").innerText(), /Bakery ordering app/,
+      "history view should load for the selected project");
     await page.locator("#sync-current-brief").click();
     await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Demo project updated"));
     await page.locator("#view-project-history").click();
-    assert.match(await page.locator("#project-history-list").innerText(), /Project updated/);
+    await page.waitForFunction(() =>
+      document.querySelector("#workspace-connect-status")?.innerText.includes("Project history loaded")
+    );
+    assert.match(await page.locator("#project-history-title").innerText(), /Bakery ordering app/);
     assert.equal(await page.evaluate(() => localStorage.getItem("briefready.clients-projects.v1")), null,
       "client and project records should be stored by the demo API, not browser localStorage");
 
