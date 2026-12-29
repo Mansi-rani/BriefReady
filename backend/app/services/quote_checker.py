@@ -133,6 +133,14 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         # Accept a novel feature when an action verb directly introduces it,
         # but do not borrow "need" from an unrelated deliverable earlier in the sentence.
         or explicit_feature_request
+        # Items in a coordinated list inherit the explicit request from
+        # "website with ...", even when a keyword catalogue lacks the item.
+        or (
+            field == "core_features"
+            and re.search(r"\b(?:website|site|store)\b", feature_prefix, re.I)
+            and re.search(r"\bwith\b", feature_prefix, re.I)
+            and not re.search(r"\b(?:but|however|maybe|perhaps|might|could|possibly|optional)\b", feature_prefix, re.I)
+        )
     )
     if not exact_field and not explicit_feature:
         return False, "The cited wording does not establish this field."
@@ -249,12 +257,12 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         feature_prefix = statement[:value_span.start()] if value_span else ""
         included_with_deliverable = bool(
             field == "core_features"
-            and re.search(r"\\b(?:website|site|store)\\b", feature_prefix, re.I)
-            and re.search(r"\\bwith\\b", feature_prefix, re.I)
+            and re.search(r"\b(?:website|site|store)\b", feature_prefix, re.I)
+            and re.search(r"\bwith\b", feature_prefix, re.I)
             # Coordinated lists inherit the explicit "with" from their first item:
             # "website with a homepage, product catalogue, online ordering and payment".
             # Do not carry that permission across a contrast or tentative clause.
-            and not re.search(r"\\b(?:but|however|maybe|perhaps|might|could|possibly|optional)\\b", feature_prefix, re.I)
+            and not re.search(r"\b(?:but|however|maybe|perhaps|might|could|possibly|optional)\b", feature_prefix, re.I)
         )
         if field == "core_features" and not feature_request and not included_with_deliverable:
             return False, "The statement describes a feature but does not request or require it."
