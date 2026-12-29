@@ -232,6 +232,14 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         return False, "The surrounding statement is negated or excludes this value."
     if re.search(r"\b(?:for example|for instance|competitor|used to|already have|currently have|existing|previous|old|last year|last month)\b", statement, re.I):
         return False, "The statement describes an example or an existing situation."
+    if field == "core_features" and re.fullmatch(
+        r"\\s*(?:we\\s+)?(?:need|want|build|create|develop|design)\\s+"
+        r"(?:a|an|the)\\s+(?:[\\w-]+\\s+){0,3}"
+        r"(?:website|web app|app|application|platform|system)\\s*[.!]?",
+        statement,
+        re.I,
+    ) and not re.search(r"\\b(?:with|including|includes?|features?|functionality)\\b", statement, re.I):
+        return False, "This wording names the deliverable rather than a separate feature."
     if field in {"deliverable", "core_features", "platform"}:
         value_span = quote_span(statement, candidate.value)
         starts_as_item = value_span and re.fullmatch(r"\s*(?:(?:a|an|the)\s+)?", statement[:value_span.start()], re.I)
