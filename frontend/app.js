@@ -1054,6 +1054,7 @@ initializeCloudWorkspace();
 
 $("client-create-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const form = event.currentTarget;
   const name = $("new-client-name").value.trim();
   const email = $("new-client-email").value.trim();
   const company = $("new-client-company").value.trim();
@@ -1076,7 +1077,7 @@ $("client-create-form")?.addEventListener("submit", async (event) => {
       method: "POST",
       body: JSON.stringify({ name, email, company }),
     });
-    event.currentTarget.reset();
+    form.reset();
     await refreshWorkspace();
     workspaceMessage("Client saved to your public demo workspace.");
   } catch (error) {
@@ -1099,6 +1100,7 @@ $("use-current-brief")?.addEventListener("click", () => {
 
 $("project-create-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const form = event.currentTarget;
   const clientId = $("project-client-select").value;
   const title = $("new-project-title").value.trim();
   const originalRequest = $("new-project-request").value.trim();
@@ -1129,7 +1131,7 @@ $("project-create-form")?.addEventListener("submit", async (event) => {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    event.currentTarget.reset();
+    form.reset();
     await refreshWorkspace();
     $("saved-project-select").value = project.id;
     workspaceMessage("Project saved to the public demo workspace with its original request and creation history.");
