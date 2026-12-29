@@ -107,12 +107,21 @@ const { chromium } = require("playwright");
     await page.locator("#new-client-company").fill("Demo Foods");
     await page.locator("#client-create-form button[type=submit]").click();
     await page.waitForFunction(() => document.querySelector("#workspace-project-list").innerText.includes("No saved projects"));
+    await page.locator("#project-client-select").selectOption({ index: 0 });
+    assert.ok(await page.locator("#project-client-select").inputValue(), "the newly created client should be selected");
     await page.locator("#new-project-title").fill("Bakery ordering app");
     await page.locator("#new-project-type").selectOption("mobile");
     await page.locator("#new-project-request").fill("We need a mobile app for bakery orders.");
     await page.locator("#new-project-budget").fill("₹50,000");
     await page.locator("#project-create-form button[type=submit]").click();
-    await page.waitForFunction(() => document.querySelector("#saved-project-select").options.length === 2);
+    await page.waitForFunction(() =>
+      document.querySelector("#saved-project-select").options.length === 2 ||
+      document.querySelector("#workspace-connect-status")?.classList.contains("field-error"));
+    assert.equal(
+      await page.locator("#saved-project-select option").count(),
+      2,
+      "project creation failed: " + await page.locator("#workspace-connect-status").innerText()
+    );
     const projectStatus = page.locator("[data-project-status]");
     await projectStatus.selectOption("ready");
     await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Project status and its change history were saved"));
