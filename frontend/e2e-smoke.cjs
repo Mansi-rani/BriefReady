@@ -108,6 +108,9 @@ const { chromium } = require("playwright");
     const createClientResponse = page.waitForResponse((response) =>
       response.url().includes("/api/demo/clients") && response.request().method() === "POST"
     );
+    const listClientsResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/demo/clients") && response.request().method() === "GET"
+    );
     await page.locator("#client-create-form button[type=submit]").click();
     const clientResponse = await createClientResponse;
     const clientResponseBody = await clientResponse.text();
@@ -116,7 +119,17 @@ const { chromium } = require("playwright");
       201,
       "demo client creation failed (HTTP " + clientResponse.status() + "): " + clientResponseBody
     );
-    // Wait for the asynchronous refresh to populate the client selector.
+    const clientsListResponse = await listClientsResponse;
+    const clientsListBody = await clientsListResponse.text();
+    assert.equal(
+      clientsListResponse.status(),
+      200,
+      "demo client list refresh failed (HTTP " + clientsListResponse.status() + "): " + clientsListBody
+    );
+    assert.ok(
+      JSON.parse(clientsListBody).some((client) => client.name === "Demo Bakery"),
+      "demo client list response did not include the newly created client: " + clientsListBody
+    );
     await page.waitForFunction(() => document.querySelector("#project-client-select").options.length > 1);
     await page.waitForFunction(() => document.querySelector("#workspace-project-list").innerText.includes("No saved projects"));
     assert.ok(await page.locator("#project-client-select").inputValue(), "the newly created client should be selected");
