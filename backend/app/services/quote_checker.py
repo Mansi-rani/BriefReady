@@ -266,11 +266,22 @@ def supported(field: str, candidate: Candidate, source: str, span, allow_bare_la
         # simple" and "retain the modern/simple design" are explicit decisions;
         # "we want a clean, modern design" remains a useful but unclear hint.
         explicit_design_direction = bool(
-            re.search(r"\b(?:design|style|look|appearance|visuals?)\b", statement, re.I)
-            and (
-                re.search(r"\b(?:design|style|look|appearance|visuals?)\s+(?:should|must|needs? to)\s+be\b", statement, re.I)
-                or re.search(r"\b(?:keep|retain|use)\s+(?:the\s+)?(?:same\s+)?(?:modern|simple|minimal(?:ist)?|professional|playful|bold|classic|clean|elegant|corporate)\b", statement, re.I)
-                or re.search(r"\b(?:prefer|choose|select)\s+(?:a\s+)?(?:modern|simple|minimal(?:ist)?|professional|playful|bold|classic|clean|elegant|corporate)\s+(?:design|style|look)\b", statement, re.I)
+            (
+                re.search(r"\b(?:design|style|look|appearance|visuals?)\b", statement, re.I)
+                and (
+                    re.search(r"\b(?:design|style|look|appearance|visuals?)\s+(?:should|must|needs? to)\s+be\b", statement, re.I)
+                    or re.search(r"\b(?:keep|retain|use)\s+(?:the\s+)?(?:same\s+)?(?:modern|simple|minimal(?:ist)?|professional|playful|bold|classic|clean|elegant|corporate)\b", statement, re.I)
+                    or re.search(r"\b(?:prefer|choose|select)\s+(?:a\s+)?(?:modern|simple|minimal(?:ist)?|professional|playful|bold|classic|clean|elegant|corporate)\s+(?:design|style|look)\b", statement, re.I)
+                )
+            )
+            # A style adjective directly modifying a requested deliverable is
+            # explicit scope evidence: "I need a modern bakery website".
+            or re.search(
+                r"\b(?:need|want|require|request|looking for|would like|build|create|design|develop)\s+"
+                r"(?:a|an|the)\s+(?:modern|minimalist|minimal|sleek|clean|bold|elegant|beautiful|friendly|professional|playful|luxury|traditional|simple)\b"
+                r"(?:(?![.!?;]).){0,100}\b(?:website|site|web app|application|mobile app|platform|portal|dashboard|store|product)\b",
+                statement,
+                re.I,
             )
         )
         if not explicit_design_direction:
