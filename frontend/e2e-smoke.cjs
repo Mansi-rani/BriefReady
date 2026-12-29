@@ -143,7 +143,10 @@ const { chromium } = require("playwright");
       createdClient.id,
       "the newly created client should be selected in the project form"
     );
-    await page.waitForFunction(() => document.querySelector("#workspace-project-list").innerText.includes("No saved projects"));
+    await page.waitForFunction(() => {
+      const placeholder = document.querySelector("#saved-project-select option");
+      return placeholder?.value === "" && /No saved projects/i.test(placeholder.textContent || "");
+    });
     await page.locator("#new-project-title").fill("Bakery ordering app");
     await page.locator("#new-project-type").selectOption("mobile");
     await page.locator("#new-project-request").fill("We need a mobile app for bakery orders.");
