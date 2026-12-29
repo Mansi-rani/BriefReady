@@ -844,6 +844,7 @@ if ("IntersectionObserver" in window) {
 const PROJECT_STATUSES = ["discovery", "awaiting_client", "ready", "in_progress", "completed", "archived"];
 let workspaceClients = [];
 let workspaceProjects = [];
+let workspaceRefreshVersion = 0;
 
 function workspaceMessage(message, isError = false) {
   const node = $("workspace-connect-status");
@@ -917,10 +918,15 @@ function setWorkspaceSignedIn(enabled) {
 }
 
 async function refreshWorkspace() {
+  // Ignore an older refresh that finishes after a newer one. In particular,
+  // the initial page-load read must not overwrite the client list after a
+  // client has just been created and the post-create refresh has completed.
+  const refreshVersion = ++workspaceRefreshVersion;
   const [clients, projects] = await Promise.all([
     workspaceApi("/api/demo/clients"),
     workspaceApi("/api/demo/projects"),
   ]);
+  if (refreshVersion !== workspaceRefreshVersion) return;
   workspaceClients = clients;
   workspaceProjects = projects;
   renderWorkspace();
