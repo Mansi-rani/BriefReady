@@ -113,8 +113,10 @@ const { chromium } = require("playwright");
     const createClientResponse = page.waitForResponse((response) =>
       response.url().includes("/api/demo/clients") && response.request().method() === "POST"
     );
-    // requestSubmit() exercises the same native submit event and validation as
-    // tapping the submit button, while avoiding mobile hit-target flakiness.
+    const listClientsResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/demo/clients") && response.request().method() === "GET"
+    );
+    // requestSubmit() exercises native validation and the form's real submit handler.
     await clientForm.evaluate((form) => form.requestSubmit());
     const clientResponse = await createClientResponse;
     const clientResponseBody = await clientResponse.text();
@@ -122,6 +124,17 @@ const { chromium } = require("playwright");
       clientResponse.status(),
       201,
       "demo client creation failed (HTTP " + clientResponse.status() + "): " + clientResponseBody
+    );
+    const clientsListResponse = await listClientsResponse;
+    const clientsListBody = await clientsListResponse.text();
+    assert.equal(
+      clientsListResponse.status(),
+      200,
+      "demo client refresh failed (HTTP " + clientsListResponse.status() + "): " + clientsListBody
+    );
+    assert.ok(
+      JSON.parse(clientsListBody).some((client) => client.name === demoClientName),
+      "saved client missing from GET /api/demo/clients: " + clientsListBody
     );
     await page.waitForFunction(() => document.querySelector("#project-client-select").options.length > 1);
     await page.waitForFunction(() => document.querySelector("#workspace-project-list").innerText.includes("No saved projects"));
