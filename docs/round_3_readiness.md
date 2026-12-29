@@ -6,7 +6,7 @@ This document separates implementation evidence from live-production checks. A p
 
 BriefReady converts unstructured client messages into editable, evidence-linked project briefs. FastAPI analysis groups requirements into confirmed, unclear, and missing states, preserves source quotations, generates clarification questions, accepts client replies, and records changed values and evidence history.
 
-The interface has Capture, Review, and Clarify/client-reply areas, plus a Clients & projects panel. The panel uses the public demo API and dedicated SQL demo tables; no login or workspace token is required. Demo records are shared with visitors and must be fictional. The brief itself is not automatically saved in browser storage; **Save on this device** is an explicit, opt-in local save.
+The interface has Capture, Review, and Clarify/client-reply areas, plus a Clients & projects panel. The panel uses the Render-backed public demo API and dedicated SQL demo tables; no login or workspace token is required. Demo records are shared with visitors and must be fictional. The brief itself is not automatically saved in browser storage; **Save on this device** is an explicit, opt-in local save.
 
 ## Judging criteria evidence map
 
@@ -24,7 +24,7 @@ The interface has Capture, Review, and Clarify/client-reply areas, plus a Client
 Use ordinary and adversarial requests: incomplete phrasing, tentative language, negation, conflicting dates or budgets, and multiple deliverables. The labelled local benchmark has 21 cases (10 ordinary, 11 adversarial). Its results apply only to that curated dataset and deterministic local extractor, not general production accuracy.
 
 ### 2. Stronger evidence and uncertainty handling
-Show that a keyword alone does not make a requirement confirmed. Demonstrate exact source quotations, tentative/negated statements, missing fields, and reviewed edits that require matching client evidence. Show that earlier evidence remains in history after a reply resolves a conflict.
+Show that a keyword alone does not make a requirement confirmed. Demonstrate exact source quotations, tentative/negated statements, missing fields, and reviewed edits that require matching client evidence. Show that a reply explicitly replacing an earlier deadline (such as “one month instead of two weeks”) leaves the rejected deadline in inactive history and confirms the replacement. Show that a clear reply assigning content and asset responsibilities resolves an earlier uncertain ownership statement while retaining the earlier statement as inactive history.
 
 ### 3. Safer reply and recovery workflow
 Demonstrate a reply changing the value/status while retaining the original request and earlier evidence. Also demonstrate a visible API failure followed by a successful retry; do not present cached example data as a live analysis.
@@ -34,11 +34,11 @@ Demonstrate a reply changing the value/status while retaining the original reque
 Complete these against the deployed application immediately before submission:
 
 - [ ] Open the deployed workspace in a private/incognito browser window.
-- [ ] Record the frontend URL, backend URL, health response, active extraction engine and deployed build commit.
+- [ ] Record the Vercel preview URL (`https://briefready-2026-53hag133e-rajputanaqueen040906-3336.vercel.app`), Render API URL (`https://briefready-jrqq.onrender.com`), health response, active extraction engine and deployed build commit. Recheck these after any new commit.
 - [ ] Submit a fresh request (not the cached example) with one explicit deliverable, an omitted budget and conflicting deadlines.
 - [ ] Confirm every confirmed field has relevant source evidence and the deadline conflict is not silently confirmed.
 - [ ] Copy the generated clarification questions.
-- [ ] Submit a client reply resolving the deadline and budget; verify current values and preserved evidence history.
+- [ ] Submit a client reply resolving the deadline and budget; verify the replacement is confirmed, the rejected value is inactive, and the original evidence remains in history. Also reply to an uncertain content-owner field and verify the new responsibility is confirmed with the earlier uncertainty retained as inactive history.
 - [ ] Edit the original request after analysis; verify stale-result handling prevents exporting outdated analysis.
 - [ ] Export the brief and inspect the PDF for original text, statuses, evidence, questions, reply and change history.
 - [ ] Trigger an invalid request or temporary API failure; verify the interface shows an error rather than a false success.
@@ -79,7 +79,7 @@ Complete these against the deployed application immediately before submission:
 
 ## Known limitations and honesty notes
 
-- The Clients & projects panel uses a public demo workspace backed by separate SQL tables. Its records are shared with visitors; never enter real client details or confidential data.
+- The Vercel frontend forwards analysis and workspace requests to the Render FastAPI service. The Clients & projects panel uses the public demo API backed by dedicated SQL tables. Its records are shared with visitors; never enter real client details or confidential data.
 - The current demo backup can be exported as JSON, but import is unavailable.
 - The brief's **Save on this device** option is browser-local and opt-in; it is not account sync or secure shared storage.
 - n8n is not part of the demonstrated frontend workflow. The legacy optional webhook module is not evidence of a configured n8n integration.
