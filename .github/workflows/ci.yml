@@ -65,6 +65,8 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --only-shell chromium
       - name: Start API
+        env:
+          DATABASE_URL: sqlite:///./briefready-ci.db
         run: |
           python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/briefready-api.log 2>&1 &
           for attempt in $(seq 1 30); do
