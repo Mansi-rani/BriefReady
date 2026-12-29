@@ -171,17 +171,29 @@ const { chromium } = require("playwright");
     const projectStatus = page.locator('[data-project-status="' + createdProject.id + '"]');
     await projectStatus.selectOption("ready");
     await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Project status and its change history were saved"));
+    const firstHistoryResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/demo/projects/" + createdProject.id) &&
+      response.request().method() === "GET"
+    );
     await page.locator("#view-project-history").click();
+    const firstHistory = await firstHistoryResponse;
+    assert.equal(firstHistory.status(), 200, "project history API should return HTTP 200");
     await page.waitForFunction(() =>
-      document.querySelector("#workspace-connect-status")?.innerText.includes("Project history loaded")
+      /Bakery ordering app/.test(document.querySelector("#project-history-title")?.innerText || "")
     );
     assert.match(await page.locator("#project-history-title").innerText(), /Bakery ordering app/,
       "history view should load for the selected project");
     await page.locator("#sync-current-brief").click();
     await page.waitForFunction(() => document.querySelector("#workspace-connect-status")?.innerText.includes("Demo project updated"));
+    const updatedHistoryResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/demo/projects/" + createdProject.id) &&
+      response.request().method() === "GET"
+    );
     await page.locator("#view-project-history").click();
+    const updatedHistory = await updatedHistoryResponse;
+    assert.equal(updatedHistory.status(), 200, "updated project history API should return HTTP 200");
     await page.waitForFunction(() =>
-      document.querySelector("#workspace-connect-status")?.innerText.includes("Project history loaded")
+      /Bakery ordering app/.test(document.querySelector("#project-history-title")?.innerText || "")
     );
     assert.match(await page.locator("#project-history-title").innerText(), /Bakery ordering app/);
     assert.equal(await page.evaluate(() => localStorage.getItem("briefready.clients-projects.v1")), null,
